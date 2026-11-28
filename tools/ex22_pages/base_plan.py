@@ -257,6 +257,15 @@ canvas = Image.composite(texim, canvas, mask); d = ImageDraw.Draw(canvas, 'RGBA'
 for w in F.get('water', []):
     ww, nm = w.get('ww'), (w.get('nm') or '')
     LR = os.environ.get('RIVER_LIGHT') == '1'                   # owner (28 Nov, later): the rivers a little lighter
+    RT = os.environ.get('RIVER_TONE')                             # owner (28 Nov, v3 trial): rivers white or light grey, with a grey edge
+    if RT in ('white', 'grey'):
+        inner = (255, 255, 255, 255) if RT == 'white' else (212, 212, 212, 255)
+        wd = 9 if (ww == 'river' or nm.startswith('Río')) else 4 if ww in ('stream', 'canal') else 2
+        for r in rings(w['r']):
+            pts = [px(*xy) for xy in r]
+            if wd > 2: d.line(pts, fill=(120, 120, 120, 255), width=wd + 3, joint='curve')
+            d.line(pts, fill=inner if wd > 2 else (150, 150, 150, 220), width=wd, joint='curve')
+        continue
     if os.environ.get('RIVER_BLACK') == '1':                      # owner (28 Nov, later still): rivers in black
         wd, col = (8, (25, 25, 25, 255)) if (ww == 'river' or nm.startswith('Río')) else (3, (40, 40, 40, 255)) if ww in ('stream', 'canal') else (1, (60, 60, 60, 220))
         for r in rings(w['r']): d.line([px(*xy) for xy in r], fill=col, width=wd, joint='curve')
@@ -265,7 +274,7 @@ for w in F.get('water', []):
     elif ww in ('stream', 'canal'): wd, col = 4, (148, 182, 200, 255) if LR else (110, 155, 180, 255)
     else: wd, col = 2, (170, 198, 212, 230) if LR else (140, 175, 195, 230)
     for r in rings(w['r']): d.line([px(*xy) for xy in r], fill=col, width=wd, joint='curve')
-ROADS_RED = os.environ.get('ROADS_RED') == '1'
+ROADS_RED = os.environ.get('ROADS_RED') == '1'; ROADS_BLACK = os.environ.get('ROADS_BLACK') == '1'
 RW = {'motorway': 26, 'trunk': 22, 'primary': 18, 'secondary': 15, 'tertiary': 12, 'residential': 9, 'unclassified': 8, 'living_street': 8,
       'service': 5, 'track': 4, 'footway': 2, 'path': 2, 'cycleway': 3, 'pedestrian': 5}
 st = sorted(F['streets'], key=lambda s: RW.get(s.get('hw'), 6))
@@ -278,6 +287,8 @@ for casing in (True, False):
             if ROADS_RED:   # owner (28 Nov): roads in a light red (palette rose / red tint)
                 if casing: d.line(pts, fill=(201, 139, 128, 255), width=int(w_ + 3), joint='curve')
                 else: d.line(pts, fill=(240, 222, 216, 255) if w_ >= 2.5 else (201, 139, 128, 210), width=max(1, int(w_)), joint='curve')
+            elif ROADS_BLACK:   # owner (28 Nov, v3 trial): roads in black, solid, width by class
+                if not casing: d.line(pts, fill=(20, 20, 20, 255) if w_ >= 2.5 else (70, 70, 70, 220), width=max(1, int(w_ * 0.8)), joint='curve')
             elif casing: d.line(pts, fill=(130, 130, 130, 255), width=int(w_ + 3), joint='curve')
             else: d.line(pts, fill=(246, 246, 244, 255) if w_ >= 2.5 else (150, 150, 150, 200), width=max(1, int(w_)), joint='curve')
 for m in F.get('metro_ext', []):
