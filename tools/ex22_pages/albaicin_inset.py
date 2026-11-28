@@ -5,7 +5,8 @@ Floors: OSM building:levels in the repository's tiles (data/vec/buildings, field
 levelBand: 1–2, 3–4, 5–8, 9+) in the same colours (palette band); buildings with no levels mapped are hatched (shown as missing).
 Usage: python3 tools/ex22_pages/albaicin_inset.py <frame.json> <bw_plan.png> <out.png>
   env CENTER (lon,lat of the zoomed spot; default the Albaicín), R_M (radius on the ground, m; default 550), MAG (default 4.5),
-  BIG (x,y of the large circle's centre as shares of the sheet; default 0.80,0.38), FONT_DIR, A1=1 (also an A1 PDF at 1:25,000).
+  BIG (x,y of the large circle's centre as shares of the sheet; default 0.80,0.38), FONT_DIR, A1=1 (also an A1 PDF at 1:25,000),
+  STREET_RED=1 (streets in the studio red #992B2A over the buildings, with a white casing).
 Not part of the site or of the tests."""
 import os, sys, json, glob, math
 import numpy as np
@@ -40,13 +41,17 @@ L = Image.new('RGB', (W, H), (255, 255, 255)); d = ImageDraw.Draw(L)
 area = Point(CX, CY).buffer(R_M * 1.05)
 tile = lambda f: tuple(int(v) * 1000 for v in os.path.basename(f)[:-5].split('_'))
 near = lambda f: abs(tile(f)[0] + 500 - CX) < 2000 and abs(tile(f)[1] + 500 - CY) < 2000
+STR = []
 for f in [f for f in glob.glob(os.path.join(ROOT, 'data', 'vec', 'streets', '*_*.json')) if near(f)]:
     for ft in json.load(open(f))['features']:
         g = to(shape(ft['geometry']))
         if not g.intersects(area): continue
         w_ = 3 if ft['properties'].get('hw') in ('primary', 'secondary', 'tertiary') else 1
         for ln in ([g] if g.geom_type == 'LineString' else list(getattr(g, 'geoms', []))):
-            d.line([q(*c) for c in ln.coords], fill=(150, 150, 150), width=max(1, int(w_ * k)))
+            STR.append(([q(*c) for c in ln.coords], w_))
+STREET_RED = os.environ.get('STREET_RED') == '1'   # owner, 28 Nov 2026: the streets in the studio red, drawn over the buildings
+if not STREET_RED:
+    for pts, w_ in STR: d.line(pts, fill=(150, 150, 150), width=max(1, int(w_ * k)))
 for ft in json.load(open(os.path.join(ROOT, 'data', 'vec', 'water.json')))['features']:
     if ft['properties'].get('nm') != 'Río Darro' or ft['geometry']['type'] not in ('LineString', 'MultiLineString'): continue
     g = to(shape(ft['geometry']))
@@ -72,6 +77,10 @@ for f in [f for f in glob.glob(os.path.join(ROOT, 'data', 'vec', 'buildings', '*
                 for t in range(-m.size[1], m.size[0], max(3, int(4 * k))): hd.line([(t, 0), (t + m.size[1], m.size[1])], fill=(120, 120, 120))
                 L.paste(hat, (int(x0_), int(y0_)), m)
             n += 1
+if STREET_RED:
+    RED = hexrgb(_bw._P.get('red', '#992B2A')) if str(_bw._P.get('red', '')).startswith('#') else (153, 43, 42)
+    for pts, w_ in STR: d.line(pts, fill=(255, 255, 255), width=int((w_ + 4) * 2 * k), joint='curve')   # white casing parts road from red buildings
+    for pts, w_ in STR: d.line(pts, fill=RED, width=int((w_ + 2) * 2 * k), joint='curve')
 mask = Image.new('L', (W, H), 0); ImageDraw.Draw(mask).ellipse([BX - BR, BY - BR, BX + BR, BY + BR], fill=255)
 
 # ---- connectors: the outer tangent lines between the two circles, then both circles
