@@ -6,7 +6,8 @@ Relief: Mapzen/AWS Terrain Tiles (terrarium; SRTM, ETOPO1 and others; public, at
 Open Data"), cached in <out>/terrain_z<z>/. Rivers: Natural Earth 10m rivers + Europe supplement (public domain).
 Boundaries: es-atlas 0.6.0 (IGN, CC BY 4.0); neighbours: world-atlas 2.0.2 (Natural Earth). All simplified.
 Usage: python3 tools/ex22_pages/map_spain_relief.py <es-atlas pkg> <world-atlas pkg> <natural-earth dir> <out dir>
-  env FONT_DIR (IBM Plex Sans TTFs), SCALE (px per slide unit, default 2 → 3840 x 2160).
+  env FONT_DIR (IBM Plex Sans TTFs), SCALE (px per slide unit, default 2 → 3840 x 2160); CONTOURS=1, RIVERS=1 to draw them
+  (off by default since the owner's note of 28 Nov 2026).
 Not part of the site or of the tests."""
 import os, sys, json, math, io, urllib.request
 import numpy as np
@@ -96,7 +97,7 @@ def relief(f, finv, s, z, contour_m):
     # contours
     lv = np.floor(ndimage.gaussian_filter(dem, 1.5) / contour_m)
     edge = (lv != np.roll(lv, 1, 0)) | (lv != np.roll(lv, 1, 1))
-    img = np.where(edge & (dem > 0), img * 0.86, img)
+    if os.environ.get('CONTOURS') == '1': img = np.where(edge & (dem > 0), img * 0.86, img)   # owner: no contours on these maps
     return img
 
 
@@ -158,6 +159,7 @@ def make(name, bounds, z, contour_m, draw_fn, focus=None):
 
 
 def rivers_on(d, f, s, min_w):
+    if os.environ.get('RIVERS') != '1': return   # owner (28 Nov): no rivers on these maps
     for g, rank, nm in sorted(rivers, key=lambda r: -r[1]):
         w = max(min_w, (11 - rank) * 0.55) * K
         draw_lines(d, g, f, (110, 110, 110, 255), w + 2.2 * K)     # grey edge
