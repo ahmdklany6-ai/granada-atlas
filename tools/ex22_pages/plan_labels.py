@@ -21,6 +21,7 @@ d = ImageDraw.Draw(im)
 DARK, RED = (90, 29, 34), (153, 43, 42)
 if os.environ.get('METRO_BLACK') == '1': DARK = (20, 20, 20)   # owner (28 Nov): the metro in black
 if os.environ.get('METRO_GREY') == '1': DARK = (120, 120, 120)  # owner (28 Nov, later): grey, then a little lighter
+if os.environ.get('METRO_RED') == '1': DARK = RED                 # owner (28 Nov, v3): the metro in the studio red #992B2A
 k = 2.1167 / RES                                              # sizes are set for the A1 print (2.12 m per pixel)
 # metro
 L1 = json.load(open(os.path.join(ROOT, 'data', 'ex21', 'metro_l1.json')))
