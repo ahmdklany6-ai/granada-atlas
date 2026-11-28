@@ -43,8 +43,13 @@ def wrap(x, y, s, f, fill, width, lh):
 # ---- the map: rotate so the cartouche reads upright, trim the plate's margin
 vico = Image.open(VICO).convert('RGB').rotate(90, expand=True)           # 2000 x 1414
 CROP = (30, 38, 1965, 1292)   # above the archive's '1613' tag
-ALB = [(560, 545), (572, 330), (610, 170), (700, 95), (800, 66), (950, 56), (1080, 72), (1170, 125), (1235, 215), (1272, 255),
+ALB = [(598, 552), (592, 330), (610, 170), (700, 95), (800, 66), (950, 56), (1080, 72), (1170, 125), (1235, 215), (1272, 255),
        (1250, 400), (1190, 560), (1120, 640), (1000, 690), (880, 692), (760, 680), (690, 640), (610, 590)]   # plate px, approximate
+if os.environ.get('MAP_ONLY') == '1':   # owner (28 Nov): the plan alone, as it is, the Albaicín as a red line only, no name
+    m = vico.crop(CROP); m = m.resize((m.width * 2, m.height * 2), Image.LANCZOS); md = ImageDraw.Draw(m)
+    q = [((x - CROP[0]) * 2, (y - CROP[1]) * 2) for x, y in ALB]
+    md.line(q + [q[0], q[1]], fill=RED, width=9, joint='curve')
+    m.save(OUT, optimize=True); m.save(os.path.splitext(OUT)[0] + '.pdf', resolution=200); print('written', OUT, m.size); sys.exit()
 mp = vico.crop(CROP); mx, my, mw = 40, 150, 1250
 s = u(mw) / mp.width; mh = int(mp.height * s)
 mp = mp.resize((u(mw), mh), Image.LANCZOS)
