@@ -109,11 +109,13 @@ def frame(k):
         from shapely.ops import unary_union
         city = unary_union([geoms[key] for key, _, _ in STAGES[:k]]).buffer(0)
         s.append(f'<path d="{path(city)}" fill="{RED}" fill-opacity="0.6" stroke="{RED}" stroke-width="2.2" stroke-linejoin="round" fill-rule="evenodd"/>')
-    for n, g in rivers: s.append(f'<path d="{lpath(g)}" fill="none" stroke="{RIVER}" stroke-width="{3.2 if "Genil" in n else 2.4}" stroke-linecap="round"/>')
+    PLAIN = os.environ.get('PLACES_PLAIN') == '1'   # owner (28 Nov): no black Albaicín line after the first frame, no dot on the Alhambra
+    if not os.environ.get('BG'):   # the drawn plan already carries its rivers (white)
+      for n, g in rivers: s.append(f'<path d="{lpath(g)}" fill="none" stroke="{RIVER}" stroke-width="{3.2 if "Genil" in n else 2.4}" stroke-linecap="round"/>')
     # the two places the city grew from
-    s.append(f'<path d="{path(albaicin)}" fill="{"none" if k else RED}" fill-opacity="0.75" stroke="{RED if k == 0 else INK}" stroke-width="{2.2 if k == 0 else 1.4}"/>')
+    if not (PLAIN and k): s.append(f'<path d="{path(albaicin)}" fill="{"none" if k else RED}" fill-opacity="0.75" stroke="{RED if k == 0 else INK}" stroke-width="{2.2 if k == 0 else 1.4}"/>')
     ax, ay = f(alhambra.x, alhambra.y)
-    s.append(f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="{9 if k == 0 else 6}" fill="{RED if k == 0 else INK}" stroke="#FFFFFF" stroke-width="2"/>')
+    if not PLAIN: s.append(f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="{9 if k == 0 else 6}" fill="{RED if k == 0 else INK}" stroke="#FFFFFF" stroke-width="2"/>')
     bx, by = f(*albaicin.representative_point().coords[0])
     lx, ly = f(*T.transform(-3.6045, 37.1885))                      # the Albaicín's label to the west of it, clear of the shapes
     s.append(text(lx, ly, 'Albaicín', 24 if k == 0 else 19, RED if k == 0 else INK, 600, 'end', halo=True))
@@ -137,7 +139,8 @@ def frame(k):
         s.append(text(48, 138, what, 20, INK3, halo=True))
         s.append(text(48, 166, '≈ %.0f km² (the red shape)' % (unary_union([geoms[q] for q, _, _ in STAGES[:k]]).area / 1e6), 20, INK3, halo=True))
     s.append(scalebar(W - 250, H - 70))
-    s.append(text(46, H - 30, 'Relief: IGN MDT25 · rivers, Albaicín boundary: OSM · extents: IGN MTN50 1932, AMS 1956–57 (traced), JRC GHSL R2023A', 14, INK3))
+    src = ('Base: drawn plan (OSM, IGN MDT25, PNOA)' if os.environ.get('BG') else 'Relief: IGN MDT25 · rivers') + ', Albaicín boundary: OSM · extents: IGN MTN50 1932, AMS 1956–57 (traced), JRC GHSL R2023A'
+    s.append(text(46, H - 30, src, 14, INK3, halo=bool(os.environ.get('BG'))))
     return s
 
 
