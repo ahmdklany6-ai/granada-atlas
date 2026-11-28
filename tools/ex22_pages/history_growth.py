@@ -73,6 +73,8 @@ STAGES = [('mtn50_1932', '1932', 'traced from the IGN 1:50,000 map (approximate)
           ('ghsl_2000', '2000', 'satellite-observed built-up area (JRC GHSL)'),
           ('ghsl_2020', '2020', 'modelled built-up area (JRC GHSL, not observed)')]
 geoms = {k: to_utm(shape(ext[k]['geometry'])).buffer(0) for k, _, _ in STAGES}
+if os.environ.get('CLIP_MUNI') == '1':   # owner (28 Nov): only the municipality of Granada; the neighbouring towns are not the city
+    geoms = {k: g.intersection(muni.buffer(0)) for k, g in geoms.items()}
 
 
 def path(g):
@@ -118,9 +120,10 @@ def frame(k):
     if not PLAIN: s.append(f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="{9 if k == 0 else 6}" fill="{RED if k == 0 else INK}" stroke="#FFFFFF" stroke-width="2"/>')
     bx, by = f(*albaicin.representative_point().coords[0])
     lx, ly = f(*T.transform(-3.6045, 37.1885))                      # the Albaicín's label to the west of it, clear of the shapes
-    s.append(text(lx, ly, 'Albaicín', 24 if k == 0 else 19, RED if k == 0 else INK, 600, 'end', halo=True))
-    s.append(text(ax + 16, ay + 30, 'Alhambra', 24 if k == 0 else 19, RED if k == 0 else INK, 600, halo=True))
-    if k == 0:
+    NONAMES = os.environ.get('NO_PLACE_NAMES') == '1'   # owner (28 Nov): no "Albaicín" / "Alhambra" words on the slides
+    if not NONAMES: s.append(text(lx, ly, 'Albaicín', 24 if k == 0 else 19, RED if k == 0 else INK, 600, 'end', halo=True))
+    if not NONAMES: s.append(text(ax + 16, ay + 30, 'Alhambra', 24 if k == 0 else 19, RED if k == 0 else INK, 600, halo=True))
+    if k == 0 and not NONAMES:
         s.append(text(lx, ly + 24, 'the first town, on the hill (11th c.)', 17, INK, 400, 'end', halo=True))
         s.append(text(ax + 16, ay + 54, 'the Nasrid palace-city (13th–15th c.)', 17, INK, halo=True))
     # river names
