@@ -261,9 +261,10 @@ for w in F.get('water', []):
     if RT in ('white', 'grey'):
         inner = (255, 255, 255, 255) if RT == 'white' else (212, 212, 212, 255)
         wd = 9 if (ww == 'river' or nm.startswith('Río')) else 4 if ww in ('stream', 'canal') else 2
+        if RT == 'white': wd = {9: 15, 4: 7, 2: 3}[wd]           # owner: "bright white" — wider, so the white reads against the greys
         for r in rings(w['r']):
             pts = [px(*xy) for xy in r]
-            if wd > 2: d.line(pts, fill=(120, 120, 120, 255), width=wd + 3, joint='curve')
+            if wd > 2: d.line(pts, fill=(90, 90, 90, 255) if RT == 'white' else (120, 120, 120, 255), width=wd + 4, joint='curve')
             d.line(pts, fill=inner if wd > 2 else (150, 150, 150, 220), width=wd, joint='curve')
         continue
     if os.environ.get('RIVER_BLACK') == '1':                      # owner (28 Nov, later still): rivers in black
