@@ -7,6 +7,7 @@ Albaicín marked in red"; "mark the Realejo in red on our base map", "do not mar
              of the buildings (OpenStreetMap), smoothed. An approximation, to be said so wherever it is shown.
 Usage: python3 tools/ex22_pages/district_outline.py <albaicin|realejo> <frame.json> <plan.png> <out.png>
   env EXTRA_OUTLINE=<feature.geojson>: a second outline in the same red (e.g. the Alhambra, OSM way 92528618).
+  env POINT="lon,lat,LABEL": a red dot with its name (e.g. the Alhambra).
   env A1=1: also <out>_A1.pdf, the map over the whole A1 page (the plan must have the page's proportions).
 Not part of the site or of the tests."""
 import os, sys, json, glob
@@ -62,6 +63,16 @@ for p in ([g] if g.geom_type == 'Polygon' else list(g.geoms)):
 for p in (([EXTRA] if EXTRA.geom_type == 'Polygon' else list(EXTRA.geoms)) if EXTRA is not None else []):
     pts = [((x - X0) / RES, (Y1 - y) / RES) for x, y in p.exterior.coords]
     d.line(pts + [pts[1]], fill=RED, width=max(2, int(round(9 * k * float(os.environ.get('LINE_W', 1))))), joint='curve')
+if os.environ.get('POINT'):   # owner, 29 Nov: "just put a dot and write Alhambra": POINT="lon,lat,LABEL" — a red dot and its name
+    from PIL import ImageFont
+    plon, plat, plab = os.environ['POINT'].split(',', 2); qx, qy = T.transform(float(plon), float(plat))
+    X, Y = (qx - X0) / RES, (Y1 - qy) / RES; LW = float(os.environ.get('LINE_W', 1)); r = 16 * k * LW
+    d.ellipse([X - r, Y - r, X + r, Y + r], fill=RED, outline=(255, 255, 255), width=max(2, int(4 * k * LW)))
+    FD = os.environ.get('FONT_DIR', '')
+    f = ImageFont.truetype(os.path.join(FD, 'IBMPlexSans-SemiBold.ttf') if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(46 * k * LW))
+    xx = X + r + 14 * k * LW; sp = 4 * k * LW
+    for ch in plab:
+        d.text((xx, Y), ch, font=f, fill=RED, anchor='lm', stroke_width=int(6 * k * LW), stroke_fill=(255, 255, 255)); xx += d.textlength(ch, font=f) + sp
 im.save(OUT, optimize=True)
 print('written', OUT, '| %s: %.2f km² inside the line' % (title, g.area / 1e6))
 if os.environ.get('A1') == '1':
