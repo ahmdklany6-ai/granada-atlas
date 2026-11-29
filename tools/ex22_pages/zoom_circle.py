@@ -7,7 +7,7 @@ Usage: python3 tools/ex22_pages/zoom_circle.py <frame.json> <plan.png> <out.png>
   the plan is granada_zoom.py's close-up already carrying the Albaicín line and the Alhambra dot (district_outline.py).
   env CENTER (lon,lat of the small circle; default between the Albaicín and the Alhambra), R_M (its radius, m; default 850),
   MAG (default 3.2), BIG (x,y of the large circle as shares of the picture; default 0.785,0.40), FONT_DIR,
-  GROUND (the plan without names or red lines, for the enlarged ground), ALH (lon,lat of the Alhambra dot).
+  GROUND (the plan without names or red lines, for the enlarged ground), ALH (lon,lat of the Alhambra dot), ALH_DOT=0 (no dot, the name stays where it was).
   env BIG_R (radius of the large circle as a share of the picture height; sets the enlargement instead of MAG),
   FLOORS=1 (owner, 29 Nov, Map Studio note: "use the building-heights layer"): buildings inside the large circle filled by their
   floor band as in the atlas (OSM building:levels; classes and colours from js/palette.js `band`), buildings without a floor count
@@ -96,7 +96,7 @@ for p in geoms(alb):
     if FLOORS: d.line(pts + [pts[1]], fill=WHITE, width=int(22 * k), joint='curve')   # a white casing keeps the line off the red buildings
     d.line(pts + [pts[1]], fill=RED, width=int(12 * k), joint='curve')
 ax, ay = q(*T.transform(*map(float, os.environ.get('ALH', '-3.5895,37.1765').split(',')))); r = 26 * k   # ALH: where the Alhambra dot sits
-d.ellipse([ax - r, ay - r, ax + r, ay + r], fill=RED, outline=WHITE, width=int(6 * k))
+if os.environ.get('ALH_DOT', '1') != '0': d.ellipse([ax - r, ay - r, ax + r, ay + r], fill=RED, outline=WHITE, width=int(6 * k))   # ALH_DOT=0: the name only (owner, 29 Nov), in the same place
 
 
 def spaced(dr, x, y, s, f, fill, sp, halo, anchor='l'):
