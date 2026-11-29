@@ -53,7 +53,7 @@ else:
 d = ImageDraw.Draw(im)
 for p in ([g] if g.geom_type == 'Polygon' else list(g.geoms)):
     pts = [((x - X0) / RES, (Y1 - y) / RES) for x, y in p.exterior.coords]
-    d.line(pts + [pts[1]], fill=RED, width=max(2, int(round(9 * k))), joint='curve')
+    d.line(pts + [pts[1]], fill=RED, width=max(2, int(round(9 * k * float(os.environ.get('LINE_W', 1))))), joint='curve')   # LINE_W: thicker for slides
 im.save(OUT, optimize=True)
 print('written', OUT, '| %s: %.2f km² inside the line' % (title, g.area / 1e6))
 if os.environ.get('A1') == '1':

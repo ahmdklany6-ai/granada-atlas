@@ -12,7 +12,7 @@ Data: data/ref/history_extents.json, data/vec/admin.json, data/vec/water.json, d
 Writes <out>/hist_<k>.png / .svg, hist_growth.gif, hist_growth.mp4. Fonts: FONT_DIR (IBM Plex Sans, not committed).
 Usage: python3 tools/ex22_pages/history_growth.py <out dir>
   env FRAME (x0,y0,x1,y1), BG (a drawn plan of that frame as the background), CLIP_MUNI=1 (only the municipality of Granada),
-  PLACES_PLAIN=1 and NO_PLACE_NAMES=1 (owner, 28 Nov).
+  PLACES_PLAIN=1 and NO_PLACE_NAMES=1 (owner, 28 Nov); NO_SCALE=1 (no scale bar), HIRES=1 (slides at 3840 x 2160).
   A1=1 with BG and FRAME (owner, 29 Nov: "every map on A1, no frame, the map over the whole page"): each step as an A1 landscape
   page, the plan to every edge (BG must be the plan built for the whole page, 9933 x 7016 px; FRAME its frame). The drawing is
   laid out in the slide's units (1920 wide), rendered without background at 300 dpi and laid over the plan, so the plan keeps its
@@ -39,6 +39,7 @@ GREYS = ['#B4B4B4', '#C4C4C4', '#D2D2D2', '#DDDDDD', '#E6E6E6']        # earlier
 W, H = 1920, 1080
 A1 = os.environ.get('A1') == '1'
 if A1: PW, PH = 9933, 7016; H = W * PH / PW                               # the page in the slide's units: 1920 x 1356.2
+DSF = 2 if os.environ.get('HIRES') == '1' else 1                          # HIRES=1: the slides at 3840 x 2160 (the background too)
 X0, X1, Y0, Y1 = 437200, 455400, 4108400, 4118640                        # EPSG:25830, 18.2 x 10.24 km (16:9)
 if os.environ.get('FRAME'): X0, Y0, X1, Y1 = map(float, os.environ['FRAME'].split(','))   # owner (28 Nov): zoomed out to the base and the five towns
 sc = W / (X1 - X0)
@@ -67,7 +68,7 @@ else:
     crop = Image.fromarray(shade[r0:r1, c0:c1], 'L').resize((W, H), Image.BICUBIC)
     buf = io.BytesIO(); crop.save(buf, 'PNG'); HILL = base64.b64encode(buf.getvalue()).decode()
     if os.environ.get('BG'):   # owner (28 Nov): the drawn plan (base_plan.py on this frame) as the background instead of the relief
-        _bg = Image.open(os.environ['BG']).convert('RGB').resize((W, H), Image.LANCZOS); buf = io.BytesIO(); _bg.save(buf, 'PNG'); HILL = base64.b64encode(buf.getvalue()).decode()
+        _bg = Image.open(os.environ['BG']).convert('RGB').resize((W * DSF, H * DSF), Image.LANCZOS); buf = io.BytesIO(); _bg.save(buf, 'PNG'); HILL = base64.b64encode(buf.getvalue()).decode()
 
 # --- vectors
 ext = json.load(open(os.path.join(ROOT, 'data', 'ref', 'history_extents.json')))['extents']
@@ -154,7 +155,7 @@ def frame(k):
         s.append(text(46, 100, yr, 88, RED, 600, halo=True))
         s.append(text(48, 138, what, 20, INK3, halo=True))
         s.append(text(48, 166, '≈ %.0f km² (the red shape)' % (unary_union([geoms[q] for q, _, _ in STAGES[:k]]).area / 1e6), 20, INK3, halo=True))
-    s.append(scalebar(W - 250, H - 70))
+    if os.environ.get('NO_SCALE') != '1': s.append(scalebar(W - 250, H - 70))   # owner, 29 Nov: none on the 16:9 close-ups
     src = ('Base: drawn plan (OSM, IGN MDT25, PNOA)' if os.environ.get('BG') else 'Relief: IGN MDT25 · rivers') + ', Albaicín boundary: OSM · extents: IGN MTN50 1932, AMS 1956–57 (traced), JRC GHSL R2023A'
     s.append(text(46, H - 30, src, 14, INK3, halo=bool(os.environ.get('BG'))))
     return s
@@ -168,7 +169,7 @@ if FONT_DIR:
 from playwright.sync_api import sync_playwright
 frames = []
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(viewport={'width': W, 'height': math.ceil(H)}, device_scale_factor=PW / W if A1 else 1)
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': W, 'height': math.ceil(H)}, device_scale_factor=PW / W if A1 else DSF)
     for k in range(len(STAGES) + 1):
         d = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
              f'<style>{font_css}text{{font-family:Plex,"IBM Plex Sans",Arial,sans-serif}}</style>' + ''.join(frame(k)) + '</svg>')

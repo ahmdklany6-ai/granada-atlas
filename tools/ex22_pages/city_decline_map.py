@@ -97,7 +97,8 @@ pa = d.text((bx, by - 22 * Z), '1:25,000 on A1', font=fnt('r', 20 * Z), fill=INK
 
 save_a1(im, os.path.join(OUT, 'granada_minus_0-8_A1_1-25000.pdf'), title='Granada: residents 2015–2025, −0.8 %', preview=os.path.join(OUT, '_granada_minus_0-8_A1_preview.jpg'))
 # the slides' frame: a crop of the same page (the scale bar is redrawn small for it)
-sx0, sy0, sx1, sy1 = 438300, 4106200, 452300, 4119500
+sx0, sy0, sx1, sy1 = map(float, os.environ['SLIDE_FRAME'].split(',')) if os.environ.get('SLIDE_FRAME') else (438300, 4106200, 452300, 4119500)   # SLIDE_FRAME: e.g. granada_zoom.py's 16:9 close-up
 c = im.crop((round((sx0 - X0) / RES), round((Y1 - sy1) / RES), round((sx1 - X0) / RES), round((Y1 - sy0) / RES)))
-c = c.resize((round(c.width * 2160 / c.height), 2160), Image.LANCZOS); c.save(os.path.join(OUT, 'granada_minus_0-8_slide.png'), optimize=True)
+c = c.resize((round(c.width * 2160 / c.height), 2160), Image.LANCZOS)
+if os.environ.get('SLIDE_FRAME'): c = c.resize((3840, 2160), Image.LANCZOS); c.save(os.path.join(OUT, 'granada_minus_0-8_slide.png'), optimize=True)
 print('written', OUT, '| Granada %s → %s, %+.1f %%' % (P15, P25, CHG))
