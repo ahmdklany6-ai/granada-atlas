@@ -11,7 +11,8 @@ Usage: python3 tools/ex22_pages/zoom_circle.py <frame.json> <plan.png> <out.png>
   env BIG_R (radius of the large circle as a share of the picture height; sets the enlargement instead of MAG),
   FLOORS=1 (owner, 29 Nov, Map Studio note: "use the building-heights layer"): buildings inside the large circle filled by their
   floor band as in the atlas (OSM building:levels; classes and colours from js/palette.js `band`), buildings without a floor count
-  hatched as "not recorded", with a small key under the circle.
+  hatched as "not recorded", with a small key under the circle. FLOORS_IN=albaicin (owner, 29 Nov: "keep the layer only inside the
+  Albaicín"): only the buildings whose centre lies inside the Albaicín outline are coloured; the others stay white.
 Not part of the site or of the tests."""
 import os, sys, json, glob, math
 import numpy as np
@@ -68,16 +69,19 @@ FLOORS = os.environ.get('FLOORS') == '1'
 hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 BAND = {k: hexrgb(v) for k, v in _bw._P['band'].items()}                     # '1-2', '3-4', '5-8', '9+', no_data — as the atlas map
 band = lambda lv: 'no_data' if not isinstance(lv, (int, float)) or lv <= 0 else '1-2' if lv <= 2 else '3-4' if lv <= 4 else '5-8' if lv <= 8 else '9+'
+admin = json.load(open(os.path.join(ROOT, 'data', 'vec', 'admin.json')))['features']
+alb = to(shape([f for f in admin if f['properties'].get('name') == 'Albaicín' and f['properties'].get('kind') == 'barrio'][0]['geometry'])).buffer(0)
+INSIDE = alb if os.environ.get('FLOORS_IN') == 'albaicin' else None
 unk = Image.new('L', (W, H), 0); du = ImageDraw.Draw(unk); seen = {}
 for f in [f for f in glob.glob(os.path.join(ROOT, 'data', 'vec', 'buildings', '*_*.json')) if near(f)]:
     for ft in json.load(open(f))['features']:
         g = to(shape(ft['geometry']))
         if not g.intersects(area): continue
-        b = band(ft['properties'].get('lv')) if FLOORS else None
+        b = band(ft['properties'].get('lv')) if FLOORS and (INSIDE is None or INSIDE.contains(g.representative_point())) else None
         for p in geoms(g):
             if p.geom_type != 'Polygon': continue
             pts = [q(*c) for c in p.exterior.coords]
-            if FLOORS:
+            if b:
                 seen[b] = seen.get(b, 0) + 1
                 d.polygon(pts, fill=BAND[b], outline=(90, 90, 90))
                 if b == 'no_data': du.polygon(pts, fill=255)
@@ -87,8 +91,6 @@ if FLOORS:   # buildings without a floor count: hatched, never shown as a value
     for x in range(-H, W, stp): dh.line([(x, H), (x + H, 0)], fill=(150, 150, 150), width=max(1, int(2 * k)))
     L.paste(hatch, (0, 0), unk); d = ImageDraw.Draw(L)
     print('buildings by floor band inside the circle:', seen)
-admin = json.load(open(os.path.join(ROOT, 'data', 'vec', 'admin.json')))['features']
-alb = to(shape([f for f in admin if f['properties'].get('name') == 'Albaicín' and f['properties'].get('kind') == 'barrio'][0]['geometry'])).buffer(0)
 for p in geoms(alb):
     pts = [q(*c) for c in p.exterior.coords]
     if FLOORS: d.line(pts + [pts[1]], fill=WHITE, width=int(22 * k), joint='curve')   # a white casing keeps the line off the red buildings
@@ -117,7 +119,7 @@ d0.ellipse([BX - BR, BY - BR, BX + BR, BY + BR], outline=INK, width=int(8 * k))
 d0.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], outline=INK, width=int(6 * k))
 if FLOORS:   # the key under the large circle: the same classes as the buildings above
     fk = fnt('r', 46 * k); fb = fnt('b', 46 * k); bw, bh, gap = 70 * k, 40 * k, 34 * k
-    ents = [(BAND[b], t) for b, t in (('1-2', '1–2'), ('3-4', '3–4'), ('5-8', '5–8'), ('9+', '9+'))] + [(None, 'not recorded')]
+    ents = [(BAND[b], t) for b, t in (('1-2', '1–2'), ('3-4', '3–4'), ('5-8', '5–8'), ('9+', '9+')) if seen.get(b)] + ([(None, 'not recorded')] if seen.get('no_data') else [])   # only classes on the map
     head = 'FLOORS (OSM)'; wid = d0.textlength(head, font=fb) + gap + sum(bw + 12 * k + d0.textlength(t, font=fk) + gap for _, t in ents) - gap
     x = BX - wid / 2; y = BY + BR + 95 * k
     d0.text((x, y), head, font=fb, fill=INK, anchor='lm'); x += d0.textlength(head, font=fb) + gap
