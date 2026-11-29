@@ -1,6 +1,7 @@
 """Presentation · slide "neighbourhoods: income and rent" (owner, 29 Nov 2026: "take the layer from our site and make it in our
 language; no need for the far north — north of Granada, the south down to the five towns, and inside Granada").
-Two 16:9 slides (3840 x 2160) on the drawn plan (base_plan.py, lightened), one red ramp each (palette analysis.tour):
+Two maps on the drawn plan (base_plan.py, lightened), one red ramp each (palette analysis.tour), each with its key placed on the map
+(along an edge, where it covers the least colour and no name), and each chart with its notes as a separate image (owner, 29 Nov):
   income  net income per person, INE ADRH table 31025, latest year, by CENSUS SECTION (the site's income layer is the same table
           by municipality; sections show the neighbourhoods inside Granada). Coloured only where there are buildings (OSM), because
           a section also covers fields; sections without a published value are a grey hatch.
@@ -9,6 +10,7 @@ Two 16:9 slides (3840 x 2160) on the drawn plan (base_plan.py, lightened), one r
           neighbourhood (the MIVAU SERPAVI site refused automated download, HTTP 403, 10 Nov 2026).
 Section and municipal outlines: INE seccionado 2024 (EPSG:25830). Labels: GRANADA, the five towns, other towns, Granada's districts.
 Usage: python3 tools/ex22_pages/income_rent_map.py <A1 frame.json> <base_plan.png> <adrh_31025.json> <SECC path, no extension> <out dir>
+  writes <out>/{income_by_section,rent_by_municipality}_map.png/.pdf and _chart.png
   env FRAME (x0,y0,x1,y1 in EPSG:25830; default Granada's north edge down to the five towns), FONT_DIR, FADE (default 0.45).
 Not part of the site or of the tests. The INE files and the census sections are downloaded data, not committed."""
 import os, sys, json, glob, re, math
@@ -130,12 +132,12 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
     for k, g in munis.items():                                       # municipal limits
         for p in ([g] if g.geom_type == 'Polygon' else list(g.geoms)):
             d.line([px(*c) for c in p.exterior.coords], fill=(70, 70, 70), width=3, joint='curve')
-    # names
+    # names: measured first, so the key can be placed where it covers neither colour nor a name
+    labels = []
     def name(t, ll, size, bold, fill, sp=0.12):
         x, y = px(*T.transform(*ll)); f = fnt('b' if bold else 'r', size)
-        w = sum(d.textlength(ch, font=f) for ch in t) + size * sp * (len(t) - 1); cx = x - w / 2
-        for ch in t:
-            d.text((cx, y), ch, font=f, fill=fill, anchor='lm', stroke_width=max(3, size // 9), stroke_fill=WHITE); cx += d.textlength(ch, font=f) + size * sp
+        w = sum(d.textlength(ch, font=f) for ch in t) + size * sp * (len(t) - 1)
+        labels.append((t, x - w / 2, y, f, fill, sp, size, w))
     for t, ll in (('ALBAICÍN', (-3.592, 37.184)), ('CENTRO', (-3.603, 37.174)), ('NORTE', (-3.610, 37.200)), ('BEIRO', (-3.611, 37.188)),
                   ('CHANA', (-3.626, 37.182)), ('RONDA', (-3.614, 37.170)), ('ZAIDÍN', (-3.598, 37.155)), ('GENIL', (-3.585, 37.164))):
         name(t, ll, 26, True, (80, 80, 80), 0.2)
@@ -147,43 +149,67 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
                   ('Vegas del Genil', (-3.683, 37.176)), ('Gójar', (-3.600, 37.105)), ('Monachil', (-3.543, 37.133)), ('Cenes de la Vega', (-3.534, 37.160))):
         x, y = px(*T.transform(*ll))
         if 60 < x < MW - 60 and 30 < y < MH - 30: name(t, ll, 26, False, (70, 70, 70), 0.02)
-    # scale bar and north arrow
-    sb = 2000 / RES; bx, by = 60, MH - 70
-    d.rectangle([bx - 20, by - 70, bx + sb + 90, by + 50], fill=WHITE)
+    # the key (title, source, classes) as a block on the map (owner, 29 Nov: "keep this key only, put it on the map")
+    PAD, RULE = 46, 14                                              # compact, so it fits in the empty hills north-east of the city
+    fT, fS, fR = fnt('b', 56), fnt('r', 26), fnt('r', 28)
+    kw = int(RULE + 2 * PAD + max([d.textlength(title, font=fT)] + [d.textlength(t, font=fS) for t in sub] + [96 + d.textlength(t, font=fR) for _, t in legend]))
+    kh = int(PAD + 52 + 18 + 38 * len(sub) + 34 + 50 * len(legend) + PAD - 16)
+    KEY = Image.new('RGB', (kw, kh), WHITE); g = ImageDraw.Draw(KEY)
+    g.rectangle([0, 0, RULE, kh], fill=RED); g.rectangle([0, 0, kw - 1, kh - 1], outline=(205, 205, 205), width=2)
+    x, y = RULE + PAD, PAD + 50
+    g.text((x, y), title, font=fT, fill=INK, anchor='ls'); y += 18
+    for t in sub: y += 38; g.text((x, y), t, font=fS, fill=GREY, anchor='ls')
+    y += 34
+    for col, t in legend:
+        y += 50
+        if col == 'miss':
+            g.rectangle([x, y - 34, x + 66, y + 4], fill=WHITE, outline=(170, 170, 170), width=2)
+            for k_ in range(-38, 66, 11): g.line([(x + max(0, k_), y + 4 - max(0, -k_)), (x + min(66, k_ + 38), y + 4 - min(38, 38 - (k_ + 38 - min(66, k_ + 38))))], fill=MISS, width=3)
+        else: g.rectangle([x, y - 34, x + 66, y + 4], fill=col)
+        g.text((x + 96, y), t, font=fR, fill=INK, anchor='ls')
+    # where: along an edge of the map, covering the least colour, and no name, no scale bar
+    occ = np.zeros((MH, MW), np.float32); occ[(L > 0) & built] = 1
+    for t, lx, ly, f, fill, sp, size, w in labels: occ[max(0, int(ly - size)):int(ly + size), max(0, int(lx - 10)):int(lx + w + 10)] += 60
+    sb = 2000 / RES; occ[MH - 200:, :int(sb + 400)] += 60
+    ii = np.pad(occ.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    box_sum = lambda X, Y: ii[Y + kh, X + kw] - ii[Y, X + kw] - ii[Y + kh, X] + ii[Y, X]
+    M = 36; cand = []
+    for X in range(M, MW - kw - M, 8): cand += [(X, M), (X, MH - kh - M)]
+    for Y in range(M, MH - kh - M, 8): cand += [(M, Y), (MW - kw - M, Y)]
+    KX, KY = min(cand, key=lambda c: (box_sum(*c), -c[0], c[1]))
+    print('  key at', (KX, KY), 'size', (kw, kh), 'covers', int(box_sum(KX, KY)), 'px of colour')
+    for t, lx, ly, f, fill, sp, size, w in labels:                    # names, except where the key will sit
+        if lx + w > KX and lx < KX + kw and ly + size > KY and ly - size < KY + kh: continue
+        cx = lx
+        for ch in t:
+            d.text((cx, ly), ch, font=f, fill=fill, anchor='lm', stroke_width=max(3, size // 9), stroke_fill=WHITE); cx += d.textlength(ch, font=f) + size * sp
+    mp.paste(KEY, (KX, KY)); d = ImageDraw.Draw(mp)
+    # scale bar with the north arrow beside it, bottom left
+    bx, by = 60, MH - 70
+    d.rectangle([bx - 20, by - 70, bx + sb + 210, by + 50], fill=WHITE)
     for i in range(4): d.rectangle([bx + i * sb / 4, by - 6, bx + (i + 1) * sb / 4, by + 6], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=2)
     for i, t in ((0, '0'), (2, '1'), (4, '2 km')): d.text((bx + i * sb / 4, by + 30), t, font=fnt('r', 22), fill=INK, anchor='mm')
-    nx, ny = MW - 70, 110
-    d.polygon([(nx, ny - 60), (nx + 22, ny + 6), (nx, ny - 10), (nx - 22, ny + 6)], fill=INK); d.text((nx, ny - 84), 'N', font=fnt('b', 24), fill=INK, anchor='mm')
-    # ---- the slide: map left, text and key right
-    sl = Image.new('RGB', (SW, SH), WHITE); sl.paste(mp, (0, 0)); d = ImageDraw.Draw(sl)
-    d.line([(MW, 0), (MW, SH)], fill=(210, 210, 210), width=2)
-    x = MW + 110; y = 190
-    d.rectangle([x - 40, y - 70, x - 30, y + 60], fill=RED)
-    d.text((x, y), title, font=fnt('b', 76), fill=INK, anchor='ls'); y += 70
-    for t in sub: d.text((x, y), t, font=fnt('r', 32), fill=GREY, anchor='ls'); y += 46
-    y += 70
-    for col, t in legend:
-        if col == 'miss':
-            d.rectangle([x, y - 34, x + 70, y + 6], fill=WHITE, outline=(170, 170, 170), width=2)
-            for k in range(0, 110, 12): d.line([(x + max(0, k - 40), y + 6 - max(0, 40 - k) if k < 40 else y + 6), (x + min(70, k), y + 6 - min(40, k))], fill=MISS, width=3)
-        else: d.rectangle([x, y - 34, x + 70, y + 6], fill=col)
-        d.text((x + 100, y), t, font=fnt('r', 32), fill=INK, anchor='ls'); y += 62
-    y += 40
+    nx, ny = bx + sb + 140, by + 8
+    d.polygon([(nx, ny - 60), (nx + 20, ny), (nx, ny - 12), (nx - 20, ny)], fill=INK); d.text((nx, ny - 78), 'N', font=fnt('b', 22), fill=INK, anchor='mm')
+    mp.save(os.path.join(OUT, outname + '_map.png'), optimize=True)
+    mp.save(os.path.join(OUT, outname + '_map.pdf'), resolution=200)
+    # ---- the chart and its notes, on their own (owner: "give me the one in blue on its own")
     if bars:
         btitle, rows, fmt, vmin = bars
-        d.text((x, y), btitle, font=fnt('b', 30), fill=INK, anchor='ls'); y += 30
-        vmax = max(v for _, v, _ in rows); bw = SW - x - 120 - 300
+        CW = 1800; NW = 470; fN, fB, fV, fNt = fnt('r', 34), fnt('b', 34), fnt('r', 32), fnt('r', 27)
+        ch_h = 60 + 54 + 30 + 66 * len(rows) + 60 + 44 * len(notes) + 50
+        C = Image.new('RGB', (CW, ch_h), WHITE); g = ImageDraw.Draw(C)
+        y = 60 + 40; g.text((40, y), btitle, font=fnt('b', 40), fill=INK, anchor='ls'); y += 30
+        vmax = max(v for _, v, _ in rows); bw = CW - 40 - NW - 190
         for nm, v, col in rows:
-            y += 52; w = (v - vmin) / (vmax - vmin) * bw if vmax > vmin else 0
-            d.text((x, y), nm, font=fnt('b' if col == RED else 'r', 26), fill=INK, anchor='ls')
-            d.rectangle([x + 300, y - 26, x + 300 + max(4, w), y + 2], fill=col)
-            d.text((x + 300 + max(4, w) + 14, y), fmt(v), font=fnt('r', 24), fill=INK, anchor='ls')
+            y += 66; w = (v - vmin) / (vmax - vmin) * bw if vmax > vmin else 0
+            g.text((40, y), nm, font=fB if col == RED else fN, fill=INK, anchor='ls')
+            g.rectangle([40 + NW, y - 36, 40 + NW + max(4, w), y + 2], fill=col)
+            g.text((40 + NW + max(4, w) + 18, y), fmt(v), font=fV, fill=INK, anchor='ls')
         y += 60
-    for t in notes:
-        d.text((x, y), t, font=fnt('r', 25), fill=GREY, anchor='ls'); y += 38
-    sl.save(os.path.join(OUT, outname + '.png'), optimize=True)
-    sl.save(os.path.join(OUT, outname + '.pdf'), resolution=200)
-    mp.save(os.path.join(OUT, outname + '_map.png'), optimize=True)
+        g.line([(40, y - 36), (CW - 40, y - 36)], fill=(205, 205, 205), width=2)
+        for t in notes: y += 44; g.text((40, y - 30), t, font=fNt, fill=GREY, anchor='ls')
+        C.save(os.path.join(OUT, outname + '_chart.png'), optimize=True)
     print('written', outname)
 
 
@@ -199,12 +225,12 @@ FIVE = ['Armilla', 'Churriana de la Vega', 'Las Gabias', 'Alhendín', 'Ogíjares
 rows = sorted([(n, area[n]['inc'], RED if n in FIVE else (60, 60, 60) if n == 'Granada' else hexrgb(AN['an']['grey'][3])) for n in
                FIVE + ['Granada', 'La Zubia', 'Huétor Vega', 'Cúllar Vega', 'Vegas del Genil', 'Gójar', 'Cájar'] if area.get(n, {}).get('inc')], key=lambda r: -r[1])
 compose(lambda s: RAMP[cls(s['inc'])] if s['inc'] else 'miss', leg, 'Income per person',
-        ['Net income per person, %d, by census section' % year, 'INE, Atlas de distribución de renta de los hogares (ADRH)'],
+        ['Net income per person, %d,' % year, 'by census section · INE (ADRH)'],
         ['Coloured only where people live: groups of buildings of 2 ha or more, without industrial estates',
          'and farm buildings (OpenStreetMap); a census section also covers fields.',
          'A section holds about 1,000–2,500 residents. Classes: fifths of the %d sections shown.' % len(vals),
-         'Sections: INE seccionado 2024. Buildings: OpenStreetMap. Base: our drawn plan.'],
-        ('Average per municipality, %d (same table)' % year, rows, eur, min(r[1] for r in rows) * 0.85), 'slide_income_by_section')
+         'INE ADRH table 31025. Sections: INE seccionado 2024. Buildings: OpenStreetMap. Base: our drawn plan.'],
+        ('Net income per person by municipality, %d' % year, rows, eur, min(r[1] for r in rows) * 0.85), 'income_by_section')
 
 # ---- slide B: rent index by municipality (as on the site)
 RR = [hexrgb(c) for c in TOUR['rent']]
@@ -216,16 +242,16 @@ for k in munis:
     p = area.get(nm_of(k)); rentv[k] = p.get('rent') if p else None
 rb = [120, 125, 130]
 rc = lambda v: sum(v > x for x in rb)
-leg_r = [(RR[0], 'up to 120  (+20 % or less)'), (RR[1], '120 – 125'), (RR[2], '125 – 130'), (RR[3], 'over 130  (+30 % or more)'),
-         ('miss', 'not published (under 10,000 residents)')]
+leg_r = [(RR[0], 'up to 120  (≤ +20 %)'), (RR[1], '120 – 125'), (RR[2], '125 – 130'), (RR[3], 'over 130  (> +30 %)'),
+         ('miss', 'not published (< 10,000 residents)')]
 ON_MAP = FIVE + ['Granada', 'La Zubia', 'Huétor Vega', 'Cúllar Vega', 'Vegas del Genil', 'Gójar', 'Cájar', 'Maracena']   # municipalities on the map only
 rows_r = sorted([(n, area[n]['rent'], RED if n in FIVE else (60, 60, 60) if n == 'Granada' else hexrgb(AN['an']['grey'][3])) for n in
                  ON_MAP if area.get(n, {}).get('rent')], key=lambda r: -r[1])
 ry = max((area[n].get('rentYear') or 0) for n in area)
 compose(lambda s: RR[rc(rentv[s['cumun']])] if rentv.get(s['cumun']) else 'miss', leg_r, 'Rents since 2015',
-        ['Rent index, 2015 = 100, in %d, by municipality' % ry, 'INE, Índice de Precios de Vivienda en Alquiler (IPVA)'],
+        ['Rent index %d (2015 = 100),' % ry, 'by municipality · INE (IPVA)'],
         ['An index of change, not a rent level: 130 = rents 30 % higher than in 2015.',
          'INE publishes it only for municipalities of more than 10,000 residents.',
          'No open rent data exists by neighbourhood (MIVAU SERPAVI refused download, Nov 2026).',
-         'Coloured only where people live (as on the income slide). Outlines: INE seccionado 2024.'],
-        ('Rent index %d (2015 = 100)' % ry, rows_r, lambda v: f'{v:.1f}', 100), 'slide_rent_by_municipality')
+         'INE IPVA table 59060. Coloured only where people live (as on the income map). Outlines: INE seccionado 2024.'],
+        ('Rent index %d by municipality (2015 = 100)' % ry, rows_r, lambda v: f'{v:.1f}', 100), 'rent_by_municipality')
