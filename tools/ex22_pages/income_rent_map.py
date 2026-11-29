@@ -312,3 +312,24 @@ if os.environ.get('AEAT'):
              'Published only for municipalities of more than 20,000 residents: none for Churriana de la Vega,',
              'Ogíjares or Alhendín. Coloured only where people live. Outlines: INE seccionado 2024.'],
             ('Average rent of a main home by municipality, 2024', rows_l, lambda v: f'€{v:.1f}', 0), 'rent_level_by_municipality')
+
+# ---- slide D: population change 2015 → 2025 by municipality (owner, 29 Nov: "make a population-growth layer too"), as on the site:
+# INE table 2871 (padrón, residents on 1 January), data/vec/tour_area.json; the site's classes (palette chgBreaks 0/5/10/15/20 %)
+# in the analysis colours: fewer residents = grey, growth = the red ramp.
+CC = [hexrgb(c) for c in TOUR['chg']]; CB = [0, 5, 10, 15, 20]
+ccl = lambda v: sum(v >= x for x in CB)
+chgv = {}
+for k in munis:
+    p = area.get(nm_of(k)); chgv[k] = p.get('chg') if p else None
+leg_c = [(CC[0], 'fewer residents'), (CC[1], '+0 – 5 %'), (CC[2], '+5 – 10 %'), (CC[3], '+10 – 15 %'), (CC[4], '+15 – 20 %'), (CC[5], '+20 % and more'),
+         ('miss', 'no figure\n(outside the 34 municipalities)')]
+rows_c = sorted([(n, area[n]['chg'], RED if n in FIVE else (60, 60, 60) if n == 'Granada' else hexrgb(AN['an']['grey'][3]),
+                  '%+.1f %%  ·  %s → %s' % (area[n]['chg'], f"{area[n]['pop2015']:,.0f}", f"{area[n]['pop2025']:,.0f}"))
+                 for n in dict.fromkeys(ON_MAP + ['Atarfe', 'Gójar']) if n in area and area[n].get('chg') is not None], key=lambda r: -r[1])
+compose(lambda s: CC[ccl(chgv[s['cumun']])] if chgv.get(s['cumun']) is not None else 'miss', leg_c, 'Population change 2015–2025',
+        ['Residents, change 2015 → 2025', 'by municipality · INE (padrón)'],
+        ['Residents on 1 January (INE, Cifras oficiales de población, padrón continuo, table 2871): 2025 against 2015.',
+         'The five towns together: +15.3 % (79,355 → 91,476). The city of Granada: −0.8 % (235,800 → 233,975).',
+         'A municipality is one colour: the change is not known by neighbourhood. Coloured only where people live.',
+         'Classes as on the atlas site. Outlines: INE seccionado 2024.'],
+        ('Change in residents 2015 → 2025 by municipality', rows_c, lambda v: f'{v:+.1f} %', min(0, min(r[1] for r in rows_c))), 'population_change_2015_2025')
