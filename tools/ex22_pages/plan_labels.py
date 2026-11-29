@@ -28,6 +28,7 @@ L1 = json.load(open(os.path.join(ROOT, 'data', 'ex21', 'metro_l1.json')))
 lines = [[T.transform(*p) for p in ln] for ln in L1['lines'] if len(ln) > 1]
 for f in json.load(open(os.path.join(ROOT, 'data', 'vec', 'south_metro.json')))['features']:
     if f['geometry']['type'] == 'LineString': lines.append([T.transform(*p) for p in f['geometry']['coordinates']])
+if os.environ.get('NO_METRO') == '1': lines, L1 = [], {'stops': []}   # a sheet about something else (owner, 29 Nov: tourism map)
 for ln in lines: d.line([px(*p) for p in ln], fill=(255, 255, 255), width=int(13 * k), joint='curve')
 for ln in lines: d.line([px(*p) for p in ln], fill=DARK, width=int(9 * k), joint='curve')
 for s in L1['stops']:
@@ -68,6 +69,6 @@ OTHER = {'Santa Fe': (-3.7186, 37.1886), 'Albolote': (-3.6555, 37.2306), 'Peligr
 for n, ll in OTHER.items():
     X, Y = px(*T.transform(*ll))
     if 80 < X < W - 80 and 60 < Y < H - 60: label(X, Y, n, 34, False, (60, 60, 60))
-gx, gy = px(*T.transform(-3.5986, 37.1773)); label(gx, gy, 'GRANADA', 110, True, (26, 26, 26), sp=10)
+gx, gy = px(*T.transform(*map(float, os.environ.get('GRANADA_AT', '-3.5986,37.1773').split(',')))); label(gx, gy, 'GRANADA', 110, True, (26, 26, 26), sp=10)
 im.save(OUT, optimize=True)
 print('written', OUT)

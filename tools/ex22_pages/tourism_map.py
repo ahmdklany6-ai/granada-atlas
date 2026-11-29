@@ -1,0 +1,218 @@
+"""Presentation · tourism map, A1 at 1:25,000, in the studio's map language (owner, 29 Nov 2026: "make sure the hotels are in the right
+places, improve the map and the file, redo it in our design language and make it readable").
+Rebuilds a supplied draft (granada-tourism-map-A1-2024.pdf). The draft's base was our own A1 plan, but its hotel dots had been placed
+in longitude/latitude on that UTM base: rotated about 0.37° (the meridian convergence at Granada), so every dot was 10–60 m off.
+Here every point is projected to EPSG:25830 like the base, so it sits exactly where OpenStreetMap has it.
+Layers:
+  base      the drawn plan (base_plan.py, black roads, white rivers) with plan_labels.py names (NO_METRO=1), lightened (FADE)
+  stays     data/vec/fac_stay.json (OpenStreetMap via Overpass, snapshot 30 Oct 2026): hotels, hostels & guest houses, apartments
+  rooms     a JSON {osm id: rooms} — the room counts the draft showed (circle area ∝ rooms; read back from its circles), not re-checked
+  landmarks five drawings from the draft (recoloured to #992B2A), visitor figures 2024 as given in the draft, OSM / Overture positions
+  inset     the historic centre enlarged (MAG), drawn from the OSM tiles, symbols at the same size as on the map
+Usage: python3 tools/ex22_pages/tourism_map.py <frame.json> <base_labels.png> <rooms.json> <illustrations dir> <out.png>
+  env FONT_DIR (IBM Plex Sans), FADE (0..1, default 0.5). Writes <out>.png (map only) and <out>_A1.pdf (the page).
+Not part of the site or of the tests."""
+import os, sys, json, glob, math
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from shapely.geometry import shape, Point
+from shapely import transform as st_
+from pyproj import Transformer
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bw
+Image.MAX_IMAGE_PIXELS = None
+
+FRM, BASE, ROOMS, ILL, OUT = sys.argv[1:6]
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+FD = os.environ.get('FONT_DIR', '')
+X0, Y0, X1, Y1 = json.load(open(FRM))['frame']
+T = Transformer.from_crs(4326, 25830, always_xy=True)
+hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+RED = hexrgb(_bw._P['red']); INK = (26, 26, 26); GREY = (95, 95, 95); WHITE = (255, 255, 255)
+fnt = lambda w, pt: ImageFont.truetype(os.path.join(FD, {'b': 'IBMPlexSans-SemiBold.ttf', 'r': 'IBMPlexSans-Regular.ttf'}[w]) if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', int(round(pt * 300 / 72)))
+mm = lambda v: v / 25.4 * 300
+
+# ---- page: A1 landscape at 300 dpi, the 800 x 594 mm map centred (as every A1 plan in this series)
+base = Image.open(BASE).convert('L'); W, H = base.size; RES = (X1 - X0) / W
+FADE = float(os.environ.get('FADE', 0.5))
+b = np.asarray(base, np.float32); b = 255 - (255 - b) * FADE
+PW, PH = int(round(mm(841))), int(round(mm(594))); MX = (PW - W) // 2; MY = (PH - H) // 2
+page = Image.new('RGB', (PW, PH), WHITE); page.paste(Image.fromarray(b.astype(np.uint8)).convert('RGB'), (MX, MY))
+P = lambda x, y: (MX + (x - X0) / RES, MY + (Y1 - y) / RES)          # EPSG:25830 → page px
+LL = lambda lon, lat: P(*T.transform(lon, lat))
+
+# ---- accommodation
+CLS = {'hotel': 'hotel', 'motel': 'hotel', 'hostel': 'hostel', 'guest_house': 'hostel', 'apartment': 'apartment'}
+rooms = json.load(open(ROOMS))
+stays = []
+for f in json.load(open(os.path.join(ROOT, 'data', 'vec', 'fac_stay.json')))['features']:
+    x, y = T.transform(*f['geometry']['coordinates'])
+    if not (X0 < x < X1 and Y0 < y < Y1): continue
+    stays.append(dict(x=x, y=y, c=CLS[f['properties']['cls']], r=rooms.get(f['properties']['id']), nm=f['properties'].get('nm')))
+RR = lambda n: 9.0 * math.sqrt(n)                                      # circle radius (px at 300 dpi) for n rooms: area ∝ rooms
+DOT = {'hotel': 13, 'hostel': 12, 'apartment': 10}
+
+
+def draw_stays(img, to_px, clip=None):
+    lay = Image.new('RGBA', img.size, (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
+    for s in sorted([s for s in stays if s['r']], key=lambda s: -s['r']):
+        X, Y = to_px(s['x'], s['y']); r = RR(s['r'])
+        ld.ellipse([X - r, Y - r, X + r, Y + r], fill=RED + (38,), outline=RED + (150,), width=3)
+    for c in ('apartment', 'hostel', 'hotel'):
+        for s in stays:
+            if s['c'] != c: continue
+            X, Y = to_px(s['x'], s['y']); r = DOT[c]
+            if c == 'hotel': ld.ellipse([X - r, Y - r, X + r, Y + r], fill=RED + (255,), outline=WHITE + (255,), width=3)
+            elif c == 'hostel': ld.ellipse([X - r, Y - r, X + r, Y + r], fill=WHITE + (255,), outline=RED + (255,), width=5)
+            else: ld.ellipse([X - r, Y - r, X + r, Y + r], fill=INK + (255,), outline=WHITE + (255,), width=3)
+    if clip is not None: lay.putalpha(Image.fromarray(np.minimum(np.asarray(lay)[..., 3], np.asarray(clip)).astype(np.uint8)))
+    img.alpha_composite(lay) if img.mode == 'RGBA' else img.paste(lay, (0, 0), lay)
+
+
+# ---- landmarks: positions from OSM buildings (data/vec/buildings) and, for the abbey, Overture places (data/vec/places.json)
+LM = [dict(n=1, name='Alhambra & Generalife', v='2,722,161', ll=(-3.5893, 37.1767), img='alhambra', at=(6880, 6000), w=1453),
+      dict(n=2, name='Granada Cathedral', v='616,459', ll=(-3.59914, 37.17651), img='cathedral', at=(1420, 2560), w=640),
+      dict(n=3, name='Royal Chapel', v='536,591', ll=(-3.59862, 37.17629), img='royal_chapel', at=(1420, 4300), w=640),
+      dict(n=4, name='Cartuja Monastery', v='85,647', ll=(-3.59943, 37.19197), img='cartuja', at=(2300, 760), w=640),
+      dict(n=5, name='Sacromonte Abbey', v='51,336', ll=(-3.577252, 37.18285), img='sacromonte', at=(8650, 4500), w=600)]
+
+
+def spaced(d, x, y, s, f, fill, sp=0.12, anchor='l', halo=0):
+    w = sum(d.textlength(c, font=f) for c in s) + f.size * sp * (len(s) - 1)
+    cx = x - w / 2 if anchor == 'm' else x
+    for c in s:
+        d.text((cx, y), c, font=f, fill=fill, anchor='ls', stroke_width=halo, stroke_fill=WHITE); cx += d.textlength(c, font=f) + f.size * sp
+    return w
+
+
+def disc(d, x, y, n, r=34):
+    d.ellipse([x - r, y - r, x + r, y + r], fill=RED, outline=WHITE, width=5)
+    d.text((x, y + 2), str(n), font=fnt('b', 15 * r / 34), fill=WHITE, anchor='mm')
+
+
+# ---- inset: the historic centre enlarged
+IC = T.transform(-3.5950, 37.1762); IR_M = 1150.0; MAG = 2.4
+ICX, ICY, IRP = MX + 7720, MY + 2000, IR_M / RES * MAG                  # circle on the page (px)
+s2 = MAG / RES
+Q = lambda x, y: (ICX + (x - IC[0]) * s2, ICY - (y - IC[1]) * s2)
+
+
+def inset():
+    L = Image.new('RGBA', (PW, PH), (0, 0, 0, 0)); d = ImageDraw.Draw(L)
+    d.ellipse([ICX - IRP, ICY - IRP, ICX + IRP, ICY + IRP], fill=(244, 244, 244, 255))
+    area = Point(*IC).buffer(IR_M * 1.05)
+    tile = lambda f: tuple(int(v) * 1000 for v in os.path.basename(f)[:-5].split('_'))
+    near = lambda f: abs(tile(f)[0] + 500 - IC[0]) < 2200 and abs(tile(f)[1] + 500 - IC[1]) < 2200
+    to = lambda g: st_(g, lambda c: np.column_stack(T.transform(c[:, 0], c[:, 1])))
+    bl = []
+    for f in [f for f in glob.glob(os.path.join(ROOT, 'data', 'vec', 'buildings', '*_*.json')) if near(f)]:
+        for ft in json.load(open(f))['features']:
+            g = to(shape(ft['geometry']))
+            if g.intersects(area): bl += [g] if g.geom_type == 'Polygon' else list(getattr(g, 'geoms', []))
+    for g in bl: d.polygon([Q(*c) for c in g.exterior.coords], fill=(255, 255, 255, 255), outline=(150, 150, 150, 255))
+    W_ = {'primary': 7, 'secondary': 6, 'tertiary': 5, 'trunk': 8, 'motorway': 8}
+    for f in [f for f in glob.glob(os.path.join(ROOT, 'data', 'vec', 'streets', '*_*.json')) if near(f)]:
+        for ft in json.load(open(f))['features']:
+            g = to(shape(ft['geometry']))
+            if not g.intersects(area): continue
+            w_ = W_.get(ft['properties'].get('hw'), 2)
+            for ln in ([g] if g.geom_type == 'LineString' else list(getattr(g, 'geoms', []))):
+                d.line([Q(*c) for c in ln.coords], fill=(60, 60, 60, 255) if w_ > 2 else (120, 120, 120, 255), width=w_, joint='curve')
+    for ft in json.load(open(os.path.join(ROOT, 'data', 'vec', 'water.json')))['features']:
+        nm = ft['properties'].get('nm') or ''
+        if not (nm.startswith('Río') or ft['properties'].get('ww') == 'river') or ft['geometry']['type'] not in ('LineString', 'MultiLineString'): continue
+        g = to(shape(ft['geometry']))
+        if not g.intersects(area): continue
+        for ln in ([g] if g.geom_type == 'LineString' else list(g.geoms)):
+            pts = [Q(*c) for c in ln.coords]; d.line(pts, fill=(90, 90, 90, 255), width=26, joint='curve'); d.line(pts, fill=WHITE + (255,), width=20, joint='curve')
+    m = Image.new('L', (PW, PH), 0); ImageDraw.Draw(m).ellipse([ICX - IRP, ICY - IRP, ICX + IRP, ICY + IRP], fill=255)
+    draw_stays(L, Q)
+    d = ImageDraw.Draw(L)
+    for nm, ll in (('ALBAICÍN', (-3.5920, 37.1822)), ('CENTRO', (-3.6010, 37.1735)), ('REALEJO', (-3.5945, 37.1712)), ('ALHAMBRA', (-3.5872, 37.1748)),
+                   ('SACROMONTE', (-3.5800, 37.1838))):
+        x, y = Q(*T.transform(*ll)); spaced(d, x, y, nm, fnt('b', 15), (70, 70, 70), 0.2, 'm', halo=8)
+    for lm in LM:
+        x, y = Q(*T.transform(*lm['ll']))
+        if math.hypot(x - ICX, y - ICY) < IRP - 40: disc(d, x, y, lm['n'], 22)
+    L.putalpha(Image.fromarray(np.minimum(np.asarray(L)[..., 3], np.asarray(m)).astype(np.uint8)))
+    return L
+
+
+# ---- compose
+pg = page.convert('RGBA')
+draw_stays(pg, P)
+d = ImageDraw.Draw(pg)
+# the small circle on the map and the two tangent lines to the inset
+sx, sy = P(*IC); sr = IR_M / RES
+dx, dy = ICX - sx, ICY - sy; dist = math.hypot(dx, dy); a = math.atan2(dy, dx); bb = math.acos((IRP - sr) / dist)
+for sg in (1, -1):
+    t = a + sg * bb
+    d.line([(sx - sr * math.cos(t), sy - sr * math.sin(t)), (ICX - IRP * math.cos(t), ICY - IRP * math.sin(t))], fill=INK, width=4)
+pg.alpha_composite(inset())
+d = ImageDraw.Draw(pg)
+d.ellipse([ICX - IRP, ICY - IRP, ICX + IRP, ICY + IRP], outline=INK, width=7)
+d.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], outline=INK, width=5)
+d.text((ICX - IRP * 0.70, ICY + IRP + 70), 'THE HISTORIC CENTRE, ENLARGED ×%.1f' % MAG, font=fnt('b', 14), fill=INK, anchor='ls')
+sb = 250 * s2; sbx, sby = ICX + IRP * 0.30, ICY + IRP + 60
+d.rectangle([sbx, sby - 5, sbx + sb, sby + 5], fill=INK); d.text((sbx + sb / 2, sby + 48), '250 m', font=fnt('r', 12), fill=INK, anchor='mm')
+
+# landmarks: drawing, number, name, visitors; a thin red leader to the place
+for lm in LM:
+    im = Image.open(os.path.join(ILL, lm['img'] + '.png')); h = int(im.height * lm['w'] / im.width); im = im.resize((lm['w'], h), Image.LANCZOS)
+    ax, ay = MX + lm['at'][0], MY + lm['at'][1]
+    tx, ty = LL(*lm['ll'])
+    hw, hh = lm['w'] / 2 * 0.92, h / 2 * 0.92                            # the leader leaves the drawing on the side facing the place
+    vx, vy = tx - ax, ty - ay; k_ = min(hw / abs(vx) if vx else 1e9, hh / abs(vy) if vy else 1e9)
+    lx, ly = ax + vx * k_, ay + vy * k_
+    d.line([(lx, ly), (tx, ty)], fill=RED + (255,), width=4)
+    pg.alpha_composite(im, (int(ax - lm['w'] / 2), int(ay - h / 2)))
+    d = ImageDraw.Draw(pg)
+    d.ellipse([lx - 9, ly - 9, lx + 9, ly + 9], fill=RED)
+    d.ellipse([tx - 16, ty - 16, tx + 16, ty + 16], fill=WHITE, outline=RED, width=7); d.ellipse([tx - 6, ty - 6, tx + 6, ty + 6], fill=RED)
+    yy = ay + h / 2 + 150
+    disc(d, ax - lm['w'] / 2 + 34, yy - 30, lm['n'])
+    d.text((ax - lm['w'] / 2 + 90, yy), lm['name'], font=fnt('b', 22), fill=INK, anchor='ls', stroke_width=8, stroke_fill=WHITE)
+    d.text((ax - lm['w'] / 2, yy + 190), lm['v'], font=fnt('b', 46), fill=RED, anchor='ls', stroke_width=10, stroke_fill=WHITE)
+    d.text((ax - lm['w'] / 2, yy + 260), 'visitors in 2024', font=fnt('r', 15), fill=GREY, anchor='ls', stroke_width=6, stroke_fill=WHITE)
+
+# legend, bottom left
+lx0, ly0, lw, lh = MX + 70, MY + H - 1500, 1500, 1430
+d.rectangle([lx0, ly0, lx0 + lw, ly0 + lh], fill=WHITE, outline=(200, 200, 200), width=3)
+x, y = lx0 + 70, ly0 + 130
+d.text((x, y), 'Tourist accommodation', font=fnt('b', 22), fill=INK, anchor='ls'); y += 75
+n_r = sum(1 for s in stays if s['r'])
+d.text((x, y), 'OpenStreetMap, %d places in this frame' % len(stays), font=fnt('r', 13), fill=GREY, anchor='ls'); y += 110
+for c, lab in (('hotel', 'Hotel'), ('hostel', 'Hostel / guest house'), ('apartment', 'Tourist apartments')):
+    r = DOT[c] * 1.6; cx_, cy_ = x + 30, y - 22
+    if c == 'hotel': d.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=RED, outline=WHITE, width=3)
+    elif c == 'hostel': d.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=WHITE, outline=RED, width=6)
+    else: d.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=INK, outline=WHITE, width=3)
+    d.text((x + 90, y), lab + '  (%d)' % sum(1 for s in stays if s['c'] == c), font=fnt('r', 15), fill=INK, anchor='ls'); y += 82
+y += 60
+d.text((x, y), 'Rooms (circle area)', font=fnt('b', 15), fill=INK, anchor='ls'); y += 40
+cx_, base_y = x + 180, y + 2 * RR(300) + 10
+for n in (300, 100, 30):
+    r = RR(n); lay = Image.new('RGBA', pg.size, (0, 0, 0, 0)); ImageDraw.Draw(lay).ellipse([cx_ - r, base_y - 2 * r, cx_ + r, base_y], fill=RED + (38,), outline=RED + (150,), width=3)
+    pg.alpha_composite(lay); d = ImageDraw.Draw(pg)
+    d.line([(cx_, base_y - 2 * r), (cx_ + 260, base_y - 2 * r)], fill=(150, 150, 150), width=2)
+    d.text((cx_ + 280, base_y - 2 * r + 14), '%d rooms' % n, font=fnt('r', 13), fill=INK, anchor='ls')
+y = base_y + 70
+for t in ('Room counts shown for %d places, as tagged in OpenStreetMap;' % n_r, 'places without a count are dots only (count not mapped).',
+          'Visitors 2024: figures from the draft. Cathedral and Royal Chapel',
+          'match the Archdiocese of Granada report 2023–24.'):
+    d.text((x, y), t, font=fnt('r', 11.5), fill=GREY, anchor='ls'); y += 46
+
+# scale bar and north arrow, bottom right
+sbw = 2000 / RES; bx, by = MX + W - 140 - sbw, MY + H - 150
+d.rectangle([bx - 40, by - 120, bx + sbw + 60, by + 110], fill=WHITE)
+for i in range(4):
+    d.rectangle([bx + i * sbw / 4, by - 8, bx + (i + 1) * sbw / 4, by + 8], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=3)
+for i, t in ((0, '0'), (2, '1'), (4, '2 km')): d.text((bx + i * sbw / 4, by + 70), t, font=fnt('r', 13), fill=INK, anchor='mm')
+d.text((bx, by - 50), '1:25,000 on A1', font=fnt('r', 13), fill=INK, anchor='ls')
+nx, ny = bx - 160, by - 20
+d.polygon([(nx, ny - 90), (nx + 34, ny + 10), (nx, ny - 14), (nx - 34, ny + 10)], fill=INK); d.text((nx, ny - 120), 'N', font=fnt('b', 15), fill=INK, anchor='mm')
+
+out = pg.convert('RGB')
+out.save(OUT, optimize=True)
+out.save(os.path.splitext(OUT)[0] + '_A1.pdf', resolution=300)
+print('written', OUT, out.size, '| stays', len(stays), 'with rooms', n_r)
