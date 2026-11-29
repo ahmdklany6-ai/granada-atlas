@@ -17,6 +17,9 @@ Usage: python3 tools/ex22_pages/history_growth.py <out dir>
   page, the plan to every edge (BG must be the plan built for the whole page, 9933 x 7016 px; FRAME its frame). The drawing is
   laid out in the slide's units (1920 wide), rendered without background at 300 dpi and laid over the plan, so the plan keeps its
   own pixels. Writes <out>/hist_<k>_A1.pdf (a1pdf.py) and a preview; no gif or video in this mode.
+  RIVERS_RED=1 (owner, 29 Nov: "do the whole growth with the two rivers marked"): the Genil and the Darro drawn over the city
+  in the studio red with a white edge, as river_mark.py does (the Darro's vaulted stretch west of Plaza Nueva dashed, with a
+  one-line key), their names in red capitals.
 Not part of the site or of the tests."""
 import os, sys, json, math, html, base64, io, shutil, subprocess
 import numpy as np
@@ -125,6 +128,23 @@ def frame(k):
         from shapely.ops import unary_union
         city = unary_union([geoms[key] for key, _, _ in STAGES[:k]]).buffer(0)
         s.append(f'<path d="{path(city)}" fill="{RED}" fill-opacity="0.6" stroke="{RED}" stroke-width="2.2" stroke-linejoin="round" fill-rule="evenodd"/>')
+    RR = os.environ.get('RIVERS_RED') == '1'
+    if RR:   # the two main rivers over the city, red with a white edge; the Darro under the streets dashed
+        ce = T.transform(-3.5945, 37.177)[0]
+        for n, g in rivers:
+            if (n or '').replace('Río. ', 'Río ') not in ('Río Genil', 'Río Darro'): continue
+            w = 5.3 if 'Genil' in n else 3.6
+            for l in ([g] if g.geom_type == 'LineString' else [q for q in getattr(g, 'geoms', []) if q.geom_type == 'LineString']):
+                runs = []
+                for x, y in l.coords:
+                    c = 'Darro' in n and x < ce
+                    if not runs or runs[-1][0] != c: runs.append([c, [runs[-1][1][-1]] if runs else []])
+                    runs[-1][1].append((x, y))
+                for c, pts in runs:
+                    if len(pts) < 2: continue
+                    dd = 'M' + 'L'.join('%.1f,%.1f' % f(x, y) for x, y in pts)
+                    if c: s.append(f'<path d="{dd}" fill="none" stroke="{RED}" stroke-width="{w}" stroke-dasharray="8 8"/>')
+                    else: s.append(f'<path d="{dd}" fill="none" stroke="#FFFFFF" stroke-width="{w + 1.9}" stroke-linecap="round" stroke-linejoin="round"/><path d="{dd}" fill="none" stroke="{RED}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>')
     PLAIN = os.environ.get('PLACES_PLAIN') == '1'   # owner (28 Nov): no black Albaicín line after the first frame, no dot on the Alhambra
     if not os.environ.get('BG'):   # the drawn plan already carries its rivers (white)
       for n, g in rivers: s.append(f'<path d="{lpath(g)}" fill="none" stroke="{RIVER}" stroke-width="{3.2 if "Genil" in n else 2.4}" stroke-linecap="round"/>')
@@ -143,7 +163,13 @@ def frame(k):
     # river names
     for n, (lon, lat), rot in (('Darro', (-3.574, 37.1795), -18), ('Genil', (-3.566, 37.1555), 22), ('Beiro', (-3.595, 37.1945), 12)):
         x, y = f(*T.transform(lon, lat))
+        if RR and n != 'Beiro': continue
         s.append(f'<g transform="rotate({rot} {x:.1f} {y:.1f})">' + text(x, y, n, 18, WLAB, 400, 'middle', True, True) + '</g>')
+    if RR:
+        for n, (lon, lat) in (('GENIL', (-3.64034, 37.16801)), ('DARRO', (-3.56266, 37.18336))):
+            x, y = f(*T.transform(lon, lat)); s.append(text(x, y + 7, n, 20, RED, 600, 'middle', halo=True, ls=2))
+        s.append(f'<path d="M46 {H - 58}h36" stroke="{RED}" stroke-width="3.6" stroke-dasharray="8 8"/>')
+        s.append(text(92, H - 53, 'Río Darro under the streets (vaulted)', 14, INK3, halo=True))
     x, y = f(*T.transform(-3.665, 37.152)); s.append(text(x, y, 'V E G A', 26, INK3, 500, 'middle', halo=True, ls=6))
     x, y = f(*T.transform(-3.665, 37.152)); s.append(text(x, y + 26, 'the farmed plain', 16, INK3, 400, 'middle', True, True))
     # the year, big, top left; what it is, small
