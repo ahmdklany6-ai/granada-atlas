@@ -66,6 +66,22 @@ near = ndimage.distance_transform_edt(~built) <= 120 / RES
 lab2, _ = ndimage.label(near); cxy = px(*T.transform(-3.6000, 37.1760))         # Plaza Nueva / the centre
 built &= lab2 == lab2[int(cxy[1]), int(cxy[0])]
 
+if os.environ.get('OUTLINE') == '1':   # owner, 29 Nov: "draw me its outline, its edge": the city's edge as a red line on the plain plan
+    CL = float(os.environ.get('EDGE_CLOSE', 150)); OP = float(os.environ.get('EDGE_OPEN', 100))   # metres
+    grown = ndimage.distance_transform_edt(~built) <= CL / RES                        # closing: grow by CL, shrink back
+    city = ndimage.binary_fill_holes(ndimage.distance_transform_edt(grown) > CL / RES)
+    city = ndimage.distance_transform_edt(~(ndimage.distance_transform_edt(city) > OP / RES)) <= OP / RES   # opening: drop thin arms
+    lab_, n_ = ndimage.label(city); city = lab_ == (1 + np.argmax(ndimage.sum(city, lab_, range(1, n_ + 1))))   # one shape
+    city = ndimage.gaussian_filter(city.astype(np.float32), 25 / RES) > 0.5           # a soft, drawn edge
+    lw = max(3, int(round(6 * Z)))
+    edge = city & (ndimage.distance_transform_edt(city) <= lw)
+    MUNI = os.environ.get('MUNI_LINE') == '1'
+    if MUNI:   # the municipal limit instead of the city's edge
+        mm_ = np.asarray(mm) > 0; edge = mm_ & (ndimage.distance_transform_edt(mm_) <= lw)
+    plain = np.asarray(Image.open(os.environ.get('LABELLED', PLAN)).convert('RGB'), np.float32)
+    plain[edge] = RED
+    o = Image.fromarray(plain.astype(np.uint8)); name = 'granada_municipal_limit' if MUNI else 'granada_city_edge'
+    o.save(os.path.join(OUT, name + '.png'), optimize=True); print('written', name, o.size); sys.exit()
 img = np.repeat(base[..., None], 3, 2)
 img[built] = np.array(RED, np.float32)[None, :] * (base[built][:, None] / 255.0)    # multiply: the plan's lines show through
 im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGB'); d = ImageDraw.Draw(im)
