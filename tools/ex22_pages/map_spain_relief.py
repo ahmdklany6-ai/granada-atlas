@@ -143,6 +143,7 @@ def label(d, x, y, s, sz, fill=INK, bold=True, spacing=0.12, halo=True):
 
 
 def scalebar(d, s, km, step):
+    if os.environ.get('NO_SCALE') == '1': return            # owner, 29 Nov: no scale bar on the 16:9 slides
     n = int(km / step); w = step * 1000 * s; x = W - 70 * K - n * w; y = H - 70 * K
     d.rectangle([x - 18 * K, y - 22 * K, x + n * w + 46 * K, y + 40 * K], fill=(255, 255, 255))
     for k in range(n): d.rectangle([x + k * w, y, x + (k + 1) * w, y + 7 * K], fill=INK if k % 2 == 0 else (255, 255, 255), outline=INK, width=max(1, int(K)))
