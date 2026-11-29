@@ -4,6 +4,7 @@ Frame: from Maracena / Vegas del Genil in the west to Pinos Genil in the east, C
 16:9, see FRAME below). The plan is cropped at its own 2.1165 m per pixel and only "GRANADA" is written on it; no other names,
 no scale bar, no north arrow.
 Usage: python3 tools/ex22_pages/granada_zoom.py <A1 frame.json> <full-page plan.png> <out dir>
+  env FADE (0..1, default 1): the plan lightened, as a background.
   writes <out>/zoom_plan.png (the crop at the plan's pixels, GRANADA on it), <out>/zoom_plan_nolabel.png and <out>/zoom.json (its
   frame, the shape base_plan.py / district_outline.py read: {"frame": [x0, y0, x1, y1]}). env FONT_DIR.
 Not part of the site or of the tests."""
@@ -22,6 +23,10 @@ x0, _ = T.transform(-3.697, 37.177); x1, _ = T.transform(-3.503, 37.177); _, yc 
 W = round((x1 - x0) / RES); H = round(W * 9 / 16); x1 = x0 + W * RES
 y1 = yc + 0.47 * H * RES; y0 = y1 - H * RES
 c = im.crop((round((x0 - AX0) / RES), round((AY1 - y1) / RES), round((x0 - AX0) / RES) + W, round((AY1 - y1) / RES) + H))
+FADE = float(os.environ.get('FADE', 1))           # owner, 29 Nov: "give the map an opacity": < 1 lightens the plan (1 = as drawn)
+if FADE < 1:
+    import numpy as np
+    c = Image.fromarray((255 - (255 - np.asarray(c, np.float32)) * FADE).astype(np.uint8))
 c.save(os.path.join(OUT, 'zoom_plan_nolabel.png'), optimize=True)
 d = ImageDraw.Draw(c); k = 2.1167 / RES
 f = ImageFont.truetype(os.path.join(FD, 'IBMPlexSans-SemiBold.ttf') if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(110 * k))

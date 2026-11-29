@@ -71,7 +71,7 @@ if os.environ.get('POINT'):   # owner, 29 Nov: "just put a dot and write Alhambr
     FD = os.environ.get('FONT_DIR', '')
     f = ImageFont.truetype(os.path.join(FD, 'IBMPlexSans-SemiBold.ttf') if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(46 * k * LW))
     xx = X + r + 14 * k * LW; sp = 4 * k * LW
-    for ch in plab:
+    for ch in ('' if os.environ.get('POINT_NOLABEL') == '1' else plab):
         d.text((xx, Y), ch, font=f, fill=RED, anchor='lm', stroke_width=int(6 * k * LW), stroke_fill=(255, 255, 255)); xx += d.textlength(ch, font=f) + sp
 im.save(OUT, optimize=True)
 print('written', OUT, '| %s: %.2f km² inside the line' % (title, g.area / 1e6))
