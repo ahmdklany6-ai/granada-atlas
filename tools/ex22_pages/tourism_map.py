@@ -183,32 +183,63 @@ for lm in LM:
     d.text((ax - lm['w'] / 2, yy + 190), lm['v'], font=fnt('b', 46), fill=RED, anchor='ls', stroke_width=10, stroke_fill=WHITE)
     d.text((ax - lm['w'] / 2, yy + 260), 'visitors in 2024', font=fnt('r', 15), fill=GREY, anchor='ls', stroke_width=6, stroke_fill=WHITE)
 
-# legend, bottom left
-lx0, ly0, lw, lh = MX + 70, MY + H - 1500, 1500, 1430
-d.rectangle([lx0, ly0, lx0 + lw, ly0 + lh], fill=WHITE, outline=(200, 200, 200), width=3)
-x, y = lx0 + 70, ly0 + 130
-d.text((x, y), 'Tourist accommodation', font=fnt('b', 22), fill=INK, anchor='ls'); y += 75
+# legend, bottom left: one block, sized to its content, a red rule on its left edge (owner, 29 Nov: "can this be improved?")
+LW, PAD = 1700, 95
+LG = Image.new('RGBA', (LW, 3200), WHITE + (255,)); g = ImageDraw.Draw(LG)
 n_r = sum(1 for s in stays if s['r'])
-d.text((x, y), 'OpenStreetMap, %d places in this frame' % len(stays), font=fnt('r', 13), fill=GREY, anchor='ls'); y += 110
-for c, lab in (('hotel', 'Hotel'), ('hostel', 'Hostel / guest house'), ('apartment', 'Tourist apartments')):
-    r = DOT[c] * 1.6; cx_, cy_ = x + 30, y - 22
-    if c == 'hotel': d.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=RED, outline=WHITE, width=3)
-    elif c == 'hostel': d.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=WHITE, outline=RED, width=6)
-    else: d.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=INK, outline=WHITE, width=3)
-    d.text((x + 90, y), lab + '  (%d)' % sum(1 for s in stays if s['c'] == c), font=fnt('r', 15), fill=INK, anchor='ls'); y += 82
+
+
+def head(y, t):
+    spaced(g, PAD, y, t, fnt('b', 11.5), GREY, 0.16); return y + 100
+
+
+def wrap(y, t, f, fill, width, lh):
+    line = ''
+    for w_ in t.split():
+        if g.textlength((line + ' ' + w_).strip(), font=f) > width and line: g.text((PAD, y), line, font=f, fill=fill, anchor='ls'); y += lh; line = w_
+        else: line = (line + ' ' + w_).strip()
+    if line: g.text((PAD, y), line, font=f, fill=fill, anchor='ls'); y += lh
+    return y
+
+
+y = PAD + 75
+g.text((PAD, y), 'Tourist accommodation', font=fnt('b', 26), fill=INK, anchor='ls'); y += 78
+g.text((PAD, y), 'OpenStreetMap · %d places in this frame' % len(stays), font=fnt('r', 14), fill=GREY, anchor='ls'); y += 120
+y = head(y, 'TYPE')
+for c, lab in (('hotel', 'Hotel'), ('hostel', 'Hostel or guest house'), ('apartment', 'Tourist apartments')):
+    r = 24; cx_, cy_ = PAD + 30, y - 20
+    if c == 'hotel': g.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=RED, outline=WHITE, width=4)
+    elif c == 'hostel': g.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=WHITE, outline=RED, width=8)
+    else: g.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=INK, outline=WHITE, width=4)
+    g.text((PAD + 100, y), lab, font=fnt('r', 17), fill=INK, anchor='ls')
+    g.text((LW - PAD, y), str(sum(1 for s in stays if s['c'] == c)), font=fnt('b', 17), fill=INK, anchor='rs'); y += 92
 y += 60
-d.text((x, y), 'Rooms (circle area)', font=fnt('b', 15), fill=INK, anchor='ls'); y += 40
-cx_, base_y = x + 180, y + 2 * RR(300) + 10
+y = head(y, 'ROOMS · CIRCLE AREA')
+cx_, base_y = PAD + RR(300) + 10, y + 2 * RR(300)
 for n in (300, 100, 30):
-    r = RR(n); lay = Image.new('RGBA', pg.size, (0, 0, 0, 0)); ImageDraw.Draw(lay).ellipse([cx_ - r, base_y - 2 * r, cx_ + r, base_y], fill=RED + (38,), outline=RED + (150,), width=3)
-    pg.alpha_composite(lay); d = ImageDraw.Draw(pg)
-    d.line([(cx_, base_y - 2 * r), (cx_ + 260, base_y - 2 * r)], fill=(150, 150, 150), width=2)
-    d.text((cx_ + 280, base_y - 2 * r + 14), '%d rooms' % n, font=fnt('r', 13), fill=INK, anchor='ls')
-y = base_y + 70
-for t in ('Room counts shown for %d places, as tagged in OpenStreetMap;' % n_r, 'places without a count are dots only (count not mapped).',
-          'Visitors 2024: figures from the draft. Cathedral and Royal Chapel',
-          'match the Archdiocese of Granada report 2023–24.'):
-    d.text((x, y), t, font=fnt('r', 11.5), fill=GREY, anchor='ls'); y += 46
+    r = RR(n); lay = Image.new('RGBA', LG.size, (0, 0, 0, 0))
+    ImageDraw.Draw(lay).ellipse([cx_ - r, base_y - 2 * r, cx_ + r, base_y], fill=RED + (38,), outline=RED + (170,), width=4)
+    LG.alpha_composite(lay); g = ImageDraw.Draw(LG)
+    g.line([(cx_, base_y - 2 * r), (cx_ + RR(300) + 120, base_y - 2 * r)], fill=(140, 140, 140), width=2)
+    g.text((cx_ + RR(300) + 140, base_y - 2 * r + 17), '%d rooms' % n, font=fnt('r', 15), fill=INK, anchor='ls')
+y = base_y + 130
+y = head(y, 'LANDMARKS')
+cx_, cy_ = PAD + 30, y - 20
+g.ellipse([cx_ - 18, cy_ - 18, cx_ + 18, cy_ + 18], fill=WHITE, outline=RED, width=8); g.ellipse([cx_ - 7, cy_ - 7, cx_ + 7, cy_ + 7], fill=RED)
+g.text((PAD + 100, y), 'Landmark, numbered as on its drawing', font=fnt('r', 17), fill=INK, anchor='ls'); y += 82
+y += 10; g.text((PAD, y), '000,000', font=fnt('b', 21), fill=RED, anchor='ls')
+g.text((PAD + g.textlength('000,000', font=fnt('b', 21)) + 30, y), 'visitors in 2024', font=fnt('r', 17), fill=INK, anchor='ls'); y += 100
+g.line([(PAD, y), (LW - PAD, y)], fill=(200, 200, 200), width=3); y += 75
+f = fnt('r', 12)
+y = wrap(y, 'Rooms are drawn for %d of the %d places, where OpenStreetMap gives a room count; the others are dots only (count not mapped).' % (n_r, len(stays)), f, GREY, LW - 2 * PAD, 52)
+y += 18
+y = wrap(y, 'Visitors 2024: Cathedral and Royal Chapel from the Archdiocese of Granada report 2023–24; Alhambra, Cartuja and Sacromonte as given in the draft, to be confirmed.', f, GREY, LW - 2 * PAD, 52)
+LH = int(y + PAD - 30)
+LG = LG.crop((0, 0, LW, LH)); g = ImageDraw.Draw(LG)
+g.rectangle([0, 0, 15, LH], fill=RED)                                     # the studio red, as a rule on the block's edge
+lx0, ly0 = MX + 70, MY + H - 70 - LH
+pg.alpha_composite(LG, (lx0, ly0)); d = ImageDraw.Draw(pg)
+d.rectangle([lx0, ly0, lx0 + LW, ly0 + LH], outline=(205, 205, 205), width=2)
 
 # scale bar and north arrow, bottom right
 sbw = 2000 / RES; bx, by = MX + W - 140 - sbw, MY + H - 150
