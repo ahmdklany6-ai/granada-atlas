@@ -11,6 +11,12 @@ Before 1932 nothing is drawn as an extent: no mapped source in the project (the 
 Data: data/ref/history_extents.json, data/vec/admin.json, data/vec/water.json, data/terrain/dem_mdt25.bin (all in the repository).
 Writes <out>/hist_<k>.png / .svg, hist_growth.gif, hist_growth.mp4. Fonts: FONT_DIR (IBM Plex Sans, not committed).
 Usage: python3 tools/ex22_pages/history_growth.py <out dir>
+  env FRAME (x0,y0,x1,y1), BG (a drawn plan of that frame as the background), CLIP_MUNI=1 (only the municipality of Granada),
+  PLACES_PLAIN=1 and NO_PLACE_NAMES=1 (owner, 28 Nov).
+  A1=1 with BG and FRAME (owner, 29 Nov: "every map on A1, no frame, the map over the whole page"): each step as an A1 landscape
+  page, the plan to every edge (BG must be the plan built for the whole page, 9933 x 7016 px; FRAME its frame). The drawing is
+  laid out in the slide's units (1920 wide), rendered without background at 300 dpi and laid over the plan, so the plan keeps its
+  own pixels. Writes <out>/hist_<k>_A1.pdf (a1pdf.py) and a preview; no gif or video in this mode.
 Not part of the site or of the tests."""
 import os, sys, json, math, html, base64, io, shutil, subprocess
 import numpy as np
@@ -31,6 +37,8 @@ RED, INK, INK3 = P['red'], '#1A1A1A', '#5F5F5F'
 WATER, RIVER, WLAB = '#EEF3F5', '#8FB0BF', '#5F7F90'
 GREYS = ['#B4B4B4', '#C4C4C4', '#D2D2D2', '#DDDDDD', '#E6E6E6']        # earlier periods, newest darkest
 W, H = 1920, 1080
+A1 = os.environ.get('A1') == '1'
+if A1: PW, PH = 9933, 7016; H = W * PH / PW                               # the page in the slide's units: 1920 x 1356.2
 X0, X1, Y0, Y1 = 437200, 455400, 4108400, 4118640                        # EPSG:25830, 18.2 x 10.24 km (16:9)
 if os.environ.get('FRAME'): X0, Y0, X1, Y1 = map(float, os.environ['FRAME'].split(','))   # owner (28 Nov): zoomed out to the base and the five towns
 sc = W / (X1 - X0)
@@ -51,10 +59,15 @@ hs = np.nan_to_num(hs, nan=1.0)
 shade = np.clip(255 - (1 - hs) * 70, 185, 255).astype(np.uint8)           # 185..255: a light wash, flat ground white
 c0 = int((X0 - man['ox']) / man['px']); c1 = int(math.ceil((X1 - man['ox']) / man['px']))
 r0 = int((man['oy'] - Y1) / man['py']); r1 = int(math.ceil((man['oy'] - Y0) / man['py']))
-crop = Image.fromarray(shade[r0:r1, c0:c1], 'L').resize((W, H), Image.BICUBIC)
-buf = io.BytesIO(); crop.save(buf, 'PNG'); HILL = base64.b64encode(buf.getvalue()).decode()
-if os.environ.get('BG'):   # owner (28 Nov): the drawn plan (base_plan.py on this frame) as the background instead of the relief
-    _bg = Image.open(os.environ['BG']).convert('RGB').resize((W, H), Image.LANCZOS); buf = io.BytesIO(); _bg.save(buf, 'PNG'); HILL = base64.b64encode(buf.getvalue()).decode()
+if A1:
+    assert os.environ.get('BG') and os.environ.get('FRAME'), 'A1=1 needs BG (the plan built for the whole page) and FRAME (its frame)'
+    PLAN = Image.open(os.environ['BG']).convert('RGB'); assert PLAN.size == (PW, PH), 'the plan must be %d x %d px' % (PW, PH)
+    HILL = None                                                           # the plan is laid under the drawing afterwards, in its own pixels
+else:
+    crop = Image.fromarray(shade[r0:r1, c0:c1], 'L').resize((W, H), Image.BICUBIC)
+    buf = io.BytesIO(); crop.save(buf, 'PNG'); HILL = base64.b64encode(buf.getvalue()).decode()
+    if os.environ.get('BG'):   # owner (28 Nov): the drawn plan (base_plan.py on this frame) as the background instead of the relief
+        _bg = Image.open(os.environ['BG']).convert('RGB').resize((W, H), Image.LANCZOS); buf = io.BytesIO(); _bg.save(buf, 'PNG'); HILL = base64.b64encode(buf.getvalue()).decode()
 
 # --- vectors
 ext = json.load(open(os.path.join(ROOT, 'data', 'ref', 'history_extents.json')))['extents']
@@ -105,7 +118,7 @@ def scalebar(x, y, km=2, step=1):
 
 
 def frame(k):
-    s = [f'<image href="data:image/png;base64,{HILL}" x="0" y="0" width="{W}" height="{H}"/>']
+    s = [f'<image href="data:image/png;base64,{HILL}" x="0" y="0" width="{W}" height="{H}"/>'] if HILL else []
     # extents: earlier in greys (newest darkest), the current one red
     if k > 0:   # owner: no grey rings; the city as it was that year, one shape (all extents up to then merged), and its edge
         from shapely.ops import unary_union
@@ -155,14 +168,23 @@ if FONT_DIR:
 from playwright.sync_api import sync_playwright
 frames = []
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(viewport={'width': W, 'height': H}, device_scale_factor=1)
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': W, 'height': math.ceil(H)}, device_scale_factor=PW / W if A1 else 1)
     for k in range(len(STAGES) + 1):
         d = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
              f'<style>{font_css}text{{font-family:Plex,"IBM Plex Sans",Arial,sans-serif}}</style>' + ''.join(frame(k)) + '</svg>')
-        open(os.path.join(OUT, f'hist_{k}.svg'), 'w').write(d)
+        if not A1: open(os.path.join(OUT, f'hist_{k}.svg'), 'w').write(d)
         pg.set_content(f'<html><body style="margin:0">{d}</body></html>', wait_until='load'); pg.wait_for_timeout(250)
+        if A1:   # the drawing alone, transparent, at the page's 300 dpi; then over the plan
+            from a1pdf import save_a1
+            fp = os.path.join(OUT, f'_overlay_{k}.png'); pg.screenshot(path=fp, omit_background=True)
+            ov = Image.open(fp).convert('RGBA'); assert ov.width == PW and ov.height >= PH, ov.size
+            page = Image.alpha_composite(PLAN.convert('RGBA'), ov.crop((0, 0, PW, PH))).convert('RGB'); os.remove(fp)
+            yr = 'before 1932' if k == 0 else STAGES[k - 1][1]
+            save_a1(page, os.path.join(OUT, f'hist_{k}_A1.pdf'), title='Granada, the built-up city: ' + yr, preview=os.path.join(OUT, f'_hist_{k}_A1_preview.jpg'))
+            print('written', f'hist_{k}_A1.pdf', yr, flush=True); continue
         fp = os.path.join(OUT, f'hist_{k}.png'); pg.screenshot(path=fp); frames.append(Image.open(fp).convert('RGB'))
     b.close()
+if A1: sys.exit()
 durs = [2500] + [900] * (len(frames) - 2) + [3000]
 pal = frames[-1].quantize(colors=255, method=Image.Quantize.MEDIANCUT)
 gif = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in frames]

@@ -10,7 +10,11 @@ Layers:
   landmarks five drawings from the draft (recoloured to #992B2A), visitor figures 2024 as given in the draft, OSM / Overture positions
   inset     the historic centre enlarged (MAG), drawn from the OSM tiles, symbols at the same size as on the map
 Usage: python3 tools/ex22_pages/tourism_map.py <frame.json> <base_labels.png> <rooms.json> <illustrations dir> <out.png>
-  env FONT_DIR (IBM Plex Sans), FADE (0..1, default 0.5). Writes <out>.png (map only) and <out>_A1.pdf (the page).
+  env FONT_DIR (IBM Plex Sans), FADE (0..1, default 0.5). Writes <out>.png and <out>_A1.pdf (the page).
+The page is A1 landscape at 300 dpi. With the plan built for the whole page (frame 21,025 x 14,850 m, base_plan.py + osm_extra.py +
+dem_extend.py; owner, 29 Nov: "every map on A1, no frame, the map over the whole page") the map reaches every edge; with the older
+800 mm plan it sits centred with a white strip on each side. The drawings and the inset are placed in page pixels, so they stay
+where they were. The two side strips were checked for accommodation in OSM (29 Nov 2026): none that the atlas does not have.
 Not part of the site or of the tests."""
 import os, sys, json, glob, math
 import numpy as np
@@ -32,7 +36,7 @@ RED = hexrgb(_bw._P['red']); INK = (26, 26, 26); GREY = (95, 95, 95); WHITE = (2
 fnt = lambda w, pt: ImageFont.truetype(os.path.join(FD, {'b': 'IBMPlexSans-SemiBold.ttf', 'r': 'IBMPlexSans-Regular.ttf'}[w]) if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', int(round(pt * 300 / 72)))
 mm = lambda v: v / 25.4 * 300
 
-# ---- page: A1 landscape at 300 dpi, the 800 x 594 mm map centred (as every A1 plan in this series)
+# ---- page: A1 landscape at 300 dpi; the plan centred on it (it fills the page when it was built for the whole page)
 base = Image.open(BASE).convert('L'); W, H = base.size; RES = (X1 - X0) / W
 FADE = float(os.environ.get('FADE', 0.5))
 b = np.asarray(base, np.float32); b = 255 - (255 - b) * FADE
@@ -70,12 +74,12 @@ def draw_stays(img, to_px, clip=None):
 
 
 # ---- landmarks: positions from OSM buildings (data/vec/buildings) and, for the abbey, Overture places (data/vec/places.json)
-LM = [dict(n=1, name='Alhambra & Generalife', v='2,722,161', ll=(-3.5893, 37.1767), img='alhambra', at=(7331, 669), w=1453),
-      dict(n=2, name='Granada Cathedral', v='616,459', ll=(-3.59914, 37.17651), img='cathedral', at=(2689, 2803), w=763),
-      dict(n=3, name='Royal Chapel', v='536,591', ll=(-3.59862, 37.17629), img='royal_chapel', at=(2590, 5032), w=763),
-      dict(n=4, name='Cartuja Monastery', v='85,647', ll=(-3.59943, 37.19197), img='cartuja', at=(1490, 1174), w=763),
-      dict(n=5, name='Sacromonte Abbey', v='51,336', ll=(-3.577252, 37.18285), img='sacromonte', at=(7406, 4097), w=703)]
-# drawings where the draft had them (owner, 29 Nov: "no need for the circle, put it back as it was")
+LM = [dict(n=1, name='Alhambra & Generalife', v='2,722,161', ll=(-3.5893, 37.1767), img='alhambra', at=(7573, 669), w=1453),
+      dict(n=2, name='Granada Cathedral', v='616,459', ll=(-3.59914, 37.17651), img='cathedral', at=(2931, 2803), w=763),
+      dict(n=3, name='Royal Chapel', v='536,591', ll=(-3.59862, 37.17629), img='royal_chapel', at=(2832, 5032), w=763),
+      dict(n=4, name='Cartuja Monastery', v='85,647', ll=(-3.59943, 37.19197), img='cartuja', at=(1732, 1174), w=763),
+      dict(n=5, name='Sacromonte Abbey', v='51,336', ll=(-3.577252, 37.18285), img='sacromonte', at=(7648, 4097), w=703)]
+# drawings where the draft had them (owner, 29 Nov: "no need for the circle, put it back as it was"); 'at' = centre in page pixels
 
 
 def spaced(d, x, y, s, f, fill, sp=0.12, anchor='l', halo=0):
@@ -93,7 +97,7 @@ def disc(d, x, y, n, r=34):
 
 # ---- inset: the historic centre enlarged
 IC = T.transform(-3.5950, 37.1762); IR_M = 1150.0; MAG = 2.4
-ICX, ICY, IRP = MX + 7720, MY + 2000, IR_M / RES * MAG                  # circle on the page (px)
+ICX, ICY, IRP = 7962, 2000, IR_M / RES * MAG                            # circle on the page (px)
 s2 = MAG / RES
 Q = lambda x, y: (ICX + (x - IC[0]) * s2, ICY - (y - IC[1]) * s2)
 
@@ -160,7 +164,7 @@ if os.environ.get('INSET') == '1':   # the historic centre enlarged — off sinc
 # landmarks: drawing, number, name, visitors; a thin red leader to the place
 for lm in LM:
     im = Image.open(os.path.join(ILL, lm['img'] + '.png')); h = int(im.height * lm['w'] / im.width); im = im.resize((lm['w'], h), Image.LANCZOS)
-    ax, ay = MX + lm['at'][0], MY + lm['at'][1]
+    ax, ay = lm['at']
     tx, ty = LL(*lm['ll'])
     # the leader leaves the whole block (drawing + name + figure) on the side facing the place, so it never crosses the text
     yy = ay + h / 2 + 150
@@ -253,5 +257,6 @@ d.polygon([(nx, ny - 90), (nx + 34, ny + 10), (nx, ny - 14), (nx - 34, ny + 10)]
 
 out = pg.convert('RGB')
 out.save(OUT, optimize=True)
-out.save(os.path.splitext(OUT)[0] + '_A1.pdf', resolution=300)
+from a1pdf import save_a1
+save_a1(out, os.path.splitext(OUT)[0] + '_A1.pdf', title='Tourist accommodation and landmarks, Granada, 1:25,000')
 print('written', OUT, out.size, '| stays', len(stays), 'with rooms', n_r)

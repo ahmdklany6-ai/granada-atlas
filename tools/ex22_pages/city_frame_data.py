@@ -1,6 +1,8 @@
 """Builds a frame JSON in the shape tools/ex22_pages/base_plan.py reads, for any EPSG:25830 box, from the repository's OSM tiles
 (data/vec/buildings, streets, landuse; data/vec/water.json). Land-use polygons stand in for the field parcels (no Catastro parcels
 for the city here). No base outline (base_plan.py skips it when empty).
+env EXTRA_VEC=<dir written by osm_extra.py>: OSM for the side strips the atlas's extract does not cover (the full A1 page at
+1:25,000 is 1 km wider than the extract); a feature is taken from there only when the atlas does not have its id.
 Usage: python3 tools/ex22_pages/city_frame_data.py <x0> <y0> <x1> <y1> <out.json>
 Not part of the site or of the tests."""
 import os, sys, json, glob
@@ -14,6 +16,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 T = Transformer.from_crs(4326, 25830, always_xy=True)
 to_utm = lambda g: stransform(g, lambda c: np.column_stack(T.transform(c[:, 0], c[:, 1])))
 FR = box(X0, Y0, X1, Y1)
+EX = os.environ.get('EXTRA_VEC')
 
 
 def tiles(kind):
@@ -22,6 +25,8 @@ def tiles(kind):
         tx, ty = int(a) * 1000, int(b) * 1000
         if tx + 1000 < X0 or tx > X1 or ty + 1000 < Y0 or ty > Y1: continue
         yield from json.load(open(f))['features']
+    if EX and os.path.exists(os.path.join(EX, kind + '.json')):       # after the atlas's own: the callers keep the first of each id
+        yield from json.load(open(os.path.join(EX, kind + '.json')))['features']
 
 
 def rings_of(g):
@@ -52,8 +57,11 @@ for ft in tiles('landuse'):
     seen.add(i); g = to_utm(shape(ft['geometry'])).buffer(0).intersection(FR)
     for p in ([g] if g.geom_type == 'Polygon' else [q for q in getattr(g, 'geoms', []) if q.geom_type == 'Polygon']):
         out['parcels'].append([list(p.exterior.coords)] + [list(r.coords) for r in p.interiors])
-for ft in json.load(open(os.path.join(ROOT, 'data', 'vec', 'water.json')))['features']:
-    if ft['geometry']['type'] not in ('LineString', 'MultiLineString'): continue
+seen = set()
+for ft in json.load(open(os.path.join(ROOT, 'data', 'vec', 'water.json')))['features'] + (json.load(open(os.path.join(EX, 'water.json')))['features'] if EX else []):
+    i = ft['properties'].get('id')
+    if ft['geometry']['type'] not in ('LineString', 'MultiLineString') or (i is not None and i in seen): continue
+    seen.add(i)
     r = rings_of(to_utm(shape(ft['geometry'])))
     if r: out['water'].append({'r': r, 'ww': ft['properties'].get('ww'), 'nm': ft['properties'].get('nm')})
 if os.environ.get('BASE_FROM'):   # the base's outline from a frame built by build_ex22_frame.py (ALL.json)

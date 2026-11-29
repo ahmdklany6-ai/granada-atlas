@@ -1391,3 +1391,29 @@ Flight ceiling over the strip 13–17 m above the ground (RD 118/2019 surfaces m
   HONESTY: the developer's steps are drawn over the owner's site photo; the residents' and Defence's steps came back on an
   AI-GENERATED view (hangars, straight fence: not the site). Every board says so above each panel and in its caption; keep that
   until those two are redone over the site photo. Nothing of this (pictures, GIFs, fonts) is in the repository.
+
+### 42.4 Presentation maps (27–29 Nov 2026) and the full-page A1 set
+All in `tools/ex22_pages/`, print/presentation only (not on the site, not in the tests); outputs, fonts, photos, downloaded data and
+the owner's drafts are never committed. One neutral base (black, white, light greys), the subject of each map in the studio red.
+- **Base plan** `base_plan.py <frame.json> <out>`: the owner's last choice is `LIGHTER=1 ROADS_BLACK=1 RIVER_TONE=white` at
+  1:25,000 (`RES=2.1165` → 9933 × 7016 px = A1 at 300 dpi); `plan_labels.py` adds names and the metro (`METRO_BLACK=1`,
+  `METRO_RED=1`, `NO_METRO=1`, `GRANADA_AT=lon,lat`). `BOTH=1` also writes `base_plan_noscale.png` (for maps that draw their own bar).
+- **Full A1 page at 1:25,000** (owner, 29 Nov: "every map on A1, no frame, the map over the whole page"). A1 landscape is
+  21,025 × 14,850 m; the atlas's data is only 20 km wide (hence the old 800 mm plan with a white strip each side). The frame is now
+  `435127.5 4106200 456152.5 4121050` (the old one widened by 512.5 m each side, so nothing moved on the page):
+  1. `osm_extra.py <dir>` — OSM API for the two side bands (buildings, streets, land use, water, accommodation), same properties
+     as the atlas tiles; a feature is used only when the atlas lacks its id (`EXTRA_VEC=<dir>` in `city_frame_data.py`,
+     `income_rent_map.py`). The atlas's own buildings stop at x = 436,400: the west of Santa Fe was missing before.
+  2. `dem_extend.py <dir>` — the same IGN MDT25 from the IGN WCS for 700 m each side, matched on the seam (`DEM=<dir>/dem_ext.json`
+     in `base_plan.py`). (Terrain Tiles were tried first: visibly coarser in the eastern mountains.)
+  3. `EXTRA_VEC=… BASE_FROM=ALL.json city_frame_data.py 435127.5 4106200 456152.5 4121050 A1F.json`, then `base_plan.py`.
+  4. `a1pdf.save_a1(image, pdf)` writes the page edge to edge (JPEG quality 82, 4:4:4; about 23 MB for a plan sheet).
+- **Maps on that page**: `district_outline.py albaicin|realejo` (Realejo = an approximation: built-up part of the barrio north of
+  the Genil, without the Alhambra hill — say so); `tourism_map.py` (accommodation projected like the base; the draft's dots were
+  10–60 m off; room counts and three visitor figures are the draft's, to be confirmed); `income_rent_map.py` (`A1=1`; income by
+  census section, INE ADRH 31025; rent RISE = INE IPVA index 2015 = 100 — not a price; rent LEVEL = Agencia Tributaria IRPF housing
+  statistics 2024, €/m², only municipalities over 20,000 residents: none for Churriana, Ogíjares, Alhendín; `AEAT=<json>`);
+  `history_growth.py` (`A1=1 BG=… FRAME=…`, `CLIP_MUNI=1 PLACES_PLAIN=1 NO_PLACE_NAMES=1`);
+  `map_spain_relief.py` (`PAGE=A1`: Spain about 1:1,852,000, the province about 1:300,000).
+- The slide versions (16:9) of the same maps keep their own frames and are unchanged by the A1 modes (checked pixel for pixel for
+  the income and rent maps).

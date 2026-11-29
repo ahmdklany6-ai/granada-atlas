@@ -60,8 +60,10 @@ MAP = os.environ.get('MAPSTYLE') in ('1', '2'); MID = os.environ.get('MAPSTYLE')
 if MAP: base_t = np.full((H, W), 252.0 if MID else 246.0)    # every area is drawn flat with one texture per kind of land
 
 # ---- 2. hillshade (light) and contours
-man = json.load(open(os.path.join(ROOT, 'data', 'manifest.json')))['terrain']['dem']
-dem = np.fromfile(os.path.join(ROOT, 'data', man['file']), '<i2').reshape(man['height'], man['width']).astype(np.float32)
+man = json.load(open(os.path.join(ROOT, 'data', 'manifest.json')))['terrain']['dem']; demfile = os.path.join(ROOT, 'data', man['file'])
+if os.environ.get('DEM'):   # a widened copy of the ground model (dem_extend.py): the full A1 page at 1:25,000 is wider than the extract
+    man = json.load(open(os.environ['DEM'])); demfile = os.path.join(os.path.dirname(os.environ['DEM']), man['file'])
+dem = np.fromfile(demfile, '<i2').reshape(man['height'], man['width']).astype(np.float32)
 c0, c1 = (X0 - man['ox']) / man['px'], (X1 - man['ox']) / man['px']; r0, r1 = (man['oy'] - Y1) / man['py'], (man['oy'] - Y0) / man['py']
 demi = Image.fromarray(dem, 'F').transform((W, H), Image.EXTENT, (c0, r0, c1, r1), Image.BICUBIC)
 D = ndimage.gaussian_filter(np.asarray(demi, np.float32), 6)
@@ -310,7 +312,8 @@ for b in F['buildings']:
 # the fence on top
 for r in rings(F['base']): d.line([px(*xy) for xy in r], fill=(20, 20, 20, 255), width=4, joint='curve')
 
-# scale bar (500 m); NOSCALE=1 leaves it out (when another drawing puts its own)
+# scale bar (500 m); NOSCALE=1 leaves it out (when another drawing puts its own); BOTH=1 also keeps a copy without it
+if os.environ.get('BOTH') == '1': canvas.save(os.path.join(OUT, 'base_plan_noscale.png'), optimize=True)
 if os.environ.get('NOSCALE') != '1':
     bw = (500 if RES < 1.5 else 2000) / RES; bx, by = W - bw - 120, H - 110
     d.rectangle([bx - 30, by - 30, bx + bw + 120, by + 70], fill=(255, 255, 255, 220))

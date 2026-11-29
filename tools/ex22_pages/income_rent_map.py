@@ -14,7 +14,13 @@ Section and municipal outlines: INE seccionado 2024 (EPSG:25830). Labels: GRANAD
           be the most expensive": the index is a rise, not a price).
 Usage: python3 tools/ex22_pages/income_rent_map.py <A1 frame.json> <base_plan.png> <adrh_31025.json> <SECC path, no extension> <out dir>
   writes <out>/{income_by_section,rent_rise_since_2015,rent_level_by_municipality}_map.png/.pdf and _chart.png
-  env FRAME (x0,y0,x1,y1 in EPSG:25830; default Granada's north edge down to the five towns), FONT_DIR, FADE (default 0.45).
+  env FRAME (x0,y0,x1,y1 in EPSG:25830; default Granada's north edge down to the five towns), FONT_DIR, FADE (default 0.45),
+  A1=1 (owner, 29 Nov: "give them to me as A1 PDFs", then "every map on A1, no frame, the map over the whole page"): the same maps
+  on the whole A1 landscape page at 1:25,000 — the frame is then the base plan's own (it must be the plan built for the whole
+  page, 21,025 x 14,850 m), so these sheets lie exactly over the other A1 maps; every size (names, key, lines, hatch) is the slide's
+  times the slide-to-A1 factor, so the sheet looks like the slide; a few more towns are named because more of them show.
+  Writes <out>/<map>_A1_1-25000.pdf (a1pdf.py) and a small preview.
+  EXTRA_VEC=<dir written by osm_extra.py>: buildings and land use for the side strips the atlas's extract does not cover.
 Not part of the site or of the tests. The INE files and the census sections are downloaded data, not committed."""
 import os, sys, json, glob, re, math
 import numpy as np
@@ -42,12 +48,16 @@ to = lambda g: st_(g, lambda c: np.column_stack(T.transform(c[:, 0], c[:, 1])))
 
 FX0, FY0, FX1, FY1 = map(float, os.environ.get('FRAME', '438300,4106200,452300,4119500').split(','))   # south edge = the A1 plan's own edge
 SW, SH = 3840, 2160                                   # the slide
-MH = SH; RES = (FY1 - FY0) / MH; MW = int(round((FX1 - FX0) / RES))
+A1 = os.environ.get('A1') == '1'
+EX = os.environ.get('EXTRA_VEC')
+AX0, AY0, AX1, AY1 = json.load(open(A1F))['frame']
+b = Image.open(BASE).convert('L'); AR = (AX1 - AX0) / b.width       # the base plan: 1:25,000 at 300 dpi on A1
+if A1: FX0, FY0, FX1, FY1 = AX0, AY0, AX1, AY1; RES = AR; MW, MH = b.size   # the whole page: the plan's own frame and pixels
+else: MH = SH; RES = (FY1 - FY0) / MH; MW = int(round((FX1 - FX0) / RES))
+Z = MH / SH                                           # sizes below are set for the 2160-px slide; Z scales them (A1: about 2.9)
 px = lambda x, y: ((x - FX0) / RES, (FY1 - y) / RES)
 
 # ---- base: the drawn plan cropped to the frame, lightened
-AX0, AY0, AX1, AY1 = json.load(open(A1F))['frame']
-b = Image.open(BASE).convert('L'); AR = (AX1 - AX0) / b.width
 b = b.crop((round((FX0 - AX0) / AR), round((AY1 - FY1) / AR), round((FX1 - AX0) / AR), round((AY1 - FY0) / AR))).resize((MW, MH), Image.LANCZOS)
 FADE = float(os.environ.get('FADE', 0.45))
 base = 255 - (255 - np.asarray(b, np.float32)) * FADE
@@ -61,7 +71,13 @@ for f in glob.glob(os.path.join(ROOT, 'data', 'vec', 'buildings', '*_*.json')):
         g = to(shape(ft['geometry']))
         for p in ([g] if g.geom_type == 'Polygon' else list(getattr(g, 'geoms', []))):
             bd.polygon([px(*c) for c in p.exterior.coords], fill=255)
-built = ndimage.binary_closing(ndimage.binary_dilation(np.asarray(bm) > 0, iterations=3), iterations=3)
+for ft in (json.load(open(os.path.join(EX, 'buildings.json')))['features'] if EX else []):   # the side strips (a footprint drawn twice changes nothing)
+    g = to(shape(ft['geometry']))
+    for p in ([g] if g.geom_type == 'Polygon' else list(getattr(g, 'geoms', []))): bd.polygon([px(*c) for c in p.exterior.coords], fill=255)
+if Z > 1.5:   # print size: grow and close with a round (Euclidean) brush, the same ~18 m — the 3×3 cross leaves diamonds that show on paper
+    R_ = 3 * Z
+    built = ndimage.distance_transform_edt(ndimage.distance_transform_edt(np.asarray(bm) == 0) <= 2 * R_) > R_
+else: built = ndimage.binary_closing(ndimage.binary_dilation(np.asarray(bm) > 0, iterations=3), iterations=3)
 # where people live: leave out industrial estates, farm buildings and greenhouses (OSM land use), then single sheds in the fields
 EXCL = ('industrial', 'commercial', 'retail', 'farmyard', 'greenhouse_horticulture', 'construction', 'military', 'railway', 'landfill', 'quarry')
 xm = Image.new('L', (MW, MH), 0); xd = ImageDraw.Draw(xm); seen = set()
@@ -73,6 +89,11 @@ for f in glob.glob(os.path.join(ROOT, 'data', 'vec', 'landuse', '*_*.json')):
         seen.add(ft['properties'].get('id')); g = to(shape(ft['geometry']))
         for p in ([g] if g.geom_type == 'Polygon' else list(getattr(g, 'geoms', []))):
             if p.geom_type == 'Polygon': xd.polygon([px(*c) for c in p.exterior.coords], fill=255)
+for ft in (json.load(open(os.path.join(EX, 'landuse.json')))['features'] if EX else []):
+    if ft['properties'].get('lu') not in EXCL or ft['properties'].get('id') in seen: continue
+    g = to(shape(ft['geometry']))
+    for p in ([g] if g.geom_type == 'Polygon' else list(getattr(g, 'geoms', []))):
+        if p.geom_type == 'Polygon': xd.polygon([px(*c) for c in p.exterior.coords], fill=255)
 built &= ~(np.asarray(xm) > 0)
 comp, n = ndimage.label(built); sizes = ndimage.sum(built, comp, range(1, n + 1))
 built = np.isin(comp, 1 + np.nonzero(sizes * RES * RES >= 20000)[0])   # groups of buildings of 2 ha or more
@@ -106,39 +127,38 @@ for i, s in enumerate(secs):
         for h in p.interiors: ld.polygon([px(*c) for c in h.coords], fill=0)
 L = np.asarray(lab).astype(np.int32)
 edge = ((L != np.roll(L, 1, 0)) | (L != np.roll(L, 1, 1))) & (L > 0)
+if Z > 1.5: edge = ndimage.binary_dilation(edge, iterations=max(1, int(round((Z - 1) / 2))))   # the white line between sections keeps its width
 munis = {}
 for s in secs: munis.setdefault(s['cumun'], []).append(s['g'])
 munis = {k: unary_union(v) for k, v in munis.items()}
 MNAME = {s['cumun']: s['nmun'] for s in secs}
 
 
-def hatch_rgb(mask, col):
-    yy, xx = np.mgrid[0:MH, 0:MW]; h = ((xx + yy) % 14) < 3
-    out = np.full((MH, MW, 3), 255, np.float32); out[mask & h] = col; return out
+def hatch_mask():
+    P_, W_ = max(6, int(round(14 * Z))), max(2, int(round(3 * Z)))
+    return ((np.arange(MW, dtype=np.int32)[None, :] + np.arange(MH, dtype=np.int32)[:, None]) % P_) < W_
 
 
 def compose(colour_of, legend, title, sub, notes, bars, outname):
     """colour_of: function(section dict) -> rgb tuple | 'miss' | None"""
-    colimg = np.full((MH, MW, 3), 255, np.float32)
-    lut = {}
-    for i, s in enumerate(secs): lut[i + 1] = colour_of(s)
-    miss = np.zeros((MH, MW), bool)
-    for i, c in lut.items():
+    lut_rgb = np.full((len(secs) + 1, 3), 255, np.float32); lut_miss = np.zeros(len(secs) + 1, bool)
+    for i, s in enumerate(secs):
+        c = colour_of(s)
         if c is None: continue
-        m = (L == i) & built
-        if c == 'miss': miss |= m
-        else: colimg[m] = c
-    colimg = np.where(miss[..., None], hatch_rgb(miss, MISS), colimg)
-    img = colimg * (base[..., None] / 255.0)                        # multiply: the plan's lines stay visible through the colour
+        if isinstance(c, str): lut_miss[i + 1] = True
+        else: lut_rgb[i + 1] = c
+    colimg = lut_rgb[L]; colimg[~built] = 255
+    colimg[lut_miss[L] & built & hatch_mask()] = MISS
+    img = colimg * (base[..., None] / 255.0); del colimg            # multiply: the plan's lines stay visible through the colour
     img[edge & built] = 255                                          # sections parted by a fine white line
     mp = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGB'); d = ImageDraw.Draw(mp)
     for k, g in munis.items():                                       # municipal limits
         for p in ([g] if g.geom_type == 'Polygon' else list(g.geoms)):
-            d.line([px(*c) for c in p.exterior.coords], fill=(70, 70, 70), width=3, joint='curve')
+            d.line([px(*c) for c in p.exterior.coords], fill=(70, 70, 70), width=max(1, int(round(3 * Z))), joint='curve')
     # names: measured first, so the key can be placed where it covers neither colour nor a name
     labels = []
     def name(t, ll, size, bold, fill, sp=0.12):
-        x, y = px(*T.transform(*ll)); f = fnt('b' if bold else 'r', size)
+        size = int(round(size * Z)); x, y = px(*T.transform(*ll)); f = fnt('b' if bold else 'r', size)
         w = sum(d.textlength(ch, font=f) for ch in t) + size * sp * (len(t) - 1)
         labels.append((t, x - w / 2, y, f, fill, sp, size, w))
     for t, ll in (('ALBAICÍN', (-3.592, 37.184)), ('CENTRO', (-3.603, 37.174)), ('NORTE', (-3.610, 37.200)), ('BEIRO', (-3.611, 37.188)),
@@ -148,25 +168,31 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
     for t, ll in (('ARMILLA', (-3.623, 37.141)), ('CHURRIANA', (-3.646, 37.145)), ('LAS GABIAS', (-3.668, 37.134)), ('OGÍJARES', (-3.606, 37.120)),
                   ('ALHENDÍN', (-3.644, 37.108))):
         name(t, ll, 40, True, INK, 0.1)
+    MORE = (('Santa Fe', (-3.7186, 37.1886)), ('Atarfe', (-3.689, 37.223)), ('Maracena', (-3.6337, 37.2073)), ('Pulianas', (-3.610, 37.224)),
+            ('Jun', (-3.595, 37.221)), ('Pinos Genil', (-3.513, 37.1625)), ('Purchil', (-3.656, 37.170)), ('Belicena', (-3.690, 37.172))) if A1 else ()
     for t, ll in (('La Zubia', (-3.586, 37.121)), ('Huétor Vega', (-3.571, 37.148)), ('Cájar', (-3.573, 37.134)), ('Cúllar Vega', (-3.670, 37.153)),
-                  ('Vegas del Genil', (-3.683, 37.176)), ('Gójar', (-3.600, 37.105)), ('Monachil', (-3.543, 37.133)), ('Cenes de la Vega', (-3.534, 37.160))):
+                  ('Vegas del Genil', (-3.683, 37.176)), ('Gójar', (-3.600, 37.105)), ('Monachil', (-3.543, 37.133)), ('Cenes de la Vega', (-3.534, 37.160))) + MORE:
         x, y = px(*T.transform(*ll))
-        if 60 < x < MW - 60 and 30 < y < MH - 30: name(t, ll, 26, False, (70, 70, 70), 0.02)
+        if 60 * Z < x < MW - 60 * Z and 30 * Z < y < MH - 30 * Z: name(t, ll, 26, False, (70, 70, 70), 0.02)
     # the key on the map (owner, 29 Nov, second note: bottom left, no title, no background box; scale bar and north arrow bottom right)
     KS = float(os.environ.get('KEY_SCALE', 0.55))                  # owner, 29 Nov, third note: "make it small, like this"
-    u = lambda v: max(1, int(round(v * KS)))
+    u = lambda v: max(1, int(round(v * KS * Z)))
     fS, fR, fR2 = fnt('r', u(28)), fnt('r', u(30)), fnt('r', u(24))   # a class label may have a second, smaller line ("a\nb")
     SWW, SWH, HALO, GAP = u(70), u(40), max(5, u(11)), u(26)          # a wider halo: the key sits on a municipal line
     kw = int(max([d.textlength(t, font=fS) for t in sub] + [SWW + GAP + max(d.textlength(t.split('\n')[0], font=fR), d.textlength(t.split('\n')[-1], font=fR2)) for _, t in legend])) + 2 * HALO
     kh = int(u(38) * len(sub) + u(26) + u(56) * len(legend) + u(30) * sum('\n' in t for _, t in legend)) + 2 * HALO
     occ = np.zeros((MH, MW), np.float32); occ[(L > 0) & built] = 1
-    for t, lx, ly, f, fill, sp, size, w in labels: occ[max(0, int(ly - size)):int(ly + size), max(0, int(lx - 10)):int(lx + w + 10)] += 60
-    sb = 2000 / RES; occ[MH - 200:, int(MW - sb - 420):] += 60          # the scale bar's corner
-    ii = np.pad(occ.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
-    box_sum = lambda X, Y: ii[Y + kh, X + kw] - ii[Y, X + kw] - ii[Y + kh, X] + ii[Y, X]
-    cand = [(X, MH - kh - 44 - dY) for X in range(44, 200, 6) for dY in range(0, 120, 6)]     # the bottom-left corner
+    for t, lx, ly, f, fill, sp, size, w in labels: occ[max(0, int(ly - size)):int(ly + size), max(0, int(lx - 10 * Z)):int(lx + w + 10 * Z)] += 60
+    sb = 2000 / RES; occ[int(MH - 200 * Z):, int(MW - sb - 420 * Z):] += 60          # the scale bar's corner
+    SS = max(1, int(round(Z)))                                      # the search runs on a coarser grid at A1 size
+    ii = np.pad(occ[::SS, ::SS].astype(np.float64).cumsum(0).cumsum(1), ((1, 0), (1, 0))); del occ
+    def box_sum(X, Y):
+        xs, ys = X // SS, Y // SS; xe, ye = min(xs - (-kw // SS), ii.shape[1] - 1), min(ys - (-kh // SS), ii.shape[0] - 1)
+        return ii[ye, xe] - ii[ys, xe] - ii[ye, xs] + ii[ys, xs]
+    st = max(1, int(round(6 * Z)))
+    cand = [(X, int(MH - kh - 44 * Z - dY)) for X in range(int(44 * Z), int(200 * Z), st) for dY in range(0, int(120 * Z), st)]   # the bottom-left corner
     KX, KY = min(cand, key=lambda c: (box_sum(*c), c[0], -c[1]))
-    print('  key at', (KX, KY), 'size', (kw, kh), 'covers', int(box_sum(KX, KY)), 'px of colour')
+    print('  key at', (KX, KY), 'size', (kw, kh), 'covers', int(box_sum(KX, KY) * SS * SS), 'px of colour')
     for t, lx, ly, f, fill, sp, size, w in labels:                    # names, except where the key sits
         if lx + w > KX and lx < KX + kw and ly + size > KY and ly - size < KY + kh: continue
         cx = lx
@@ -177,22 +203,28 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
     y += u(26)
     for col, t in legend:
         y += u(56)
-        d.rectangle([x - 2, y - SWH - 2, x + SWW + 2, y + 2], fill=WHITE)
+        e2 = max(2, int(round(2 * Z)))
+        d.rectangle([x - e2, y - SWH - e2, x + SWW + e2, y + e2], fill=WHITE)
         if col == 'miss':
-            d.rectangle([x, y - SWH, x + SWW, y], fill=WHITE, outline=(150, 150, 150), width=1)
+            d.rectangle([x, y - SWH, x + SWW, y], fill=WHITE, outline=(150, 150, 150), width=max(1, int(round(Z))))
             for k_ in range(-SWH, SWW, max(5, u(11))):
                 x0_, x1_ = max(0, k_), min(SWW, k_ + SWH)
-                d.line([(x + x0_, y - (x0_ - k_)), (x + x1_, y - (x1_ - k_))], fill=MISS, width=2)
+                d.line([(x + x0_, y - (x0_ - k_)), (x + x1_, y - (x1_ - k_))], fill=MISS, width=e2)
         else: d.rectangle([x, y - SWH, x + SWW, y], fill=col)
         t1, *t2 = t.split('\n')
         d.text((x + SWW + GAP, y - u(4)), t1, font=fR, fill=INK, anchor='ls', stroke_width=HALO, stroke_fill=WHITE)
         if t2: y += u(30); d.text((x + SWW + GAP, y - u(2)), t2[0], font=fR2, fill=(80, 80, 80), anchor='ls', stroke_width=HALO, stroke_fill=WHITE)
     # scale bar with the north arrow beside it, bottom right, no box
-    bx, by = MW - 70 - sb - 40, MH - 80
-    for i in range(4): d.rectangle([bx + i * sb / 4, by - 6, bx + (i + 1) * sb / 4, by + 6], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=2)
-    for i, t in ((0, '0'), (2, '1'), (4, '2 km')): d.text((bx + i * sb / 4, by + 32), t, font=fnt('r', 22), fill=INK, anchor='mm', stroke_width=5, stroke_fill=WHITE)
-    nx, ny = bx - 70, by + 8
-    d.polygon([(nx, ny - 60), (nx + 20, ny), (nx, ny - 12), (nx - 20, ny)], fill=INK, outline=WHITE); d.text((nx, ny - 78), 'N', font=fnt('b', 22), fill=INK, anchor='mm', stroke_width=5, stroke_fill=WHITE)
+    bx, by = MW - 110 * Z - sb, MH - 80 * Z; e5 = max(5, int(round(5 * Z)))
+    for i in range(4): d.rectangle([bx + i * sb / 4, by - 6 * Z, bx + (i + 1) * sb / 4, by + 6 * Z], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=max(2, int(round(2 * Z))))
+    for i, t in ((0, '0'), (2, '1'), (4, '2 km')): d.text((bx + i * sb / 4, by + 32 * Z), t, font=fnt('r', 22 * Z), fill=INK, anchor='mm', stroke_width=e5, stroke_fill=WHITE)
+    if A1: d.text((bx, by - 22 * Z), '1:25,000 on A1', font=fnt('r', 20 * Z), fill=INK, anchor='ls', stroke_width=e5, stroke_fill=WHITE)
+    nx, ny = bx - 70 * Z, by + 8 * Z
+    d.polygon([(nx, ny - 60 * Z), (nx + 20 * Z, ny), (nx, ny - 12 * Z), (nx - 20 * Z, ny)], fill=INK, outline=WHITE); d.text((nx, ny - 78 * Z), 'N', font=fnt('b', 22 * Z), fill=INK, anchor='mm', stroke_width=e5, stroke_fill=WHITE)
+    if A1:   # the map is the page: 1:25,000 (ground metres / 25 = 841 x 594 mm), edge to edge
+        from a1pdf import save_a1
+        save_a1(mp, os.path.join(OUT, outname + '_A1_1-25000.pdf'), title=title + ', Granada, 1:25,000', preview=os.path.join(OUT, '_' + outname + '_A1_preview.jpg'))
+        print('written', outname, 'A1 at 1:25,000:', round((FX1 - FX0) / 25), 'x', round((FY1 - FY0) / 25), 'mm'); return
     mp.save(os.path.join(OUT, outname + '_map.png'), optimize=True)
     mp.save(os.path.join(OUT, outname + '_map.pdf'), resolution=200)
     # ---- the chart and its notes, on their own (owner: "give me the one in blue on its own")
@@ -217,7 +249,8 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
 
 
 # ---- slide A: income per person by census section (quintiles of the sections in the frame, rounded to €500)
-vals = sorted(s['inc'] for s in secs if s['inc'])
+REF = box(438300, 4106200, 452300, 4119500)           # the slide's frame: the classes are its fifths on the A1 sheet too, so both agree
+vals = sorted(s['inc'] for s in secs if s['inc'] and s['g'].intersects(REF))
 br = [round(np.percentile(vals, q) / 500) * 500 for q in (20, 40, 60, 80)]
 RAMP = [hexrgb(c) for c in TOUR['inc']]
 cls = lambda v: sum(v > x for x in br)
