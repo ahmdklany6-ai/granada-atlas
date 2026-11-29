@@ -6,6 +6,7 @@ Albaicín marked in red"; "mark the Realejo in red on our base map", "do not mar
              the barrio "San Matías - Realejo" north of the Genil and west of the Alhambra, without the Alhambra hill: the edge
              of the buildings (OpenStreetMap), smoothed. An approximation, to be said so wherever it is shown.
 Usage: python3 tools/ex22_pages/district_outline.py <albaicin|realejo> <frame.json> <plan.png> <out.png>
+  env EXTRA_OUTLINE=<feature.geojson>: a second outline in the same red (e.g. the Alhambra, OSM way 92528618).
   env A1=1: also <out>_A1.pdf, the map over the whole A1 page (the plan must have the page's proportions).
 Not part of the site or of the tests."""
 import os, sys, json, glob
@@ -50,10 +51,17 @@ elif WHICH == 'realejo':
     g = biggest(biggest(built.intersection(north).buffer(0)).buffer(70).buffer(-70).intersection(north).simplify(5))
 else:
     raise SystemExit('albaicin or realejo')
+if os.environ.get('EXTRA_OUTLINE'):   # owner, 29 Nov: "on the Albaicín map, mark the Alhambra too" — a GeoJSON feature (lon/lat), same red line
+    extra = to(shape(json.load(open(os.environ['EXTRA_OUTLINE']))['geometry'])).buffer(0)
+    EXTRA = extra
+else: EXTRA = None
 d = ImageDraw.Draw(im)
 for p in ([g] if g.geom_type == 'Polygon' else list(g.geoms)):
     pts = [((x - X0) / RES, (Y1 - y) / RES) for x, y in p.exterior.coords]
     d.line(pts + [pts[1]], fill=RED, width=max(2, int(round(9 * k * float(os.environ.get('LINE_W', 1))))), joint='curve')   # LINE_W: thicker for slides
+for p in (([EXTRA] if EXTRA.geom_type == 'Polygon' else list(EXTRA.geoms)) if EXTRA is not None else []):
+    pts = [((x - X0) / RES, (Y1 - y) / RES) for x, y in p.exterior.coords]
+    d.line(pts + [pts[1]], fill=RED, width=max(2, int(round(9 * k * float(os.environ.get('LINE_W', 1))))), joint='curve')
 im.save(OUT, optimize=True)
 print('written', OUT, '| %s: %.2f km² inside the line' % (title, g.area / 1e6))
 if os.environ.get('A1') == '1':
