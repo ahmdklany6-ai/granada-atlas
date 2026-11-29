@@ -70,11 +70,12 @@ def draw_stays(img, to_px, clip=None):
 
 
 # ---- landmarks: positions from OSM buildings (data/vec/buildings) and, for the abbey, Overture places (data/vec/places.json)
-LM = [dict(n=1, name='Alhambra & Generalife', v='2,722,161', ll=(-3.5893, 37.1767), img='alhambra', at=(6880, 6000), w=1453),
-      dict(n=2, name='Granada Cathedral', v='616,459', ll=(-3.59914, 37.17651), img='cathedral', at=(1420, 2560), w=640),
-      dict(n=3, name='Royal Chapel', v='536,591', ll=(-3.59862, 37.17629), img='royal_chapel', at=(1420, 4300), w=640),
-      dict(n=4, name='Cartuja Monastery', v='85,647', ll=(-3.59943, 37.19197), img='cartuja', at=(2300, 760), w=640),
-      dict(n=5, name='Sacromonte Abbey', v='51,336', ll=(-3.577252, 37.18285), img='sacromonte', at=(8650, 4500), w=600)]
+LM = [dict(n=1, name='Alhambra & Generalife', v='2,722,161', ll=(-3.5893, 37.1767), img='alhambra', at=(7331, 669), w=1453),
+      dict(n=2, name='Granada Cathedral', v='616,459', ll=(-3.59914, 37.17651), img='cathedral', at=(2689, 2803), w=763),
+      dict(n=3, name='Royal Chapel', v='536,591', ll=(-3.59862, 37.17629), img='royal_chapel', at=(2590, 5032), w=763),
+      dict(n=4, name='Cartuja Monastery', v='85,647', ll=(-3.59943, 37.19197), img='cartuja', at=(1490, 1174), w=763),
+      dict(n=5, name='Sacromonte Abbey', v='51,336', ll=(-3.577252, 37.18285), img='sacromonte', at=(7406, 4097), w=703)]
+# drawings where the draft had them (owner, 29 Nov: "no need for the circle, put it back as it was")
 
 
 def spaced(d, x, y, s, f, fill, sp=0.12, anchor='l', halo=0):
@@ -142,34 +143,41 @@ def inset():
 pg = page.convert('RGBA')
 draw_stays(pg, P)
 d = ImageDraw.Draw(pg)
-# the small circle on the map and the two tangent lines to the inset
-sx, sy = P(*IC); sr = IR_M / RES
-dx, dy = ICX - sx, ICY - sy; dist = math.hypot(dx, dy); a = math.atan2(dy, dx); bb = math.acos((IRP - sr) / dist)
-for sg in (1, -1):
-    t = a + sg * bb
-    d.line([(sx - sr * math.cos(t), sy - sr * math.sin(t)), (ICX - IRP * math.cos(t), ICY - IRP * math.sin(t))], fill=INK, width=4)
-pg.alpha_composite(inset())
-d = ImageDraw.Draw(pg)
-d.ellipse([ICX - IRP, ICY - IRP, ICX + IRP, ICY + IRP], outline=INK, width=7)
-d.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], outline=INK, width=5)
-d.text((ICX - IRP * 0.70, ICY + IRP + 70), 'THE HISTORIC CENTRE, ENLARGED ×%.1f' % MAG, font=fnt('b', 14), fill=INK, anchor='ls')
-sb = 250 * s2; sbx, sby = ICX + IRP * 0.30, ICY + IRP + 60
-d.rectangle([sbx, sby - 5, sbx + sb, sby + 5], fill=INK); d.text((sbx + sb / 2, sby + 48), '250 m', font=fnt('r', 12), fill=INK, anchor='mm')
+if os.environ.get('INSET') == '1':   # the historic centre enlarged — off since the owner's note of 29 Nov
+    sx, sy = P(*IC); sr = IR_M / RES
+    dx, dy = ICX - sx, ICY - sy; dist = math.hypot(dx, dy); a = math.atan2(dy, dx); bb = math.acos((IRP - sr) / dist)
+    for sg in (1, -1):
+        t = a + sg * bb
+        d.line([(sx - sr * math.cos(t), sy - sr * math.sin(t)), (ICX - IRP * math.cos(t), ICY - IRP * math.sin(t))], fill=INK, width=4)
+    pg.alpha_composite(inset())
+    d = ImageDraw.Draw(pg)
+    d.ellipse([ICX - IRP, ICY - IRP, ICX + IRP, ICY + IRP], outline=INK, width=7)
+    d.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], outline=INK, width=5)
+    d.text((ICX - IRP * 0.70, ICY + IRP + 70), 'THE HISTORIC CENTRE, ENLARGED ×%.1f' % MAG, font=fnt('b', 14), fill=INK, anchor='ls')
+    sb = 250 * s2; sbx, sby = ICX + IRP * 0.30, ICY + IRP + 60
+    d.rectangle([sbx, sby - 5, sbx + sb, sby + 5], fill=INK); d.text((sbx + sb / 2, sby + 48), '250 m', font=fnt('r', 12), fill=INK, anchor='mm')
 
 # landmarks: drawing, number, name, visitors; a thin red leader to the place
 for lm in LM:
     im = Image.open(os.path.join(ILL, lm['img'] + '.png')); h = int(im.height * lm['w'] / im.width); im = im.resize((lm['w'], h), Image.LANCZOS)
     ax, ay = MX + lm['at'][0], MY + lm['at'][1]
     tx, ty = LL(*lm['ll'])
-    hw, hh = lm['w'] / 2 * 0.92, h / 2 * 0.92                            # the leader leaves the drawing on the side facing the place
-    vx, vy = tx - ax, ty - ay; k_ = min(hw / abs(vx) if vx else 1e9, hh / abs(vy) if vy else 1e9)
-    lx, ly = ax + vx * k_, ay + vy * k_
+    # the leader leaves the whole block (drawing + name + figure) on the side facing the place, so it never crosses the text
+    yy = ay + h / 2 + 150
+    tw = max(d.textlength(lm['name'], font=fnt('b', 22)) + 90, d.textlength(lm['v'], font=fnt('b', 46)))
+    bx0, bx1, by0, by1 = ax - lm['w'] / 2, max(ax + lm['w'] / 2, ax - lm['w'] / 2 + tw), ay - h / 2, yy + 290
+    hw, hh = lm['w'] / 2 * 0.95, h / 2 * 0.95                            # first try the drawing's own edge
+    vx, vy = tx - ax, ty - ay; kx, ky = (hw / abs(vx) if vx else 1e9), (hh / abs(vy) if vy else 1e9)
+    lx, ly = ax + vx * min(kx, ky), ay + vy * min(kx, ky)
+    if ky < kx and vy > 0:                                                # it would leave downwards, through the text: use the block
+        cx_, cy_ = (bx0 + bx1) / 2, (by0 + by1) / 2
+        vx, vy = tx - cx_, ty - cy_; k_ = min((bx1 - bx0) / 2 / abs(vx) if vx else 1e9, (by1 - by0) / 2 / abs(vy) if vy else 1e9)
+        lx, ly = cx_ + vx * k_ * 1.03, cy_ + vy * k_ * 1.03
     d.line([(lx, ly), (tx, ty)], fill=RED + (255,), width=4)
     pg.alpha_composite(im, (int(ax - lm['w'] / 2), int(ay - h / 2)))
     d = ImageDraw.Draw(pg)
     d.ellipse([lx - 9, ly - 9, lx + 9, ly + 9], fill=RED)
     d.ellipse([tx - 16, ty - 16, tx + 16, ty + 16], fill=WHITE, outline=RED, width=7); d.ellipse([tx - 6, ty - 6, tx + 6, ty + 6], fill=RED)
-    yy = ay + h / 2 + 150
     disc(d, ax - lm['w'] / 2 + 34, yy - 30, lm['n'])
     d.text((ax - lm['w'] / 2 + 90, yy), lm['name'], font=fnt('b', 22), fill=INK, anchor='ls', stroke_width=8, stroke_fill=WHITE)
     d.text((ax - lm['w'] / 2, yy + 190), lm['v'], font=fnt('b', 46), fill=RED, anchor='ls', stroke_width=10, stroke_fill=WHITE)
