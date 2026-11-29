@@ -7,7 +7,7 @@ Usage: python3 tools/ex22_pages/zoom_circle.py <frame.json> <plan.png> <out.png>
   the plan is granada_zoom.py's close-up already carrying the Albaicín line and the Alhambra dot (district_outline.py).
   env CENTER (lon,lat of the small circle; default between the Albaicín and the Alhambra), R_M (its radius, m; default 850),
   MAG (default 3.2), BIG (x,y of the large circle as shares of the picture; default 0.785,0.40), FONT_DIR,
-  GROUND (the plan without names or red lines, for the enlarged ground), ALH (lon,lat of the Alhambra dot), ALH_DOT=0 (no dot, the name stays where it was).
+  GROUND (the plan without names or red lines, for the enlarged ground), ALH (lon,lat of the Alhambra dot), ALH_DOT=0 (no dot, the name stays where it was), ALH_NAME=0 (no name).
   env BIG_R (radius of the large circle as a share of the picture height; sets the enlargement instead of MAG),
   FLOORS=1 (owner, 29 Nov, Map Studio note: "use the building-heights layer"): buildings inside the large circle filled by their
   floor band as in the atlas (OSM building:levels; classes and colours from js/palette.js `band`), buildings without a floor count
@@ -104,7 +104,7 @@ def spaced(dr, x, y, s, f, fill, sp, halo, anchor='l'):
     for c in s: dr.text((cx, y), c, font=f, fill=fill, anchor='lm', stroke_width=halo, stroke_fill=WHITE); cx += dr.textlength(c, font=f) + sp
 
 
-spaced(d, ax + r + 22 * k, ay, 'ALHAMBRA', fnt('b', 100 * k), RED, 6 * k, int(10 * k))
+if os.environ.get('ALH_NAME', '1') != '0': spaced(d, ax + r + 22 * k, ay, 'ALHAMBRA', fnt('b', 100 * k), RED, 6 * k, int(10 * k))
 lx, ly = q(*T.transform(-3.5915, 37.1835)); spaced(d, lx, ly, 'ALBAICÍN', fnt('b', 100 * k), RED, 6 * k, int(10 * k), 'm')
 mask = Image.new('L', (W, H), 0); ImageDraw.Draw(mask).ellipse([BX - BR, BY - BR, BX + BR, BY + BR], fill=255)
 
