@@ -1,6 +1,7 @@
 """Presentation · "the city loses residents" (owner, 29 Nov 2026: "make me a map that marks only Granada and write −0.8").
-The municipality of Granada alone, in the studio red, on the drawn plan: its built-up area filled (OSM buildings, as on the income and
-rent maps), its limit as a red line, and the change in residents 2015 → 2025 written large. Everything else stays the neutral plan.
+The city of Granada alone, in the studio red, on the drawn plan: its compact built-up area filled (OSM buildings, as on the income and
+rent maps; outlying patches of the municipality left out, no municipal line — owner's second note), and the change in residents of
+the municipality 2015 → 2025 written large (MUNI_LINE=1 draws the municipal limit again). Everything else stays the neutral plan.
 Figures: INE table 2871 (padrón, residents on 1 January), as in data/vec/tour_area.json: 235,800 → 233,975 = −0.8 %.
 Usage: python3 tools/ex22_pages/city_decline_map.py <frame.json> <plan.png> <out dir>
   The plan is the full A1 page (base_plan.py on the 21,025 x 14,850 m frame, 9933 x 7016 px, BOTH=1 → base_plan_noscale.png).
@@ -59,12 +60,18 @@ mm = Image.new('L', (W, H), 0); ImageDraw.Draw(mm).polygon([px(*c) for c in (mun
 built &= ~(np.asarray(xm) > 0) & (np.asarray(mm) > 0)
 lab, n = ndimage.label(built); sz = ndimage.sum(built, lab, range(1, n + 1))
 built = np.isin(lab, 1 + np.nonzero(sz * RES * RES >= 20000)[0])
+# owner, 29 Nov (second note, a blue line drawn round the compact city): only the city itself, no outlying patches, no municipal line.
+# The city = the built-up group that holds the centre, with everything within ~120 m of it (streets and squares break the mask).
+near = ndimage.distance_transform_edt(~built) <= 120 / RES
+lab2, _ = ndimage.label(near); cxy = px(*T.transform(-3.6000, 37.1760))         # Plaza Nueva / the centre
+built &= lab2 == lab2[int(cxy[1]), int(cxy[0])]
 
 img = np.repeat(base[..., None], 3, 2)
 img[built] = np.array(RED, np.float32)[None, :] * (base[built][:, None] / 255.0)    # multiply: the plan's lines show through
 im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGB'); d = ImageDraw.Draw(im)
-for p in ([muni] if muni.geom_type == 'Polygon' else list(muni.geoms)):
-    d.line([px(*c) for c in p.exterior.coords] + [px(*p.exterior.coords[1])], fill=RED, width=int(round(5 * Z)), joint='curve')
+if os.environ.get('MUNI_LINE') == '1':   # off since the owner's second note
+    for p in ([muni] if muni.geom_type == 'Polygon' else list(muni.geoms)):
+        d.line([px(*c) for c in p.exterior.coords] + [px(*p.exterior.coords[1])], fill=RED, width=int(round(5 * Z)), joint='curve')
 
 
 def spaced(x, y, s, f, fill, sp, halo):
