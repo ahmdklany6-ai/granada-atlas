@@ -9,8 +9,11 @@ Two maps on the drawn plan (base_plan.py, lightened), one red ramp each (palette
           only for municipalities of more than 10,000 residents; it measures change, not a rent level. No open rent data exists by
           neighbourhood (the MIVAU SERPAVI site refused automated download, HTTP 403, 10 Nov 2026).
 Section and municipal outlines: INE seccionado 2024 (EPSG:25830). Labels: GRANADA, the five towns, other towns, Granada's districts.
+  rent level  Agencia Tributaria (AEAT), IRPF housing statistics 2024: average rent per m² of homes let as main residence, by
+          municipality (only those of more than 20,000 residents) — env AEAT = JSON read from its table (owner, 29 Nov: "Granada must
+          be the most expensive": the index is a rise, not a price).
 Usage: python3 tools/ex22_pages/income_rent_map.py <A1 frame.json> <base_plan.png> <adrh_31025.json> <SECC path, no extension> <out dir>
-  writes <out>/{income_by_section,rent_by_municipality}_map.png/.pdf and _chart.png
+  writes <out>/{income_by_section,rent_rise_since_2015,rent_level_by_municipality}_map.png/.pdf and _chart.png
   env FRAME (x0,y0,x1,y1 in EPSG:25830; default Granada's north edge down to the five towns), FONT_DIR, FADE (default 0.45).
 Not part of the site or of the tests. The INE files and the census sections are downloaded data, not committed."""
 import os, sys, json, glob, re, math
@@ -199,12 +202,13 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
         ch_h = 60 + 54 + 30 + 66 * len(rows) + 60 + 44 * len(notes) + 50
         C = Image.new('RGB', (CW, ch_h), WHITE); g = ImageDraw.Draw(C)
         y = 60 + 40; g.text((40, y), btitle, font=fnt('b', 40), fill=INK, anchor='ls'); y += 30
-        vmax = max(v for _, v, _ in rows); bw = CW - 40 - NW - 190
-        for nm, v, col in rows:
+        vmax = max(r[1] for r in rows); bw = CW - 40 - NW - 40 - 18 - max(g.textlength(r[3] if len(r) > 3 else fmt(r[1]), font=fV) for r in rows)   # room for the longest label
+        for row in rows:
+            nm, v, col = row[:3]; lab = row[3] if len(row) > 3 else fmt(v)
             y += 66; w = (v - vmin) / (vmax - vmin) * bw if vmax > vmin else 0
             g.text((40, y), nm, font=fB if col == RED else fN, fill=INK, anchor='ls')
             g.rectangle([40 + NW, y - 36, 40 + NW + max(4, w), y + 2], fill=col)
-            g.text((40 + NW + max(4, w) + 18, y), fmt(v), font=fV, fill=INK, anchor='ls')
+            g.text((40 + NW + max(4, w) + 18, y), lab, font=fV, fill=INK, anchor='ls')
         y += 60
         g.line([(40, y - 36), (CW - 40, y - 36)], fill=(205, 205, 205), width=2)
         for t in notes: y += 44; g.text((40, y - 30), t, font=fNt, fill=GREY, anchor='ls')
@@ -229,7 +233,7 @@ compose(lambda s: RAMP[cls(s['inc'])] if s['inc'] else 'miss', leg, 'Income per 
          'and farm buildings (OpenStreetMap); a census section also covers fields.',
          'A section holds about 1,000–2,500 residents. Classes: fifths of the %d sections shown.' % len(vals),
          'INE ADRH table 31025. Sections: INE seccionado 2024. Buildings: OpenStreetMap. Base: our drawn plan.'],
-        ('Net income per person by municipality, %d' % year, rows, eur, min(r[1] for r in rows) * 0.85), 'income_by_section')
+        ('Net income per person by municipality, %d' % year, rows, eur, 0), 'income_by_section')
 
 # ---- slide B: rent index by municipality (as on the site)
 RR = [hexrgb(c) for c in TOUR['rent']]
@@ -247,10 +251,31 @@ ON_MAP = FIVE + ['Granada', 'La Zubia', 'Huétor Vega', 'Cúllar Vega', 'Vegas d
 rows_r = sorted([(n, area[n]['rent'], RED if n in FIVE else (60, 60, 60) if n == 'Granada' else hexrgb(AN['an']['grey'][3])) for n in
                  ON_MAP if area.get(n, {}).get('rent')], key=lambda r: -r[1])
 ry = max((area[n].get('rentYear') or 0) for n in area)
-compose(lambda s: RR[rc(rentv[s['cumun']])] if rentv.get(s['cumun']) else 'miss', leg_r, 'Rents since 2015',
-        ['Rent index %d, 2015 = 100' % ry, 'by municipality · INE (IPVA)'],
+compose(lambda s: RR[rc(rentv[s['cumun']])] if rentv.get(s['cumun']) else 'miss', leg_r, 'Rise in rents since 2015',
+        ['Rise in rents since 2015: index %d' % ry, '(2015 = 100) · by municipality · INE (IPVA)'],
         ['An index of change, not a rent level: 130 = rents 30 % higher than in 2015.',
          'INE publishes it only for municipalities of more than 10,000 residents.',
          'No open rent data exists by neighbourhood (MIVAU SERPAVI refused download, Nov 2026).',
          'INE IPVA table 59060. Coloured only where people live (as on the income map). Outlines: INE seccionado 2024.'],
-        ('Rent index %d by municipality (2015 = 100)' % ry, rows_r, lambda v: f'{v:.1f}', 100), 'rent_by_municipality')
+        ('Rise in rents since 2015 by municipality (index %d, 2015 = 100)' % ry, rows_r, lambda v: f'{v:.1f}', 100), 'rent_rise_since_2015')
+
+# ---- slide C: rent LEVEL by municipality (owner, 29 Nov: "Granada must be the most expensive, the south medium" — the index above is a
+# rise, not a price). Agencia Tributaria, IRPF housing statistics 2024: rents declared for homes let as the tenant's main residence,
+# municipalities of more than 20,000 residents only (env AEAT = the JSON read from its table; not committed).
+if os.environ.get('AEAT'):
+    AE = json.load(open(os.environ['AEAT']))['muni']
+    disp = lambda n: {'Gabias, Las': 'Las Gabias', 'Zubia, La': 'La Zubia'}.get(n, n)
+    lev = {k: AE[k]['m2rent'] for k in munis if k in AE}
+    LB = [5.5, 6.5, 7.0]; LR = [hexrgb(c) for c in TOUR['rent']]
+    lc = lambda v: sum(v >= x for x in LB)
+    leg_l = [(LR[0], 'under €5.50'), (LR[1], '€5.50–6.49'), (LR[2], '€6.50–6.99'), (LR[3], '€7.00 and over'),
+             ('miss', 'not published\n(under 20,000 residents)')]
+    rows_l = sorted([(disp(AE[k]['name']), AE[k]['m2rent'], RED if disp(AE[k]['name']) in FIVE else (60, 60, 60) if k == '18087' else hexrgb(AN['an']['grey'][3]),
+                      '€%.1f per m²  ·  €%d a month' % (AE[k]['m2rent'], AE[k]['month'])) for k in AE if k in munis], key=lambda r: -r[1])
+    compose(lambda s: LR[lc(lev[s['cumun']])] if s['cumun'] in lev else 'miss', leg_l, 'Rent per m²',
+            ['Average rent per m² a month, 2024', 'main homes · by municipality · Tax Agency (AEAT)'],
+            ['Rents declared to the Tax Agency (IRPF 2024) for homes let as the tenant\'s main residence: all current',
+             'contracts, not the asking prices of new listings (which are higher).',
+             'Published only for municipalities of more than 20,000 residents: none for Churriana de la Vega,',
+             'Ogíjares or Alhendín. Coloured only where people live. Outlines: INE seccionado 2024.'],
+            ('Average rent of a main home by municipality, 2024', rows_l, lambda v: f'€{v:.1f}', 0), 'rent_level_by_municipality')
