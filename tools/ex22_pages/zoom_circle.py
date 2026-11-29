@@ -8,6 +8,10 @@ Usage: python3 tools/ex22_pages/zoom_circle.py <frame.json> <plan.png> <out.png>
   env CENTER (lon,lat of the small circle; default between the Albaicín and the Alhambra), R_M (its radius, m; default 850),
   MAG (default 3.2), BIG (x,y of the large circle as shares of the picture; default 0.785,0.40), FONT_DIR,
   GROUND (the plan without names or red lines, for the enlarged ground).
+  env BIG_R (radius of the large circle as a share of the picture height; sets the enlargement instead of MAG),
+  FLOORS=1 (owner, 29 Nov, Map Studio note: "use the building-heights layer"): buildings inside the large circle filled by their
+  floor band as in the atlas (OSM building:levels; classes and colours from js/palette.js `band`), buildings without a floor count
+  hatched as "not recorded", with a small key under the circle.
 Not part of the site or of the tests."""
 import os, sys, json, glob, math
 import numpy as np
@@ -32,6 +36,7 @@ CX, CY = T.transform(lon, lat); R_M = float(os.environ.get('R_M', 850)); MAG = f
 bx_, by_ = map(float, os.environ.get('BIG', '0.785,0.40').split(','))
 px = lambda x, y: ((x - X0) / RES, (Y1 - y) / RES)
 sx, sy = px(CX, CY); sr = R_M / RES
+if os.environ.get('BIG_R'): MAG = float(os.environ['BIG_R']) * H / sr
 BX, BY = bx_ * W, by_ * H; BR = sr * MAG; s2 = MAG / RES
 q = lambda x, y: (BX + (x - CX) * s2, BY - (y - CY) * s2)
 fnt = lambda w, p: ImageFont.truetype(os.path.join(FD, {'b': 'IBMPlexSans-SemiBold.ttf', 'r': 'IBMPlexSans-Regular.ttf'}[w]) if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', int(p))
@@ -59,16 +64,35 @@ for ft in json.load(open(os.path.join(ROOT, 'data', 'vec', 'water.json')))['feat
     if not g.intersects(area): continue
     for ln in geoms(g):
         pts = [q(*c) for c in ln.coords]; d.line(pts, fill=(90, 90, 90), width=int(22 * k), joint='curve'); d.line(pts, fill=WHITE, width=int(16 * k), joint='curve')
+FLOORS = os.environ.get('FLOORS') == '1'
+hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+BAND = {k: hexrgb(v) for k, v in _bw._P['band'].items()}                     # '1-2', '3-4', '5-8', '9+', no_data — as the atlas map
+band = lambda lv: 'no_data' if not isinstance(lv, (int, float)) or lv <= 0 else '1-2' if lv <= 2 else '3-4' if lv <= 4 else '5-8' if lv <= 8 else '9+'
+unk = Image.new('L', (W, H), 0); du = ImageDraw.Draw(unk); seen = {}
 for f in [f for f in glob.glob(os.path.join(ROOT, 'data', 'vec', 'buildings', '*_*.json')) if near(f)]:
     for ft in json.load(open(f))['features']:
         g = to(shape(ft['geometry']))
         if not g.intersects(area): continue
+        b = band(ft['properties'].get('lv')) if FLOORS else None
         for p in geoms(g):
-            if p.geom_type == 'Polygon': d.polygon([q(*c) for c in p.exterior.coords], fill=WHITE, outline=(45, 45, 45))
+            if p.geom_type != 'Polygon': continue
+            pts = [q(*c) for c in p.exterior.coords]
+            if FLOORS:
+                seen[b] = seen.get(b, 0) + 1
+                d.polygon(pts, fill=BAND[b], outline=(90, 90, 90))
+                if b == 'no_data': du.polygon(pts, fill=255)
+            else: d.polygon(pts, fill=WHITE, outline=(45, 45, 45))
+if FLOORS:   # buildings without a floor count: hatched, never shown as a value
+    hatch = Image.new('RGB', (W, H), WHITE); dh = ImageDraw.Draw(hatch); stp = int(14 * k * MAG / 3.2)
+    for x in range(-H, W, stp): dh.line([(x, H), (x + H, 0)], fill=(150, 150, 150), width=max(1, int(2 * k)))
+    L.paste(hatch, (0, 0), unk); d = ImageDraw.Draw(L)
+    print('buildings by floor band inside the circle:', seen)
 admin = json.load(open(os.path.join(ROOT, 'data', 'vec', 'admin.json')))['features']
 alb = to(shape([f for f in admin if f['properties'].get('name') == 'Albaicín' and f['properties'].get('kind') == 'barrio'][0]['geometry'])).buffer(0)
 for p in geoms(alb):
-    pts = [q(*c) for c in p.exterior.coords]; d.line(pts + [pts[1]], fill=RED, width=int(12 * k), joint='curve')
+    pts = [q(*c) for c in p.exterior.coords]
+    if FLOORS: d.line(pts + [pts[1]], fill=WHITE, width=int(22 * k), joint='curve')   # a white casing keeps the line off the red buildings
+    d.line(pts + [pts[1]], fill=RED, width=int(12 * k), joint='curve')
 ax, ay = q(*T.transform(-3.5895, 37.1765)); r = 26 * k
 d.ellipse([ax - r, ay - r, ax + r, ay + r], fill=RED, outline=WHITE, width=int(6 * k))
 
@@ -91,5 +115,21 @@ for sg in (1, -1):
 im.paste(L, (0, 0), mask); d0 = ImageDraw.Draw(im)
 d0.ellipse([BX - BR, BY - BR, BX + BR, BY + BR], outline=INK, width=int(8 * k))
 d0.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], outline=INK, width=int(6 * k))
+if FLOORS:   # the key under the large circle: the same classes as the buildings above
+    fk = fnt('r', 46 * k); fb = fnt('b', 46 * k); bw, bh, gap = 70 * k, 40 * k, 34 * k
+    ents = [(BAND[b], t) for b, t in (('1-2', '1–2'), ('3-4', '3–4'), ('5-8', '5–8'), ('9+', '9+'))] + [(None, 'not recorded')]
+    head = 'FLOORS (OSM)'; wid = d0.textlength(head, font=fb) + gap + sum(bw + 12 * k + d0.textlength(t, font=fk) + gap for _, t in ents) - gap
+    x = BX - wid / 2; y = BY + BR + 95 * k
+    d0.text((x, y), head, font=fb, fill=INK, anchor='lm'); x += d0.textlength(head, font=fb) + gap
+    for c, t in ents:
+        box = [x, y - bh / 2, x + bw, y + bh / 2]
+        if c: d0.rectangle(box, fill=c, outline=(90, 90, 90), width=max(1, int(2 * k)))
+        else:
+            d0.rectangle(box, fill=WHITE); st_h = int(12 * k)
+            for xx in range(int(box[0]) - int(bh), int(box[2]), st_h):
+                a0, a1 = max(xx, box[0]), min(xx + bh, box[2])
+                if a1 > a0: d0.line([(a0, box[3] - (a0 - xx)), (a1, box[3] - (a1 - xx))], fill=(150, 150, 150), width=max(1, int(2 * k)))
+            d0.rectangle(box, outline=(90, 90, 90), width=max(1, int(2 * k)))
+        x += bw + 12 * k; d0.text((x, y), t, font=fk, fill=INK, anchor='lm'); x += d0.textlength(t, font=fk) + gap
 im.save(OUT, optimize=True)
 print('written', OUT, im.size, '| small circle r %.0f m, ×%.1f' % (R_M, MAG))
