@@ -150,17 +150,18 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
         x, y = px(*T.transform(*ll))
         if 60 < x < MW - 60 and 30 < y < MH - 30: name(t, ll, 26, False, (70, 70, 70), 0.02)
     # the key on the map (owner, 29 Nov, second note: bottom left, no title, no background box; scale bar and north arrow bottom right)
-    fS, fR = fnt('r', 28), fnt('r', 30)
-    SWW, SWH, HALO = 70, 40, 7
-    fR2 = fnt('r', 24)                                              # a class label may have a second, smaller line ("a\nb")
-    kw = int(max([d.textlength(t, font=fS) for t in sub] + [SWW + 26 + max(d.textlength(t.split('\n')[0], font=fR), d.textlength(t.split('\n')[-1], font=fR2)) for _, t in legend])) + 2 * HALO
-    kh = int(38 * len(sub) + 26 + 56 * len(legend) + 30 * sum('\n' in t for _, t in legend)) + 2 * HALO
+    KS = float(os.environ.get('KEY_SCALE', 0.55))                  # owner, 29 Nov, third note: "make it small, like this"
+    u = lambda v: max(1, int(round(v * KS)))
+    fS, fR, fR2 = fnt('r', u(28)), fnt('r', u(30)), fnt('r', u(24))   # a class label may have a second, smaller line ("a\nb")
+    SWW, SWH, HALO, GAP = u(70), u(40), max(5, u(11)), u(26)          # a wider halo: the key sits on a municipal line
+    kw = int(max([d.textlength(t, font=fS) for t in sub] + [SWW + GAP + max(d.textlength(t.split('\n')[0], font=fR), d.textlength(t.split('\n')[-1], font=fR2)) for _, t in legend])) + 2 * HALO
+    kh = int(u(38) * len(sub) + u(26) + u(56) * len(legend) + u(30) * sum('\n' in t for _, t in legend)) + 2 * HALO
     occ = np.zeros((MH, MW), np.float32); occ[(L > 0) & built] = 1
     for t, lx, ly, f, fill, sp, size, w in labels: occ[max(0, int(ly - size)):int(ly + size), max(0, int(lx - 10)):int(lx + w + 10)] += 60
     sb = 2000 / RES; occ[MH - 200:, int(MW - sb - 420):] += 60          # the scale bar's corner
     ii = np.pad(occ.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
     box_sum = lambda X, Y: ii[Y + kh, X + kw] - ii[Y, X + kw] - ii[Y + kh, X] + ii[Y, X]
-    cand = [(X, MH - kh - 44 - dY) for X in range(44, 300, 8) for dY in range(0, 200, 8)]     # the bottom-left corner
+    cand = [(X, MH - kh - 44 - dY) for X in range(44, 200, 6) for dY in range(0, 120, 6)]     # the bottom-left corner
     KX, KY = min(cand, key=lambda c: (box_sum(*c), c[0], -c[1]))
     print('  key at', (KX, KY), 'size', (kw, kh), 'covers', int(box_sum(KX, KY)), 'px of colour')
     for t, lx, ly, f, fill, sp, size, w in labels:                    # names, except where the key sits
@@ -169,20 +170,20 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
         for ch in t:
             d.text((cx, ly), ch, font=f, fill=fill, anchor='lm', stroke_width=max(3, size // 9), stroke_fill=WHITE); cx += d.textlength(ch, font=f) + size * sp
     x, y = KX + HALO, KY + HALO
-    for t in sub: y += 38; d.text((x, y - 8), t, font=fS, fill=(70, 70, 70), anchor='ls', stroke_width=HALO, stroke_fill=WHITE)
-    y += 26
+    for t in sub: y += u(38); d.text((x, y - u(8)), t, font=fS, fill=(70, 70, 70), anchor='ls', stroke_width=HALO, stroke_fill=WHITE)
+    y += u(26)
     for col, t in legend:
-        y += 56
-        d.rectangle([x - 3, y - SWH - 3, x + SWW + 3, y + 3], fill=WHITE)
+        y += u(56)
+        d.rectangle([x - 2, y - SWH - 2, x + SWW + 2, y + 2], fill=WHITE)
         if col == 'miss':
-            d.rectangle([x, y - SWH, x + SWW, y], fill=WHITE, outline=(150, 150, 150), width=2)
-            for k_ in range(-SWH, SWW, 11):
+            d.rectangle([x, y - SWH, x + SWW, y], fill=WHITE, outline=(150, 150, 150), width=1)
+            for k_ in range(-SWH, SWW, max(5, u(11))):
                 x0_, x1_ = max(0, k_), min(SWW, k_ + SWH)
-                d.line([(x + x0_, y - (x0_ - k_)), (x + x1_, y - (x1_ - k_))], fill=MISS, width=3)
+                d.line([(x + x0_, y - (x0_ - k_)), (x + x1_, y - (x1_ - k_))], fill=MISS, width=2)
         else: d.rectangle([x, y - SWH, x + SWW, y], fill=col)
         t1, *t2 = t.split('\n')
-        d.text((x + SWW + 26, y - 4), t1, font=fR, fill=INK, anchor='ls', stroke_width=HALO, stroke_fill=WHITE)
-        if t2: y += 30; d.text((x + SWW + 26, y - 2), t2[0], font=fR2, fill=(80, 80, 80), anchor='ls', stroke_width=HALO, stroke_fill=WHITE)
+        d.text((x + SWW + GAP, y - u(4)), t1, font=fR, fill=INK, anchor='ls', stroke_width=HALO, stroke_fill=WHITE)
+        if t2: y += u(30); d.text((x + SWW + GAP, y - u(2)), t2[0], font=fR2, fill=(80, 80, 80), anchor='ls', stroke_width=HALO, stroke_fill=WHITE)
     # scale bar with the north arrow beside it, bottom right, no box
     bx, by = MW - 70 - sb - 40, MH - 80
     for i in range(4): d.rectangle([bx + i * sb / 4, by - 6, bx + (i + 1) * sb / 4, by + 6], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=2)
