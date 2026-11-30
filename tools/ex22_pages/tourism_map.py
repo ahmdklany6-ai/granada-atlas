@@ -255,15 +255,16 @@ lx0, ly0 = MX + 70, MY + H - 70 - LH
 pg.alpha_composite(LG, (lx0, ly0)); d = ImageDraw.Draw(pg)
 d.rectangle([lx0, ly0, lx0 + LW, ly0 + LH], outline=(205, 205, 205), width=2)
 
-# scale bar and north arrow, bottom right
+# scale bar and north arrow, bottom right — none on the 16:9 slide (owner, 30 Nov: "remove the scale bar and the north arrow too")
+NOSC = SLIDE or os.environ.get('NO_SCALE') == '1'
 sbw = 2000 / RES; bx, by = MX + W - 140 - sbw, MY + H - 150
-d.rectangle([bx - 40, by - 120, bx + sbw + 60, by + 110], fill=WHITE)
-for i in range(4):
+if not NOSC: d.rectangle([bx - 40, by - 120, bx + sbw + 60, by + 110], fill=WHITE)
+for i in (range(0) if NOSC else range(4)):
     d.rectangle([bx + i * sbw / 4, by - 8, bx + (i + 1) * sbw / 4, by + 8], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=3)
-for i, t in ((0, '0'), (2, '1'), (4, '2 km')): d.text((bx + i * sbw / 4, by + 70), t, font=fnt('r', 13), fill=INK, anchor='mm')
-if not SLIDE: d.text((bx, by - 50), '1:25,000 on A1', font=fnt('r', 13), fill=INK, anchor='ls')
+for i, t in (() if NOSC else ((0, '0'), (2, '1'), (4, '2 km'))): d.text((bx + i * sbw / 4, by + 70), t, font=fnt('r', 13), fill=INK, anchor='mm')
+if not NOSC: d.text((bx, by - 50), '1:25,000 on A1', font=fnt('r', 13), fill=INK, anchor='ls')
 nx, ny = bx - 160, by - 20
-d.polygon([(nx, ny - 90), (nx + 34, ny + 10), (nx, ny - 14), (nx - 34, ny + 10)], fill=INK); d.text((nx, ny - 120), 'N', font=fnt('b', 15), fill=INK, anchor='mm')
+if not NOSC: d.polygon([(nx, ny - 90), (nx + 34, ny + 10), (nx, ny - 14), (nx - 34, ny + 10)], fill=INK); d.text((nx, ny - 120), 'N', font=fnt('b', 15), fill=INK, anchor='mm')
 
 out = pg.convert('RGB')
 out.save(OUT, optimize=True)

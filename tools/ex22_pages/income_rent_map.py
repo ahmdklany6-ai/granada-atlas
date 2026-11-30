@@ -20,6 +20,7 @@ Usage: python3 tools/ex22_pages/income_rent_map.py <A1 frame.json> <base_plan.pn
   page, 21,025 x 14,850 m), so these sheets lie exactly over the other A1 maps; every size (names, key, lines, hatch) is the slide's
   times the slide-to-A1 factor, so the sheet looks like the slide; a few more towns are named because more of them show.
   Writes <out>/<map>_A1_1-25000.pdf (a1pdf.py) and a small preview.
+  NO_SCALE=1 (owner, 30 Nov: the 16:9 slides without scale bar or north arrow).
   EXTRA_VEC=<dir written by osm_extra.py>: buildings and land use for the side strips the atlas's extract does not cover.
 Not part of the site or of the tests. The INE files and the census sections are downloaded data, not committed."""
 import os, sys, json, glob, re, math
@@ -185,7 +186,9 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
     kh = int(u(38) * len(sub) + u(26) + u(56) * len(legend) + u(30) * sum('\n' in t for _, t in legend)) + 2 * HALO
     occ = np.zeros((MH, MW), np.float32); occ[(L > 0) & built] = 1
     for t, lx, ly, f, fill, sp, size, w in labels: occ[max(0, int(ly - size)):int(ly + size), max(0, int(lx - 10 * Z)):int(lx + w + 10 * Z)] += 60
-    sb = 2000 / RES; occ[int(MH - 200 * Z):, int(MW - sb - 420 * Z):] += 60          # the scale bar's corner
+    NOSC = os.environ.get('NO_SCALE') == '1'                        # owner, 30 Nov (16:9 slides): no scale bar, no north arrow
+    sb = 2000 / RES
+    if not NOSC: occ[int(MH - 200 * Z):, int(MW - sb - 420 * Z):] += 60          # the scale bar's corner
     SS = max(1, int(round(Z)))                                      # the search runs on a coarser grid at A1 size
     ii = np.pad(occ[::SS, ::SS].astype(np.float64).cumsum(0).cumsum(1), ((1, 0), (1, 0))); del occ
     def box_sum(X, Y):
@@ -218,11 +221,11 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
         if t2: y += u(30); d.text((x + SWW + GAP, y - u(2)), t2[0], font=fR2, fill=(80, 80, 80), anchor='ls', stroke_width=HALO, stroke_fill=WHITE)
     # scale bar with the north arrow beside it, bottom right, no box
     bx, by = MW - 110 * Z - sb, MH - 80 * Z; e5 = max(5, int(round(5 * Z)))
-    for i in range(4): d.rectangle([bx + i * sb / 4, by - 6 * Z, bx + (i + 1) * sb / 4, by + 6 * Z], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=max(2, int(round(2 * Z))))
-    for i, t in ((0, '0'), (2, '1'), (4, '2 km')): d.text((bx + i * sb / 4, by + 32 * Z), t, font=fnt('r', 22 * Z), fill=INK, anchor='mm', stroke_width=e5, stroke_fill=WHITE)
+    for i in (range(0) if NOSC else range(4)): d.rectangle([bx + i * sb / 4, by - 6 * Z, bx + (i + 1) * sb / 4, by + 6 * Z], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=max(2, int(round(2 * Z))))
+    for i, t in (() if NOSC else ((0, '0'), (2, '1'), (4, '2 km'))): d.text((bx + i * sb / 4, by + 32 * Z), t, font=fnt('r', 22 * Z), fill=INK, anchor='mm', stroke_width=e5, stroke_fill=WHITE)
     if A1: d.text((bx, by - 22 * Z), '1:25,000 on A1', font=fnt('r', 20 * Z), fill=INK, anchor='ls', stroke_width=e5, stroke_fill=WHITE)
     nx, ny = bx - 70 * Z, by + 8 * Z
-    d.polygon([(nx, ny - 60 * Z), (nx + 20 * Z, ny), (nx, ny - 12 * Z), (nx - 20 * Z, ny)], fill=INK, outline=WHITE); d.text((nx, ny - 78 * Z), 'N', font=fnt('b', 22 * Z), fill=INK, anchor='mm', stroke_width=e5, stroke_fill=WHITE)
+    if not NOSC: d.polygon([(nx, ny - 60 * Z), (nx + 20 * Z, ny), (nx, ny - 12 * Z), (nx - 20 * Z, ny)], fill=INK, outline=WHITE); d.text((nx, ny - 78 * Z), 'N', font=fnt('b', 22 * Z), fill=INK, anchor='mm', stroke_width=e5, stroke_fill=WHITE)
     if A1:   # the map is the page: 1:25,000 (ground metres / 25 = 841 x 594 mm), edge to edge
         from a1pdf import save_a1
         save_a1(mp, os.path.join(OUT, outname + '_A1_1-25000.pdf'), title=title + ', Granada, 1:25,000', preview=os.path.join(OUT, '_' + outname + '_A1_preview.jpg'))
