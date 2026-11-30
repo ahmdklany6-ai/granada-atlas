@@ -6,6 +6,8 @@ Figures: INE table 2871 (padrón, residents on 1 January), as in data/vec/tour_a
 FILL_EDGE=1 (owner, 30 Nov: "mark everything, don't make covered patches with gaps between them"): the city filled as one shape —
 the same edge as OUTLINE=1 (built-up area closed by ~150 m, holes filled, arms under ~100 m dropped, softened) — instead of the
 built-up patches.
+CITY_POLY=<ring.json> (owner, 30 Nov: "I drew the limits in red — like that, but smooth, nicer, tidier"): the city filled inside the
+owner's own outline drawn in the Map Studio, smoothed by studio_outline.py.
 Usage: python3 tools/ex22_pages/city_decline_map.py <frame.json> <plan.png> <out dir>
   The plan is the full A1 page (base_plan.py on the 21,025 x 14,850 m frame, 9933 x 7016 px, BOTH=1 → base_plan_noscale.png).
   Writes <out>/granada_minus_0-8_A1_1-25000.pdf (the page, a1pdf.py) and <out>/granada_minus_0-8_slide.png (the slides' frame,
@@ -80,6 +82,9 @@ def city_shape():   # the city as ONE shape: the built-up area closed (~150 m), 
 
 if os.environ.get('FILL_EDGE') == '1':   # owner, 30 Nov: "mark everything, not patches with gaps between them": the whole city filled
     built = city_shape()
+if os.environ.get('CITY_POLY'):   # owner, 30 Nov: his own red outline from the Map Studio, smoothed (studio_outline.py) — filled whole
+    ring = json.load(open(os.environ['CITY_POLY']))['ring']; cm = Image.new('L', (W, H), 0)
+    ImageDraw.Draw(cm).polygon([px(x, y) for x, y in ring], fill=255); built = np.asarray(cm) > 0
 if os.environ.get('OUTLINE') == '1':   # owner, 29 Nov: "draw me its outline, its edge": the city's edge as a red line on the plain plan
     city = city_shape()
     lw = max(3, int(round(6 * Z)))
