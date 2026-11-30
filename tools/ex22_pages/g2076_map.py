@@ -82,6 +82,12 @@ if MODE == 'mobility':
         p = f['properties']
         if f['geometry']['type'] != 'LineString' or p.get('highway') not in ('cycleway', 'path'): continue
         line([ll(*q[:2]) for q in f['geometry']['coordinates']], RED, 7 * k, casing=WHITE, dash=(22 * k, 14 * k))
+    VAU = os.path.join(G, 'src', 'extra2', 'vau5_alt1_traced_25830.geojson')
+    if os.path.exists(VAU):   # VAU-5 Alternativa 1: planned road (preliminary design, public information Jun–Jul 2026), traced, approximate
+        for f in geo(VAU):
+            pts = [px(x, y) for x, y in f['geometry']['coordinates']]
+            line(pts, WHITE, 26 * k); line(pts, INK, 14 * k, dash=(30 * k, 18 * k))
+        vx, vy = px(440150, 4110700); lab(vx, vy, 'VAU-5', 30, INK, 'b', 'mm')
     for f in C1:
         if f['properties'].get('kind') == 'metro_construction':
             line([ll(*q[:2]) for q in f['geometry']['coordinates']], RED, 15 * k, casing=WHITE)
@@ -103,7 +109,9 @@ if MODE == 'mobility':
     key = [('metro', 'Metro line 1, southern extension: built, in testing (Nov 2026), opening announced "in the coming months"'),
            ('', '4.6 km, 7 new stops · works €87.4 M (EU Next Generation) · Junta de Andalucía'),
            ('stop', 'Stop — 4 of the 7 positions estimated from the project chainage; Los Chopos not published, not drawn'),
-           ('ring', 'Cycle-pedestrian ring round the base, ~8.5 km, complete since 26 May 2026 (last 3.4 km: Diputación, €1.43 M)')]
+           ('ring', 'Cycle-pedestrian ring round the base, ~8.5 km, complete since 26 May 2026 (last 3.4 km: Diputación, €1.43 M)'),
+           ('vau', 'VAU-5 bypass (Alternativa 1): preliminary design, public information ended 21 Jul 2026; not approved, not built'),
+           ('', 'route traced from the Junta\'s route image (press, Jun 2026): approximate, up to ±300 m · design contract €96,860.50 (BOPA 49, 2 Oct 2026)')]
 if MODE == 'plans':
     TOWNS = [  # anchor (lon, lat), callout corner (share of W, H), year, lines — figures checked in the research reports
         ('CHURRIANA DE LA VEGA', (-3.6444, 37.1497), (0.03, 0.05), '2015', ['PGOU 2015 in force (BOJA 31 Jul 2015)',
@@ -191,6 +199,7 @@ if MODE == 'growth': y = 0.56 * H                   # the key on empty land west
 for sym, t in key:
     cy = y + 26 * k; sx = x0
     if sym == 'metro': line([(sx, cy), (sx + 90 * k, cy)], RED, 15 * k, casing=WHITE)
+    elif sym == 'vau': line([(sx, cy), (sx + 90 * k, cy)], WHITE, 26 * k); line([(sx, cy), (sx + 90 * k, cy)], INK, 14 * k, dash=(30 * k, 18 * k))
     elif sym == 'ring': line([(sx, cy), (sx + 90 * k, cy)], RED, 7 * k, casing=WHITE, dash=(22 * k, 14 * k))
     elif sym in ('stop', 'stopq'):
         r = 17 * k; d.ellipse([sx + 45 * k - r, cy - r, sx + 45 * k + r, cy + r], fill=WHITE, outline=RED, width=int(7 * k))
