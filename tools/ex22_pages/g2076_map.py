@@ -88,6 +88,11 @@ if MODE == 'mobility':
             pts = [px(x, y) for x, y in f['geometry']['coordinates']]
             line(pts, WHITE, 26 * k); line(pts, INK, 14 * k, dash=(30 * k, 18 * k))
         vx, vy = px(440150, 4110700); lab(vx, vy, 'VAU-5', 30, INK, 'b', 'mm')
+    cor = [(442700, 4106700), (444300, 4107500), (446000, 4108700), (446500, 4110300), (446700, 4111900)]   # schematic only
+    cp = [px(*q) for q in cor]; from scipy.interpolate import make_interp_spline as _sp
+    tt = np.linspace(0, 1, len(cp)); sp_ = _sp(tt, np.array(cp), k=3); cps = [tuple(v) for v in sp_(np.linspace(0, 1, 80))]
+    line(cps, (79, 110, 128), 9 * k, dash=(6 * k, 14 * k)); ex_, ey_ = cps[-1]; d.polygon([(ex_, ey_ - 30 * k), (ex_ - 18 * k, ey_ + 6 * k), (ex_ + 18 * k, ey_ + 6 * k)], fill=(79, 110, 128))
+    mx_, my_ = cps[45]; lab(mx_ + 30 * k, my_, 'future high-capacity corridor', 24, (79, 110, 128), 'b'); lab(mx_ + 30 * k, my_ + 34 * k, 'Alhendín–Ogíjares–Granada (schematic)', 22, (79, 110, 128), 'r')
     for f in C1:
         if f['properties'].get('kind') == 'metro_construction':
             line([ll(*q[:2]) for q in f['geometry']['coordinates']], RED, 15 * k, casing=WHITE)
@@ -111,6 +116,7 @@ if MODE == 'mobility':
            ('stop', 'Stop — 4 of the 7 positions estimated from the project chainage; Los Chopos not published, not drawn'),
            ('ring', 'Cycle-pedestrian ring round the base, ~8.5 km, complete since 26 May 2026 (last 3.4 km: Diputación, €1.43 M)'),
            ('vau', 'VAU-5 bypass (Alternativa 1): preliminary design, public information ended 21 Jul 2026; not approved, not built'),
+           ('cor', 'Future corridor Alhendín–Ogíjares–Granada: in the metropolitan transport plan (2025), mode and route undecided — drawn schematically'),
            ('', 'route traced from the Junta\'s route image (press, Jun 2026): approximate, up to ±300 m · design contract €96,860.50 (BOPA 49, 2 Oct 2026)')]
 if MODE == 'plans':
     TOWNS = [  # anchor (lon, lat), callout corner (share of W, H), year, lines — figures checked in the research reports
@@ -153,12 +159,21 @@ if MODE == 'base':
     crop = ah.crop((round((FX0 - ex0) * sc), round((ey1 - FY1) * sc), round((FX1 - ex0) * sc), round((ey1 - FY0) * sc))).resize((W, H), Image.NEAREST)
     im.paste(crop, (0, 0), crop); d = ImageDraw.Draw(im)
     lab(BCX, BCY - 60 * k, 'ARMILLA AIR BASE', 30, INK, 'b', 'mm', sp=0.25)
+    PJ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'ex21', 'policy.json')))
+    from shapely.geometry import Polygon as _P2, MultiPolygon as _MP
+    for town, coords in PJ['base_pieces'].items():
+        mp = _MP([_P2(q[0], q[1:]) for q in coords]) if isinstance(coords[0][0][0], list) else _P2(coords[0], coords[1:])
+        for q in ([mp] if mp.geom_type == 'Polygon' else list(mp.geoms)): d.line([px(x, y) for x, y in q.exterior.coords], fill=INK, width=int(3 * k), joint='curve')
+        share = PJ['base_split_km2'][town] / PJ['base_km2'] * 100
+        if share > 5:
+            c_ = mp.representative_point(); x, y = px(c_.x, c_.y); lab(x, y + 40 * k, '%s %.0f %%' % (town.replace(' de la Vega', ''), share), 24, INK, 'b', 'mm', halo=7)
     cls = [(tuple(c[3][:3]), c[2]) for c in E['classes']]
     key = [('cls', [(col, 'none' if t == 'above' else t.replace('-', '–') + ' m') for col, t in cls]),
            ('', 'Height still allowed above the ground by the base\'s aeronautical easements (RD 118/2019); "none": the ground is already above the limit; white: over 60 m or no limit surface'),
            ('', 'Approximate: the lowest limit surface (TIN between the published 3D lines) minus IGN MDT25 ground, 25 m grid — not the legal value'),
            ('', 'Rules: any building, installation or planting in the easement areas needs Defence\'s prior agreement (RD 118/2019 art. 9.2);'),
-           ('', 'since Ley 8/2025 the easements are changed by ministerial order. POTAUG art. 4.30: no building on the base until its Plan Especial.')]
+           ('', 'since Ley 8/2025 the easements are changed by ministerial order. POTAUG art. 4.30: no building on the base until its Plan Especial.'),
+           ('', 'Base land by town (black lines): Las Gabias 41 %, Churriana 29 %, Alhendín 25 %, Armilla 3 %, Ogíjares 2 % · relocation: no official plan (Nov 2026)')]
     SRC = 'Plan: OSM, IGN MDT25 & PNOA · easements: Ministerio de Defensa KMZ of RD 118/2019 ("Origen de los datos: Ministerio de Defensa") · atlas calculation'
 if MODE == 'growth':   # owner, 30 Nov: planned growth from the Diputación de Granada's planning IDE (idegranada.dipgra.es, URBANISMO)
     from shapely.geometry import shape as _sh
@@ -205,11 +220,15 @@ if MODE == 'growth':   # owner, 30 Nov: planned growth from the Diputación de G
     for (x, y), nm in labels:
         if 0 < x < W and 0 < y < H: lab(x, y, nm, 22, INK, 'b', 'mm', halo=6, sp=0.04)
     lab(BCX, BCY, 'ARMILLA AIR BASE', 30, (120, 120, 120), 'b', 'mm', sp=0.25)
+    _d2u = lambda dx, dy: (FX0 + dx / 1920 * (FX1 - FX0), FY1 - dy / 1080 * (FY1 - FY0))
+    for (dx, dy), t in (((958, 192), 'plan in force: PGOU 2015'), ((1290, 246), 'PGOU 2007 (partly); new PGOM in drafting'), ((392, 518), 'NNSS 1997, adapted 2009'),
+                        ((1530, 695), 'NNSS 1993; new PGOM proposed'), ((950, 928), 'PGOU 2005')):
+        x, y = px(*_d2u(dx, dy + 30)); lab(x, y, t, 24, RED, 'b', 'mm', halo=7, sp=0.02)
     key = [('fill', 'Developable land (suelo urbanizable), not developed yet — the towns\' growth reserve in their plans in force'),
            ('hatch', 'Developable land with its partial plan or urbanisation project approved (being built or built)'),
            ('line', 'Urban land still to be completed (suelo urbano no consolidado: execution units, reform areas)'),
            ('dots', 'Ogíjares, new PGOM (initial approval Jul 2024, again Apr 2026; NOT in force): proposed areas, traced from the town\'s zoning image, ±30 m'),
-           ('', 'Plans in force as recorded by the Diputación de Granada (Ogíjares: NNSS 1993; Las Gabias: NNSS 1997/2009; Alhendín: 2005; Armilla: 2007; Churriana: 2015)')]
+           ('', 'Red text under each town: its general plan in force. Population of the five towns: 91,682 (2025) → 105,109 (2040, IECA projection), +14.6 %')]
     SRC = 'Plan: OSM, IGN MDT25 & PNOA · planning: Diputación de Granada, IDE Granada (30 Nov 2026) · Ogíjares PGOM: Ayuntamiento de Ogíjares via Ahora Granada, Jul 2024'
 from shapely.geometry import shape as _shp
 
@@ -313,6 +332,9 @@ if MODE == 'synthesis':   # everything at once, one symbol per category, numbere
     VAU = os.path.join(EX2, 'vau5_alt1_traced_25830.geojson')
     for f in (geo(VAU) if os.path.exists(VAU) else []):
         pts = [px(x, y) for x, y in f['geometry']['coordinates']]; line(pts, WHITE, 26 * k); line(pts, INK, 14 * k, dash=(30 * k, 18 * k))
+    bz = _P2([T.transform(*q_[:2]) for q_ in BASE]) if False else None
+    from shapely.geometry import Polygon as _P3
+    area_fill([_P3([T.transform(*q_[:2]) for q_ in BASE])], 'hatch')
     E_ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'ex21', 'easements.json')))
     lab(BCX, BCY - 60 * k, 'ARMILLA AIR BASE', 32, INK, 'b', 'mm', sp=0.25)
     for i, t in enumerate(['POTAUG: dismantle, then one Plan Especial', 'height limits RD 118/2019 · no relocation plan']):
@@ -328,7 +350,7 @@ if MODE == 'synthesis':   # everything at once, one symbol per category, numbere
            ('dots', '02/03 Ogíjares new PGOM, proposed (housing, industry, PTS extension; not in force)'),
            ('hatch', '03 Economy: industrial / business land (Diputación inventory)'),
            ('light', '04 Environment: Vega protected for its productive value (POTAUG 1999, approximate)'),
-           ('', '05 Air base: POTAUG zona de ordenación concertada; aeronautical easements; no official relocation plan (Nov 2026)')]
+           ('base5', '05 Air base: POTAUG zona de ordenación concertada (dismantle → one Plan Especial); height limits; no relocation plan')]
     SRC = 'Plan: OSM, IGN MDT25 & PNOA · Diputación de Granada IDE · POTAUG 1999 · Junta de Andalucía · OSM (ODbL) · research Nov 2026'
 # ---- the key, bottom left, no box (small, as on the other 16:9 slides)
 f_k = fnt('r', 30 * k); x0 = 70 * k; y = H - 70 * k - 52 * k * len(key)
@@ -351,6 +373,12 @@ for sym, t in key:
         for xx in range(int(sx + 8 * k), int(sx + 90 * k), int(18 * k)):
             for yy in (cy - 8 * k, cy + 8 * k): d.ellipse([xx - 3.5 * k, yy - 3.5 * k, xx + 3.5 * k, yy + 3.5 * k], fill=RED)
         line([(sx, cy - 18 * k), (sx + 90 * k, cy - 18 * k), (sx + 90 * k, cy + 18 * k), (sx, cy + 18 * k), (sx, cy - 18 * k)], RED, 4 * k, dash=(14 * k, 8 * k))
+    elif sym == 'cor': line([(sx, cy), (sx + 90 * k, cy)], (79, 110, 128), 9 * k, dash=(6 * k, 14 * k))
+    elif sym == 'base5':
+        d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], fill=WHITE, outline=INK, width=int(4 * k))
+        for xx in range(int(sx - 40 * k), int(sx + 90 * k), int(14 * k)):
+            a0, a1 = max(xx, sx), min(xx + 36 * k, sx + 90 * k)
+            if a1 > a0: d.line([(a0, cy + 18 * k - (a0 - xx)), (a1, cy + 18 * k - (a1 - xx))], fill=RED, width=max(1, int(2 * k)))
     elif sym == 'light': d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], fill=tuple(int(255 - (255 - v) * 0.31) for v in RED), outline=RED, width=int(4 * k))
     elif sym == 'ringk': line([(sx, cy), (sx + 90 * k, cy)], INK, 6 * k, casing=WHITE, dash=(22 * k, 14 * k))
     elif sym == 'line': d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], outline=RED, width=int(4 * k))
