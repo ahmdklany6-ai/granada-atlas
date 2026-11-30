@@ -1,0 +1,175 @@
+"""Presentation · "Granada 2076" research maps on the 16:9 frame round the Armilla air base and the five towns (owner, 30 Nov 2026:
+"read this information, understand it and get out everything you can"). Drawn on the full-page A1 plan (base_plan.py, faded, with
+plan_labels.py's town names), no title, no scale bar, no north arrow (the owner's rule for 16:9 slides); key bottom left.
+Modes (argv[1]):
+  mobility  the metro line 1 southern extension (built, in testing, Nov 2026; OSM railway=construction ways), its stops — the
+            three with an OSM / project position and the four whose position is interpolated from the project's chainage (marked
+            ≈; "Los Chopos" has no published position and is not drawn) — and the cycle-pedestrian ring round the base (complete
+            26 May 2026; OSM highway=cycleway/path round the fence).
+  plans     the five municipal plans side by side: each town's plan in force (its year, large, in red), the plan in preparation,
+            its growth capacity and what it says about the base, with the town's share of the base; the regional plan's rule for
+            the base in the middle. Figures from the research reports (<G>/reports/A_, B1_, B2_), each from the plan's own text.
+  base      what binds the base itself: the aeronautical easements (RD 118/2019) as the height still allowed above the ground
+            (data/ex21/allowed_height.png, the atlas's own calculation — approximate, 25 m grid), the POTAUG zone and its rules.
+Data: <G>/src/07_transport/osm/c1_transport_airbase_osm.geojson and <G>/src/05_alhendin/osm/base_ring_osm_2026-11-30.geojson
+(research agents' OSM extracts of 30 Nov 2026, ODbL); sources of status and figures: <G>/reports/C1_transport_airbase.md.
+Usage: python3 tools/ex22_pages/g2076_map.py <mode> <A1F frame.json> <plan with labels.png> <G dir> <out.png>
+  env FONT_DIR, FADE (default 0.5), FRAME (x0,y0,x1,y1; default 437600,4106275,448000,4112125).
+Not part of the site or of the tests."""
+import os, sys, json
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from pyproj import Transformer
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bw
+Image.MAX_IMAGE_PIXELS = None
+
+MODE, A1F, PLAN, G, OUT = sys.argv[1:6]
+FD = os.environ.get('FONT_DIR', '')
+fnt = lambda w, px: ImageFont.truetype(os.path.join(FD, {'b': 'IBMPlexSans-SemiBold.ttf', 'r': 'IBMPlexSans-Regular.ttf', 'm': 'IBMPlexSans-Medium.ttf'}[w]) if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', int(px))
+hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+RED = hexrgb(_bw._P['red']); INK = (26, 26, 26); GREY = (90, 90, 90); WHITE = (255, 255, 255)
+T = Transformer.from_crs(4326, 25830, always_xy=True)
+AX0, AY0, AX1, AY1 = json.load(open(A1F))['frame']
+FX0, FY0, FX1, FY1 = map(float, os.environ.get('FRAME', '437600,4106275,448000,4112125').split(','))
+pl = Image.open(PLAN).convert('L'); AR = (AX1 - AX0) / pl.width
+c = pl.crop((round((FX0 - AX0) / AR), round((AY1 - FY1) / AR), round((FX1 - AX0) / AR), round((AY1 - FY0) / AR)))
+W, H = c.size; RES = (FX1 - FX0) / W; k = 2.1167 / RES                     # k: sizes below are set for the A1 plan's pixels
+base = 255 - (255 - np.asarray(c, np.float32)) * float(os.environ.get('FADE', 0.5))
+im = Image.fromarray(base.astype(np.uint8)).convert('RGB'); d = ImageDraw.Draw(im)
+px = lambda x, y: ((x - FX0) / RES, (FY1 - y) / RES)
+ll = lambda lon, lat: px(*T.transform(lon, lat))
+geo = lambda f: json.load(open(f))['features']
+
+
+def line(pts, fill, w, casing=None, dash=None):
+    if casing: d.line(pts, fill=casing, width=int(w + 8 * k), joint='curve')
+    if not dash: d.line(pts, fill=fill, width=int(w), joint='curve'); return
+    on, off = dash; L = 0.0
+    for a, b in zip(pts, pts[1:]):
+        s = float(np.hypot(b[0] - a[0], b[1] - a[1])); n = max(1, int(s / 3))
+        for i in range(n):
+            p = (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); q = (a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n)
+            if (L % (on + off)) < on: d.line([p, q], fill=fill, width=int(w))
+            L += s / n
+
+
+def lab(x, y, t, size, fill=INK, w='b', anchor='lm', halo=8, sp=0.06):
+    f = fnt(w, size * k); wd = sum(d.textlength(ch, font=f) for ch in t) + f.size * sp * (len(t) - 1)
+    cx = x - wd / 2 if anchor == 'mm' else x - wd if anchor == 'rm' else x
+    for ch in t:
+        d.text((cx, y), ch, font=f, fill=fill, anchor='lm', stroke_width=int(halo * k), stroke_fill=WHITE); cx += d.textlength(ch, font=f) + f.size * sp
+    return wd
+
+
+def fence(poly):   # the base: black line with white dashes (the analysis style's fence)
+    pts = [px(x, y) for x, y in (T.transform(*p[:2]) for p in poly)]
+    d.line(pts + [pts[1]], fill=INK, width=int(7 * k), joint='curve'); line(pts + [pts[1]], WHITE, 2.5 * k, dash=(14 * k, 12 * k))
+
+
+C1 = geo(os.path.join(G, 'src', '07_transport', 'osm', 'c1_transport_airbase_osm.geojson'))
+RING = geo(os.path.join(G, 'src', '05_alhendin', 'osm', 'base_ring_osm_2026-11-30.geojson'))
+BASE = [f for f in C1 if f['properties'].get('kind') == 'airbase'][0]['geometry']['coordinates'][0]
+from shapely.geometry import Polygon as _Poly
+_c = _Poly([T.transform(*q[:2]) for q in BASE]).representative_point(); BCX, BCY = px(_c.x, _c.y)   # a point well inside the base
+if MODE == 'mobility': lab(BCX, BCY, 'ARMILLA AIR BASE', 30, (120, 120, 120), 'b', 'mm', sp=0.25)   # the base: its name, inside
+key = []
+SRC = 'Plan: OSM, IGN MDT25 & PNOA · metro, ring: OpenStreetMap (ODbL), 30 Nov 2026 · status: Junta de Andalucía, Diputación de Granada'
+if MODE == 'mobility':
+    for f in RING:   # the ring: every cycleway / path piece of the OSM extract round the fence
+        p = f['properties']
+        if f['geometry']['type'] != 'LineString' or p.get('highway') not in ('cycleway', 'path'): continue
+        line([ll(*q[:2]) for q in f['geometry']['coordinates']], RED, 7 * k, casing=WHITE, dash=(22 * k, 14 * k))
+    for f in C1:
+        if f['properties'].get('kind') == 'metro_construction':
+            line([ll(*q[:2]) for q in f['geometry']['coordinates']], RED, 15 * k, casing=WHITE)
+    names = {'Armilla (existing terminus)': ('LINE 1 TERMINUS', 'to Granada ↑', 'r'), 'San Cayetano': ('SAN CAYETANO', '', 'a'),
+             'La Paz': ('LA PAZ', '', 'b'), 'Churriana de la Vega': ('CHURRIANA', '', 'a'), 'Arabuleila': ('ARABULEILA', '', 'b'),
+             'La Gloria interchange': ('LA GLORIA', '', 'a'), 'Las Gabias terminus': ('LAS GABIAS', '', 'l')}
+    for f in C1:
+        p = f['properties']
+        if not str(p.get('kind', '')).startswith('metro_stop'): continue
+        nm = next((v for kk, v in names.items() if p['name'].startswith(kk)), None)
+        if not nm: continue
+        x, y = ll(*f['geometry']['coordinates'][:2]); r = 17 * k
+        d.ellipse([x - r, y - r, x + r, y + r], fill=WHITE, outline=RED if nm[2] != 'r' else INK, width=int(7 * k))
+        t, sub, pos = nm; size = 28
+        if pos == 'a': lab(x, y - 50 * k, t, size, anchor='mm')
+        elif pos == 'b': lab(x, y + 50 * k, t, size, anchor='mm')
+        elif pos == 'r': lab(x + 30 * k, y - 40 * k, t, size); lab(x + 30 * k, y - 4 * k, sub, 24, GREY, 'r')
+        else: lab(x - 30 * k, y, t, size, anchor='rm')
+    key = [('metro', 'Metro line 1, southern extension: built, in testing (Nov 2026), opening announced "in the coming months"'),
+           ('', '4.6 km, 7 new stops · works €87.4 M (EU Next Generation) · Junta de Andalucía'),
+           ('stop', 'Stop — 4 of the 7 positions estimated from the project chainage; Los Chopos not published, not drawn'),
+           ('ring', 'Cycle-pedestrian ring round the base, ~8.5 km, complete since 26 May 2026 (last 3.4 km: Diputación, €1.43 M)')]
+if MODE == 'plans':
+    TOWNS = [  # anchor (lon, lat), callout corner (share of W, H), year, lines — figures checked in the research reports
+        ('CHURRIANA DE LA VEGA', (-3.6444, 37.1497), (0.03, 0.05), '2015', ['PGOU 2015 in force (BOJA 31 Jul 2015)',
+         'art. 5.30 takes over the POTAUG base zone; art. 1.6 sets up', 'a commission for an intermunicipal plan of the base land',
+         'growth: 3 inherited sectors ≈ 14 ha, 562 dw + 388 dw in reforms', '29 % of the base']),
+        ('ARMILLA', (-3.6250, 37.1440), (0.70, 0.05), '2007', ['PGOU 2007 in force only for built-up and rural land',
+         'its growth land was refused in 2023 (BOJA 24 Aug 2023)', 'new PGOM: in drafting (diagnosis phase, Oct 2026)',
+         'no model, figures or maps yet', '3 % of the base']),
+        ('LAS GABIAS', (-3.6697, 37.1336), (0.03, 0.47), '1997', ['NNSS 1997, adapted to the LOUA 2009 (BOP 4 Jan 2010)',
+         'capacity +5,216 dwellings, horizon 27,472 residents', '(24,135 in 2024); no new general plan, only announced',
+         'base land: rural, inside the POTAUG zone', '41 % of the base']),
+        ('ALHENDÍN', (-3.6458, 37.1083), (0.30, 0.74), '2005', ['PGOU 2005 in force (BOJA 21 Jul 2005)',
+         'art. 5.14 restates the POTAUG zone; no new plan found', '12 housing sectors, 94.7 ha (≤ 75 dw/ha) + business park IND-01, 344 ha',
+         '25 % of the base']),
+        ('OGÍJARES', (-3.6064, 37.1194), (0.73, 0.36), '1993', ['NNSS 1993 still in force (2003 plan annulled)',
+         'new PGOM: initial approval Jul 2024, again Apr 2026', 'draft 2023: 6 areas, 190.8 ha, 2,181 dw (PTS campus extension)',
+         'none of them touches the base', '2 % of the base'])]
+    fy, fn, fl = fnt('b', 120 * k), fnt('b', 34 * k), fnt('r', 27 * k)
+    for name, a, (cx, cy), yr, lines in TOWNS:
+        X, Y = cx * W, cy * H; ax, ay = ll(*a)
+        wy = d.textlength(yr, font=fy); d.text((X, Y + 60 * k), yr, font=fy, fill=RED, anchor='lm', stroke_width=int(10 * k), stroke_fill=WHITE)
+        lab(X + wy + 28 * k, Y + 38 * k, name, 34, INK, 'b')
+        d.text((X + wy + 28 * k, Y + 84 * k), 'plan in force since', font=fnt('r', 26 * k), fill=GREY, anchor='lm', stroke_width=int(6 * k), stroke_fill=WHITE)
+        yy = Y + 160 * k
+        for i, t in enumerate(lines):
+            last = i == len(lines) - 1
+            d.text((X, yy), t, font=fnt('b' if last else 'r', 27 * k), fill=RED if last else INK, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE); yy += 40 * k
+    bx, by = BCX, BCY - 40 * k
+    lab(bx, by - 70 * k, 'ARMILLA AIR BASE', 30, (110, 110, 110), 'b', 'mm', sp=0.25)
+    for i, t in enumerate(['POTAUG 1999, art. 4.27–4.30: aim = its dismantling;', 'then one Plan Especial for the five towns;',
+                           'until then, nothing may be built. No town plans it.']):
+        d.text((bx, by - 10 * k + i * 40 * k), t, font=fnt('r', 27 * k), fill=INK, anchor='mm', stroke_width=int(7 * k), stroke_fill=WHITE)
+    key = [('', 'Year: the general plan each town builds under today · figures from the plans themselves (BOJA / BOP / municipal documents), Nov 2026')]
+    SRC = 'Plan: OSM, IGN MDT25 & PNOA · plans: BOJA, BOP Granada, municipal documents · base shares: Catastro outlines (atlas, Nov 2026)'
+if MODE == 'base':
+    E = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'ex21', 'easements.json')))
+    ex0, ey0, ex1, ey1 = E['extent']; ah = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'ex21', 'allowed_height.png')).convert('RGBA')
+    sc = ah.width / (ex1 - ex0)                                   # px per metre of the height picture
+    crop = ah.crop((round((FX0 - ex0) * sc), round((ey1 - FY1) * sc), round((FX1 - ex0) * sc), round((ey1 - FY0) * sc))).resize((W, H), Image.NEAREST)
+    im.paste(crop, (0, 0), crop); d = ImageDraw.Draw(im)
+    lab(BCX, BCY - 60 * k, 'ARMILLA AIR BASE', 30, INK, 'b', 'mm', sp=0.25)
+    cls = [(tuple(c[3][:3]), c[2]) for c in E['classes']]
+    key = [('cls', [(col, 'none' if t == 'above' else t.replace('-', '–') + ' m') for col, t in cls]),
+           ('', 'Height still allowed above the ground by the base\'s aeronautical easements (RD 118/2019); "none": the ground is already above the limit; white: over 60 m or no limit surface'),
+           ('', 'Approximate: the lowest limit surface (TIN between the published 3D lines) minus IGN MDT25 ground, 25 m grid — not the legal value'),
+           ('', 'Rules: any building, installation or planting in the easement areas needs Defence\'s prior agreement (RD 118/2019 art. 9.2);'),
+           ('', 'since Ley 8/2025 the easements are changed by ministerial order. POTAUG art. 4.30: no building on the base until its Plan Especial.')]
+    SRC = 'Plan: OSM, IGN MDT25 & PNOA · easements: Ministerio de Defensa KMZ of RD 118/2019 ("Origen de los datos: Ministerio de Defensa") · atlas calculation'
+# ---- the key, bottom left, no box (small, as on the other 16:9 slides)
+f_k = fnt('r', 30 * k); x0 = 70 * k; y = H - 70 * k - 52 * k * len(key)
+for sym, t in key:
+    cy = y + 26 * k; sx = x0
+    if sym == 'metro': line([(sx, cy), (sx + 90 * k, cy)], RED, 15 * k, casing=WHITE)
+    elif sym == 'ring': line([(sx, cy), (sx + 90 * k, cy)], RED, 7 * k, casing=WHITE, dash=(22 * k, 14 * k))
+    elif sym in ('stop', 'stopq'):
+        r = 17 * k; d.ellipse([sx + 45 * k - r, cy - r, sx + 45 * k + r, cy + r], fill=WHITE, outline=RED, width=int(7 * k))
+        if sym == 'stopq': d.text((sx + 70 * k, cy - 20 * k), '≈', font=fnt('b', 26 * k), fill=RED, anchor='lm')
+    elif sym == 'cls':
+        xx = sx
+        for col, tt in t:
+            d.rectangle([xx, cy - 16 * k, xx + 60 * k, cy + 16 * k], fill=col, outline=(150, 150, 150))
+            d.text((xx + 74 * k, cy), tt, font=f_k, fill=INK, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE); xx += 74 * k + d.textlength(tt, font=f_k) + 46 * k
+        y += 52 * k; continue
+    elif sym == 'fence': d.line([(sx, cy), (sx + 90 * k, cy)], fill=INK, width=int(7 * k)); line([(sx, cy), (sx + 90 * k, cy)], WHITE, 2.5 * k, dash=(14 * k, 12 * k))
+    d.text((sx + (120 * k if sym else 120 * k), cy), t, font=f_k if sym else fnt('r', 26 * k), fill=INK if sym else GREY, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE)
+    y += 52 * k
+d.text((W - 60 * k, H - 50 * k), SRC,
+       font=fnt('r', 22 * k), fill=GREY, anchor='rm', stroke_width=int(6 * k), stroke_fill=WHITE)
+im.save(OUT, optimize=True)
+im.resize((3840, 2160), Image.LANCZOS).save(os.path.splitext(OUT)[0] + '_3840.png', optimize=True)
+print('written', OUT, im.size, '+ 3840 x 2160')

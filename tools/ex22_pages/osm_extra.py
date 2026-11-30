@@ -9,7 +9,7 @@ Reads the OSM API (/api/0.6/map) for a west and an east band, in slices (cached 
 The readers (city_frame_data.py, income_rent_map.py, tourism_map.py; env EXTRA_VEC=<out>) take a feature from here only when the
 atlas does not have its id: the atlas's snapshot (23 Oct 2026) stays as it is wherever it exists; the strips are OSM of today.
 Multipolygon relations are built only when all their member ways came with the download (the others are counted and left out).
-Usage: python3 tools/ex22_pages/osm_extra.py <out dir>
+Usage: python3 tools/ex22_pages/osm_extra.py <out dir>   (env BANDS_LON=w0,w1,e0,e1 for other side bands)
 Not part of the site or of the tests; the output is downloaded data and is not committed."""
 import os, sys, json, glob, time, urllib.request, urllib.error, xml.etree.ElementTree as ET
 from shapely.geometry import LineString, Polygon, Point, mapping
@@ -18,6 +18,8 @@ from shapely.ops import polygonize, unary_union
 OUT = sys.argv[1]; CACHE = os.path.join(OUT, 'cache'); os.makedirs(CACHE, exist_ok=True)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 BANDS = {'west': (-3.7320, -3.7155), 'east': (-3.5005, -3.4930)}        # lon; a little wider than the missing strips
+if os.environ.get('BANDS_LON'):   # e.g. a wider 16:9 slide (owner, 30 Nov: "zoom out a bit, show the north too"): w0,w1,e0,e1
+    _b = [float(v) for v in os.environ['BANDS_LON'].split(',')]; BANDS = {'west': (_b[0], _b[1]), 'east': (_b[2], _b[3])}
 LAT0, LAT1, STEP = 37.0990, 37.2360, 0.0200
 API = 'https://api.openstreetmap.org/api/0.6/map?bbox=%.4f,%.4f,%.4f,%.4f'
 UA = {'User-Agent': 'study-maps/1.0 (educational)'}
