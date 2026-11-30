@@ -59,7 +59,15 @@ Z = MH / SH                                           # sizes below are set for 
 px = lambda x, y: ((x - FX0) / RES, (FY1 - y) / RES)
 
 # ---- base: the drawn plan cropped to the frame, lightened
-b = b.crop((round((FX0 - AX0) / AR), round((AY1 - FY1) / AR), round((FX1 - AX0) / AR), round((AY1 - FY0) / AR))).resize((MW, MH), Image.LANCZOS)
+_bx = (round((FX0 - AX0) / AR), round((AY1 - FY1) / AR), round((FX1 - AX0) / AR), round((AY1 - FY0) / AR))
+if _bx[0] < 0 or _bx[1] < 0 or _bx[2] > b.width or _bx[3] > b.height:   # owner, 30 Nov ("zoom out, show the north too"): a frame wider than
+    _cv = Image.new('L', (_bx[2] - _bx[0], _bx[3] - _bx[1]), 255)        # the plan — outside it white, the plan's edge faded into it (~400 m)
+    _cv.paste(b, (-_bx[0], -_bx[1])); _fm = np.zeros((_cv.height, _cv.width), np.float32)
+    _fm[max(0, -_bx[1]):max(0, -_bx[1]) + b.height, max(0, -_bx[0]):max(0, -_bx[0]) + b.width] = 1
+    _fm = np.clip(ndimage.distance_transform_edt(_fm) / (400 / AR), 0, 1)
+    b = Image.fromarray((255 - (255 - np.asarray(_cv, np.float32)) * _fm).astype(np.uint8))
+else: b = b.crop(_bx)
+b = b.resize((MW, MH), Image.LANCZOS)
 FADE = float(os.environ.get('FADE', 0.45))
 base = 255 - (255 - np.asarray(b, np.float32)) * FADE
 
