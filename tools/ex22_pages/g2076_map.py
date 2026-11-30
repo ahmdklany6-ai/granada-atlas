@@ -181,18 +181,36 @@ if MODE == 'growth':   # owner, 30 Nov: planned growth from the Diputación de G
             nm = str(pr.get('NOMBRE') or '').strip()
             if kind == 'sector' and nm and nm != 'None' and g.area > 25000:
                 c_ = g.representative_point(); labels.append((px(c_.x, c_.y), nm))
+    OGI = os.path.join(G, 'src', '06_ogijares', 'press', 'ogi_pgom2024_atu_traced_25830.geojson')
+    ogi_labels = []
+    if os.path.exists(OGI):   # Ogíjares: the new PGOM's proposed areas (initial approval, not in force) — traced from the town's zoning image
+        dot = Image.new('L', (W, H), 0); dd_ = ImageDraw.Draw(dot)
+        for f in json.load(open(OGI))['features']:
+            g = _sh(f['geometry'])
+            for q in polys(g):
+                pts = [px(x, y) for x, y in q.exterior.coords]; dd_.polygon(pts, fill=255); ogi_labels.append(pts)
+            c_ = g.representative_point(); nm = f['properties']['name'].split(' (')[0].replace('ATU ', '').replace('Actividades Industriales', 'Industry').replace('Residencial', 'Housing').replace('SSGG EL', 'Open space')
+            labels.append((px(c_.x, c_.y), nm))
+        dots = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dds = ImageDraw.Draw(dots); st_ = int(22 * k)
+        for yy in range(0, H, st_):
+            for xx in range(((yy // st_) % 2) * st_ // 2, W, st_): dds.ellipse([xx - 3.5 * k, yy - 3.5 * k, xx + 3.5 * k, yy + 3.5 * k], fill=RED + (255,))
+        dots.putalpha(Image.fromarray(np.minimum(np.asarray(dots)[..., 3], np.asarray(dot)).astype(np.uint8)))
     hh = Image.new('RGBA', (W, H), (0, 0, 0, 0)); hdd = ImageDraw.Draw(hh)
     for xx in range(-H, W, int(16 * k)): hdd.line([(xx, H), (xx + H, 0)], fill=RED + (255,), width=max(1, int(3 * k)))
     hh.putalpha(Image.fromarray(np.minimum(np.asarray(hh)[..., 3], np.asarray(hat)).astype(np.uint8)))
-    im.paste(lay, (0, 0), lay); im.paste(hh, (0, 0), hh); d = ImageDraw.Draw(im)
+    im.paste(lay, (0, 0), lay); im.paste(hh, (0, 0), hh)
+    if ogi_labels: im.paste(dots, (0, 0), dots)
+    d = ImageDraw.Draw(im)
+    for pts in ogi_labels: line(pts + [pts[1]], RED, 5 * k, dash=(18 * k, 10 * k))
     for (x, y), nm in labels:
         if 0 < x < W and 0 < y < H: lab(x, y, nm, 22, INK, 'b', 'mm', halo=6, sp=0.04)
     lab(BCX, BCY, 'ARMILLA AIR BASE', 30, (120, 120, 120), 'b', 'mm', sp=0.25)
     key = [('fill', 'Developable land (suelo urbanizable), not developed yet — the towns\' growth reserve in their plans in force'),
            ('hatch', 'Developable land with its partial plan or urbanisation project approved (being built or built)'),
            ('line', 'Urban land still to be completed (suelo urbano no consolidado: execution units, reform areas)'),
+           ('dots', 'Ogíjares, new PGOM (initial approval Jul 2024, again Apr 2026; NOT in force): proposed areas, traced from the town\'s zoning image, ±30 m'),
            ('', 'Plans in force as recorded by the Diputación de Granada (Ogíjares: NNSS 1993; Las Gabias: NNSS 1997/2009; Alhendín: 2005; Armilla: 2007; Churriana: 2015)')]
-    SRC = 'Plan: OSM, IGN MDT25 & PNOA · planning: Diputación de Granada, IDE Granada, URBANISMO / Clasificación del suelo (downloaded 30 Nov 2026)'
+    SRC = 'Plan: OSM, IGN MDT25 & PNOA · planning: Diputación de Granada, IDE Granada (30 Nov 2026) · Ogíjares PGOM: Ayuntamiento de Ogíjares via Ahora Granada, Jul 2024'
 # ---- the key, bottom left, no box (small, as on the other 16:9 slides)
 f_k = fnt('r', 30 * k); x0 = 70 * k; y = H - 70 * k - 52 * k * len(key)
 if MODE == 'growth': y = 0.56 * H                   # the key on empty land west of Las Gabias, clear of the sectors
@@ -210,6 +228,10 @@ for sym, t in key:
         for xx in range(int(sx - 40 * k), int(sx + 90 * k), int(16 * k)):
             a0, a1 = max(xx, sx), min(xx + 36 * k, sx + 90 * k)
             if a1 > a0: d.line([(a0, cy + 18 * k - (a0 - xx)), (a1, cy + 18 * k - (a1 - xx))], fill=RED, width=max(1, int(3 * k)))
+    elif sym == 'dots':
+        for xx in range(int(sx + 8 * k), int(sx + 90 * k), int(18 * k)):
+            for yy in (cy - 8 * k, cy + 8 * k): d.ellipse([xx - 3.5 * k, yy - 3.5 * k, xx + 3.5 * k, yy + 3.5 * k], fill=RED)
+        line([(sx, cy - 18 * k), (sx + 90 * k, cy - 18 * k), (sx + 90 * k, cy + 18 * k), (sx, cy + 18 * k), (sx, cy - 18 * k)], RED, 4 * k, dash=(14 * k, 8 * k))
     elif sym == 'line': d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], outline=RED, width=int(4 * k))
     elif sym == 'cls':
         xx = sx
