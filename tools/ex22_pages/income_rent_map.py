@@ -100,15 +100,17 @@ built = np.isin(comp, 1 + np.nonzero(sizes * RES * RES >= 20000)[0])   # groups 
 
 # ---- census sections in the frame
 FR = box(FX0, FY0, FX1, FY1)
+REF = box(438300, 4106200, 452300, 4119500)           # the frame the income classes are taken from (see slide A), whatever is drawn
+LB = FR.union(REF).bounds                             # sections are read for both, so a 16:9 slide gets the A1 sheet's classes
 secs = []
 r = shapefile.Reader(SECC)
 for sr in r.iterShapeRecords():
     rec = sr.record
     if rec['CPRO'] != '18': continue
     x0, y0, x1, y1 = sr.shape.bbox
-    if x1 < FX0 or x0 > FX1 or y1 < FY0 or y0 > FY1: continue
+    if x1 < LB[0] or x0 > LB[2] or y1 < LB[1] or y0 > LB[3]: continue
     g = shape(sr.shape.__geo_interface__).buffer(0)
-    if g.intersects(FR): secs.append(dict(cusec=rec['CUSEC'], cumun=rec['CUMUN'], nmun=rec['NMUN'], ds=rec['CDIS'] + rec['CSEC'], g=g))
+    if g.intersects(FR) or g.intersects(REF): secs.append(dict(cusec=rec['CUSEC'], cumun=rec['CUMUN'], nmun=rec['NMUN'], ds=rec['CDIS'] + rec['CSEC'], g=g))
 # INE ADRH 31025: "<municipality> sección DDSSS. Dato base. Renta neta media por persona."
 inc = {}; year = None
 for s in json.load(open(ADRH)):
@@ -249,7 +251,7 @@ def compose(colour_of, legend, title, sub, notes, bars, outname):
 
 
 # ---- slide A: income per person by census section (quintiles of the sections in the frame, rounded to €500)
-REF = box(438300, 4106200, 452300, 4119500)           # the slide's frame: the classes are its fifths on the A1 sheet too, so both agree
+# REF (above): the slide's frame; the classes are its fifths on the A1 sheet and on a 16:9 slide too, so all agree
 vals = sorted(s['inc'] for s in secs if s['inc'] and s['g'].intersects(REF))
 br = [round(np.percentile(vals, q) / 500) * 500 for q in (20, 40, 60, 80)]
 RAMP = [hexrgb(c) for c in TOUR['inc']]

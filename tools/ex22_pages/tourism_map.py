@@ -11,6 +11,10 @@ Layers:
   inset     the historic centre enlarged (MAG), drawn from the OSM tiles, symbols at the same size as on the map
 Usage: python3 tools/ex22_pages/tourism_map.py <frame.json> <base_labels.png> <rooms.json> <illustrations dir> <out.png>
   env FONT_DIR (IBM Plex Sans), FADE (0..1, default 0.5). Writes <out>.png and <out>_A1.pdf (the page).
+  SLIDE=1 (owner, 30 Nov: "make them 16:9"): the same map as a 16:9 slide cut from the whole-page plan: its full width, the band
+  SLIDE_OY px below the page's top (default 715, the hotels centred); drawings moved up with it (the Alhambra and the Cartuja kept
+  inside the top edge), legend bottom left, the scale bar without "on A1". Writes <out>.png at the plan's pixels (9933 x 5587) and
+  <out>_3840.png; no PDF.
 The page is A1 landscape at 300 dpi. With the plan built for the whole page (frame 21,025 x 14,850 m, base_plan.py + osm_extra.py +
 dem_extend.py; owner, 29 Nov: "every map on A1, no frame, the map over the whole page") the map reaches every edge; with the older
 800 mm plan it sits centred with a white strip on each side. The drawings and the inset are placed in page pixels, so they stay
@@ -38,9 +42,13 @@ mm = lambda v: v / 25.4 * 300
 
 # ---- page: A1 landscape at 300 dpi; the plan centred on it (it fills the page when it was built for the whole page)
 base = Image.open(BASE).convert('L'); W, H = base.size; RES = (X1 - X0) / W
+SLIDE = os.environ.get('SLIDE') == '1'
+if SLIDE:   # a 16:9 band of the whole-page plan, at its own pixels
+    OY = int(os.environ.get('SLIDE_OY', 715)); H2 = round(W * 9 / 16)
+    base = base.crop((0, OY, W, OY + H2)); Y1 -= OY * RES; Y0 = Y1 - H2 * RES; H = H2
 FADE = float(os.environ.get('FADE', 0.5))
 b = np.asarray(base, np.float32); b = 255 - (255 - b) * FADE
-PW, PH = int(round(mm(841))), int(round(mm(594))); MX = (PW - W) // 2; MY = (PH - H) // 2
+PW, PH = (W, H) if SLIDE else (int(round(mm(841))), int(round(mm(594)))); MX = (PW - W) // 2; MY = (PH - H) // 2
 page = Image.new('RGB', (PW, PH), WHITE); page.paste(Image.fromarray(b.astype(np.uint8)).convert('RGB'), (MX, MY))
 P = lambda x, y: (MX + (x - X0) / RES, MY + (Y1 - y) / RES)          # EPSG:25830 → page px
 LL = lambda lon, lat: P(*T.transform(lon, lat))
@@ -80,6 +88,8 @@ LM = [dict(n=1, name='Alhambra & Generalife', v='2,722,161', ll=(-3.5893, 37.176
       dict(n=4, name='Cartuja Monastery', v='85,647', ll=(-3.59943, 37.19197), img='cartuja', at=(1732, 1174), w=763),
       dict(n=5, name='Sacromonte Abbey', v='51,336', ll=(-3.577252, 37.18285), img='sacromonte', at=(7648, 4097), w=703)]
 # drawings where the draft had them (owner, 29 Nov: "no need for the circle, put it back as it was"); 'at' = centre in page pixels
+if SLIDE:
+    for lm in LM: lm['at'] = (lm['at'][0], {1: 560, 4: 480}.get(lm['n'], lm['at'][1] - OY))
 
 
 def spaced(d, x, y, s, f, fill, sp=0.12, anchor='l', halo=0):
@@ -251,12 +261,15 @@ d.rectangle([bx - 40, by - 120, bx + sbw + 60, by + 110], fill=WHITE)
 for i in range(4):
     d.rectangle([bx + i * sbw / 4, by - 8, bx + (i + 1) * sbw / 4, by + 8], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=3)
 for i, t in ((0, '0'), (2, '1'), (4, '2 km')): d.text((bx + i * sbw / 4, by + 70), t, font=fnt('r', 13), fill=INK, anchor='mm')
-d.text((bx, by - 50), '1:25,000 on A1', font=fnt('r', 13), fill=INK, anchor='ls')
+if not SLIDE: d.text((bx, by - 50), '1:25,000 on A1', font=fnt('r', 13), fill=INK, anchor='ls')
 nx, ny = bx - 160, by - 20
 d.polygon([(nx, ny - 90), (nx + 34, ny + 10), (nx, ny - 14), (nx - 34, ny + 10)], fill=INK); d.text((nx, ny - 120), 'N', font=fnt('b', 15), fill=INK, anchor='mm')
 
 out = pg.convert('RGB')
 out.save(OUT, optimize=True)
+if SLIDE:
+    out.resize((3840, 2160), Image.LANCZOS).save(os.path.splitext(OUT)[0] + '_3840.png', optimize=True)
+    print('written', OUT, out.size, 'and the 3840 x 2160 slide | stays', len(stays), 'with rooms', n_r); sys.exit()
 from a1pdf import save_a1
 save_a1(out, os.path.splitext(OUT)[0] + '_A1.pdf', title='Tourist accommodation and landmarks, Granada, 1:25,000')
 print('written', OUT, out.size, '| stays', len(stays), 'with rooms', n_r)
