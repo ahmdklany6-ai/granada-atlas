@@ -3,6 +3,9 @@ The city of Granada alone, in the studio red, on the drawn plan: its compact bui
 rent maps; outlying patches of the municipality left out, no municipal line — owner's second note), and the change in residents of
 the municipality 2015 → 2025 written large (MUNI_LINE=1 draws the municipal limit again). Everything else stays the neutral plan.
 Figures: INE table 2871 (padrón, residents on 1 January), as in data/vec/tour_area.json: 235,800 → 233,975 = −0.8 %.
+FILL_EDGE=1 (owner, 30 Nov: "mark everything, don't make covered patches with gaps between them"): the city filled as one shape —
+the same edge as OUTLINE=1 (built-up area closed by ~150 m, holes filled, arms under ~100 m dropped, softened) — instead of the
+built-up patches.
 Usage: python3 tools/ex22_pages/city_decline_map.py <frame.json> <plan.png> <out dir>
   The plan is the full A1 page (base_plan.py on the 21,025 x 14,850 m frame, 9933 x 7016 px, BOTH=1 → base_plan_noscale.png).
   Writes <out>/granada_minus_0-8_A1_1-25000.pdf (the page, a1pdf.py) and <out>/granada_minus_0-8_slide.png (the slides' frame,
@@ -66,13 +69,19 @@ near = ndimage.distance_transform_edt(~built) <= 120 / RES
 lab2, _ = ndimage.label(near); cxy = px(*T.transform(-3.6000, 37.1760))         # Plaza Nueva / the centre
 built &= lab2 == lab2[int(cxy[1]), int(cxy[0])]
 
-if os.environ.get('OUTLINE') == '1':   # owner, 29 Nov: "draw me its outline, its edge": the city's edge as a red line on the plain plan
+def city_shape():   # the city as ONE shape: the built-up area closed (~150 m), holes filled, thin arms dropped, edge softened
     CL = float(os.environ.get('EDGE_CLOSE', 150)); OP = float(os.environ.get('EDGE_OPEN', 100))   # metres
     grown = ndimage.distance_transform_edt(~built) <= CL / RES                        # closing: grow by CL, shrink back
     city = ndimage.binary_fill_holes(ndimage.distance_transform_edt(grown) > CL / RES)
     city = ndimage.distance_transform_edt(~(ndimage.distance_transform_edt(city) > OP / RES)) <= OP / RES   # opening: drop thin arms
     lab_, n_ = ndimage.label(city); city = lab_ == (1 + np.argmax(ndimage.sum(city, lab_, range(1, n_ + 1))))   # one shape
-    city = ndimage.gaussian_filter(city.astype(np.float32), 25 / RES) > 0.5           # a soft, drawn edge
+    return ndimage.gaussian_filter(city.astype(np.float32), 25 / RES) > 0.5           # a soft, drawn edge
+
+
+if os.environ.get('FILL_EDGE') == '1':   # owner, 30 Nov: "mark everything, not patches with gaps between them": the whole city filled
+    built = city_shape()
+if os.environ.get('OUTLINE') == '1':   # owner, 29 Nov: "draw me its outline, its edge": the city's edge as a red line on the plain plan
+    city = city_shape()
     lw = max(3, int(round(6 * Z)))
     edge = city & (ndimage.distance_transform_edt(city) <= lw)
     MUNI = os.environ.get('MUNI_LINE') == '1'
