@@ -211,9 +211,128 @@ if MODE == 'growth':   # owner, 30 Nov: planned growth from the Diputación de G
            ('dots', 'Ogíjares, new PGOM (initial approval Jul 2024, again Apr 2026; NOT in force): proposed areas, traced from the town\'s zoning image, ±30 m'),
            ('', 'Plans in force as recorded by the Diputación de Granada (Ogíjares: NNSS 1993; Las Gabias: NNSS 1997/2009; Alhendín: 2005; Armilla: 2007; Churriana: 2015)')]
     SRC = 'Plan: OSM, IGN MDT25 & PNOA · planning: Diputación de Granada, IDE Granada (30 Nov 2026) · Ogíjares PGOM: Ayuntamiento de Ogíjares via Ahora Granada, Jul 2024'
+from shapely.geometry import shape as _shp
+
+
+def _polys(g): return [g] if g.geom_type == 'Polygon' else [q for q in getattr(g, 'geoms', []) if q.geom_type == 'Polygon']
+
+
+def area_fill(geoms, style, alpha=150):   # style: 'fill' | 'light' | 'hatch' | 'dots' | 'outline' | 'dash'
+    global d
+    msk = Image.new('L', (W, H), 0); md = ImageDraw.Draw(msk)
+    for g in geoms:
+        for q in _polys(g): md.polygon([px(x, y) for x, y in q.exterior.coords], fill=255)
+    lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
+    if style in ('fill', 'light'): ld.rectangle([0, 0, W, H], fill=RED + ((200 if style == 'fill' else 80),))
+    elif style == 'hatch':
+        for xx in range(-H, W, int(16 * k)): ld.line([(xx, H), (xx + H, 0)], fill=RED + (255,), width=max(1, int(3 * k)))
+    elif style == 'dots':
+        st_ = int(22 * k)
+        for yy in range(0, H, st_):
+            for xx in range(((yy // st_) % 2) * st_ // 2, W, st_): ld.ellipse([xx - 3.5 * k, yy - 3.5 * k, xx + 3.5 * k, yy + 3.5 * k], fill=RED + (255,))
+    lay.putalpha(Image.fromarray(np.minimum(np.asarray(lay)[..., 3], np.asarray(msk)).astype(np.uint8)))
+    im.paste(lay, (0, 0), lay); d = ImageDraw.Draw(im)
+    for g in geoms:
+        for q in _polys(g):
+            pts = [px(x, y) for x, y in q.exterior.coords]
+            if style == 'dash' or style == 'dots': line(pts + [pts[1]], RED, 5 * k, dash=(18 * k, 10 * k))
+            else: d.line(pts + [pts[1]], fill=RED, width=int(4 * k), joint='curve')
+
+
+def gj(path): return [(_shp(f['geometry']), f['properties']) for f in json.load(open(path))['features'] if f.get('geometry')]
+
+
+FIVE = {'18021', '18062', '18905', '18014', '18145'}
+DG = os.path.join(G, 'src', '11_gis', 'dipgra'); EX2 = os.path.join(G, 'src', 'extra2'); OGIF = os.path.join(G, 'src', '06_ogijares', 'press', 'ogi_pgom2024_atu_traced_25830.geojson')
+if MODE == 'economy':   # employment land: industrial estates (Diputación inventory), the health-science park, the big retail, proposals
+    ex, plan = [], []
+    for g, pr in gj(os.path.join(DG, 'SUELO_INDUSTRIAL_9.geojson')):
+        if str(pr.get('codigo_ine')) not in FIVE: continue
+        built = str(pr.get('URBANIZADO') or '').upper().startswith('S')
+        (ex if built else plan).append(g)
+        nm = str(pr.get('NOMBRE') or '')
+        if nm and nm != 'None' and g.area > 40000:
+            c_ = g.representative_point(); x, y = px(c_.x, c_.y)
+            if 0 < x < W and 0 < y < H: lab(x, y, nm.replace('POLÍGONO INDUSTRIAL', 'P.I.').replace('Polígono Industrial', 'P.I.').replace('Polígono Tecnológico', 'P.T.'), 22, INK, 'b', 'mm', halo=6, sp=0.03)
+    area_fill(ex, 'fill'); area_fill(plan, 'hatch')
+    og = [g for g, pr in gj(OGIF) if any(t in pr['name'] for t in ('Salud', 'Industr'))] if os.path.exists(OGIF) else []
+    area_fill(og, 'dots')
+    for g, pr in (gj(OGIF) if os.path.exists(OGIF) else []):
+        if any(t in pr['name'] for t in ('Salud', 'Industr')):
+            c_ = g.representative_point(); x, y = px(c_.x, c_.y); lab(x, y, 'PTS extension' if 'Salud' in pr['name'] else 'industry (proposed)', 24, INK, 'b', 'mm', halo=7)
+    for t, (ux, uy), sub in (('HEALTH SCIENCE PARK (PTS)', (446377, 4111341), '8,900 jobs, 130 firms (2024)'),):   # OSM way 365201175
+        x, y = px(ux, uy); r = 16 * k; d.ellipse([x - r, y - r, x + r, y + r], fill=INK, outline=WHITE, width=int(5 * k))
+        lab(x + 28 * k, y - 16 * k, t, 26, INK, 'b'); lab(x + 28 * k, y + 20 * k, sub, 22, GREY, 'r')
+    ax_, ay_ = W * 0.30, H * 0.985; d.line([(ax_, ay_ - 120 * k), (ax_, ay_ - 20 * k)], fill=INK, width=int(6 * k)); d.polygon([(ax_ - 18 * k, ay_ - 40 * k), (ax_ + 18 * k, ay_ - 40 * k), (ax_, ay_ - 5 * k)], fill=INK)
+    lab(ax_ + 30 * k, ay_ - 100 * k, 'CITAI / IFMIF-DONES, ESCÚZAR  ↓ 10.7 km', 26, INK, 'b'); lab(ax_ + 30 * k, ay_ - 62 * k, '≈393 ha industrial-technology estate; EU €202 M for IFMIF-DONES (Jul 2025)', 22, GREY, 'r')
+    lab(BCX, BCY, 'ARMILLA AIR BASE', 30, (120, 120, 120), 'b', 'mm', sp=0.25)
+    key = [('fill', 'Industrial / business land, urbanised (Diputación de Granada inventory: P.I. Río Dílar, Paseo de la Habana, P.T. San Nicolás, ALÍN…)'),
+           ('hatch', 'Industrial land planned or not yet urbanised (e.g. Alhendín IND-01 "ALÍN", 344 ha; Armilla P.P.F.)'),
+           ('dots', 'Ogíjares new PGOM, proposed (not in force): PTS / Health Campus extension and an industrial area — traced, approximate')]
+    SRC = 'Plan: OSM, IGN MDT25 & PNOA · industrial land: Diputación de Granada IDE, Suelo industrial (30 Nov 2026) · PTS, CITAI: research reports (IECA, press)'
+if MODE == 'environment':   # Vega protection and open space (POTAUG 1999, ORD-3), rivers, the ring, announced parks
+    POT = os.path.join(EX2, 'potaug_ord3_traced_25830.geojson'); zz = gj(POT)
+    sty = {'Exceptional productive value': 'fill', 'High productive value': 'light', 'Open-space system, exceptional productive value': 'hatch', 'Open-space system, ecological value': 'dots'}
+    for nm, st in sty.items(): area_fill([g for g, pr in zz if pr['name'] == nm], st)
+    for f in RING:
+        pp = f['properties']
+        if f['geometry']['type'] == 'LineString' and pp.get('highway') in ('cycleway', 'path'):
+            line([ll(*q[:2]) for q in f['geometry']['coordinates']], INK, 6 * k, casing=WHITE, dash=(22 * k, 14 * k))
+    for ft in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'vec', 'water.json')))['features']:
+        nm = (ft['properties'].get('nm') or '')
+        if nm in ('Río Dílar', 'Río Genil', 'Río Monachil') and ft['geometry']['type'] == 'LineString' and ft['properties'].get('ww') == 'river':
+            line([ll(*q[:2]) for q in ft['geometry']['coordinates']], (79, 110, 128), 6 * k, casing=WHITE)
+    for t, (ux, uy) in (('RÍO DÍLAR', (442250, 4109050)), ('RÍO MONACHIL', (446900, 4111750))):
+        x, y = px(ux, uy); lab(x, y, t, 24, (79, 110, 128), 'b', 'mm', sp=0.15)
+    lab(BCX, BCY - 50 * k, 'ARMILLA AIR BASE', 30, (110, 110, 110), 'b', 'mm', sp=0.25)
+    for i, t in enumerate(['"Colonia Dávila": 10.5 ha asked for a metropolitan park (Diputación,', 'Apr 2024); "Parque Aviador Luis Dávila" announced by Churriana (2025).', 'Site and decision not published — not drawn.']):
+        d.text((BCX, BCY + i * 38 * k), t, font=fnt('r', 25 * k), fill=INK, anchor='mm', stroke_width=int(7 * k), stroke_fill=WHITE)
+    key = [('fill', 'Vega of exceptional productive value — protected by the regional plan (POTAUG 1999, ORD-3)'),
+           ('light', 'Vega of high productive value — protected (POTAUG)'),
+           ('hatch', 'Metropolitan open-space system on land of exceptional productive value (POTAUG)'),
+           ('dots', 'Metropolitan open-space system of ecological value (POTAUG; e.g. Dílar corridor)'),
+           ('ringk', 'Cycle-pedestrian ring round the base (complete May 2026)'),
+           ('', 'POTAUG zones traced from the plan\'s 1:60,000 map ORD-3 and fitted on the base: approximate, ±150 m. The Plan Especial de la Vega (2017) is only initially approved.')]
+    SRC = 'Plan: OSM, IGN MDT25 & PNOA · protection: POTAUG (Decreto 244/1999) map ORD-3 · ring, rivers: OpenStreetMap (ODbL)'
+if MODE == 'synthesis':   # everything at once, one symbol per category, numbered as the checklist
+    EXT = {'growth': [], 'ogi': [], 'ind': [], 'vega': []}
+    for l in (7,):
+        for f in json.load(open(os.path.join(DG, 'CLASIFICACION_DEL_SUELO_%d.geojson' % l)))['features']:
+            pr = f['properties']
+            if str(pr.get('codigo_ine')) in FIVE and f.get('geometry'): EXT['growth'].append(_shp(f['geometry']))
+    EXT['ogi'] = [g for g, pr in gj(OGIF)] if os.path.exists(OGIF) else []
+    EXT['ind'] = [g for g, pr in gj(os.path.join(DG, 'SUELO_INDUSTRIAL_9.geojson')) if str(pr.get('codigo_ine')) in FIVE]
+    EXT['vega'] = [g for g, pr in gj(os.path.join(EX2, 'potaug_ord3_traced_25830.geojson')) if 'productive value' in pr['name'] and 'Open' not in pr['name']]
+    area_fill(EXT['vega'], 'light'); area_fill(EXT['growth'], 'fill'); area_fill(EXT['ind'], 'hatch'); area_fill(EXT['ogi'], 'dots')
+    for f in RING:
+        pp = f['properties']
+        if f['geometry']['type'] == 'LineString' and pp.get('highway') in ('cycleway', 'path'):
+            line([ll(*q[:2]) for q in f['geometry']['coordinates']], INK, 5 * k, casing=WHITE, dash=(18 * k, 12 * k))
+    for f in C1:
+        if f['properties'].get('kind') == 'metro_construction': line([ll(*q[:2]) for q in f['geometry']['coordinates']], RED, 15 * k, casing=WHITE)
+    VAU = os.path.join(EX2, 'vau5_alt1_traced_25830.geojson')
+    for f in (geo(VAU) if os.path.exists(VAU) else []):
+        pts = [px(x, y) for x, y in f['geometry']['coordinates']]; line(pts, WHITE, 26 * k); line(pts, INK, 14 * k, dash=(30 * k, 18 * k))
+    E_ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'ex21', 'easements.json')))
+    lab(BCX, BCY - 60 * k, 'ARMILLA AIR BASE', 32, INK, 'b', 'mm', sp=0.25)
+    for i, t in enumerate(['POTAUG: dismantle, then one Plan Especial', 'height limits RD 118/2019 · no relocation plan']):
+        d.text((BCX, BCY - 10 * k + i * 38 * k), t, font=fnt('r', 25 * k), fill=INK, anchor='mm', stroke_width=int(7 * k), stroke_fill=WHITE)
+    def badge(x, y, n):
+        r = 30 * k; d.ellipse([x - r, y - r, x + r, y + r], fill=RED, outline=WHITE, width=int(5 * k)); d.text((x, y + 2 * k), n, font=fnt('b', 30 * k), fill=WHITE, anchor='mm')
+    for n, (lon, lat) in () and (('01', (-3.6440, 37.1532)), ('01', (-3.6800, 37.1450)), ('02', (-3.6150, 37.1290)), ('03', (-3.6560, 37.1060)), ('04', (-3.6700, 37.1260)), ('05', (-3.6350, 37.1300))):
+        x, y = ll(lon, lat)
+        if 0 < x < W and 0 < y < H: badge(x, y, n)
+    key = [('metro', '01 Transport: metro extension (built, testing)'), ('vau', '01 VAU-5 bypass (preliminary design, approximate route)'),
+           ('ringk', '01/04 Cycle-pedestrian ring round the base (complete)'),
+           ('fill', '02 Housing growth: developable land in the plans in force (Diputación)'),
+           ('dots', '02/03 Ogíjares new PGOM, proposed (housing, industry, PTS extension; not in force)'),
+           ('hatch', '03 Economy: industrial / business land (Diputación inventory)'),
+           ('light', '04 Environment: Vega protected for its productive value (POTAUG 1999, approximate)'),
+           ('', '05 Air base: POTAUG zona de ordenación concertada; aeronautical easements; no official relocation plan (Nov 2026)')]
+    SRC = 'Plan: OSM, IGN MDT25 & PNOA · Diputación de Granada IDE · POTAUG 1999 · Junta de Andalucía · OSM (ODbL) · research Nov 2026'
 # ---- the key, bottom left, no box (small, as on the other 16:9 slides)
 f_k = fnt('r', 30 * k); x0 = 70 * k; y = H - 70 * k - 52 * k * len(key)
-if MODE == 'growth': y = 0.56 * H                   # the key on empty land west of Las Gabias, clear of the sectors
+if MODE in ('growth', 'economy', 'environment', 'synthesis'): y = 0.56 * H                   # the key on empty land west of Las Gabias, clear of the sectors
 for sym, t in key:
     cy = y + 26 * k; sx = x0
     if sym == 'metro': line([(sx, cy), (sx + 90 * k, cy)], RED, 15 * k, casing=WHITE)
@@ -232,6 +351,8 @@ for sym, t in key:
         for xx in range(int(sx + 8 * k), int(sx + 90 * k), int(18 * k)):
             for yy in (cy - 8 * k, cy + 8 * k): d.ellipse([xx - 3.5 * k, yy - 3.5 * k, xx + 3.5 * k, yy + 3.5 * k], fill=RED)
         line([(sx, cy - 18 * k), (sx + 90 * k, cy - 18 * k), (sx + 90 * k, cy + 18 * k), (sx, cy + 18 * k), (sx, cy - 18 * k)], RED, 4 * k, dash=(14 * k, 8 * k))
+    elif sym == 'light': d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], fill=tuple(int(255 - (255 - v) * 0.31) for v in RED), outline=RED, width=int(4 * k))
+    elif sym == 'ringk': line([(sx, cy), (sx + 90 * k, cy)], INK, 6 * k, casing=WHITE, dash=(22 * k, 14 * k))
     elif sym == 'line': d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], outline=RED, width=int(4 * k))
     elif sym == 'cls':
         xx = sx
