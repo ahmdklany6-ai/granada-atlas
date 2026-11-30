@@ -9,6 +9,8 @@ Modes (argv[1]):
   plans     the five municipal plans side by side: each town's plan in force (its year, large, in red), the plan in preparation,
             its growth capacity and what it says about the base, with the town's share of the base; the regional plan's rule for
             the base in the middle. Figures from the research reports (<G>/reports/A_, B1_, B2_), each from the plan's own text.
+  growth    planned growth: developable land (not developed / with its plan approved) and urban land still to complete, from the
+            Diputación de Granada's planning IDE (idegranada.dipgra.es, URBANISMO, CLASIFICACION_DEL_SUELO layers 6 and 7).
   base      what binds the base itself: the aeronautical easements (RD 118/2019) as the height still allowed above the ground
             (data/ex21/allowed_height.png, the atlas's own calculation — approximate, 25 m grid), the POTAUG zone and its rules.
 Data: <G>/src/07_transport/osm/c1_transport_airbase_osm.geojson and <G>/src/05_alhendin/osm/base_ring_osm_2026-11-30.geojson
@@ -150,8 +152,42 @@ if MODE == 'base':
            ('', 'Rules: any building, installation or planting in the easement areas needs Defence\'s prior agreement (RD 118/2019 art. 9.2);'),
            ('', 'since Ley 8/2025 the easements are changed by ministerial order. POTAUG art. 4.30: no building on the base until its Plan Especial.')]
     SRC = 'Plan: OSM, IGN MDT25 & PNOA · easements: Ministerio de Defensa KMZ of RD 118/2019 ("Origen de los datos: Ministerio de Defensa") · atlas calculation'
+if MODE == 'growth':   # owner, 30 Nov: planned growth from the Diputación de Granada's planning IDE (idegranada.dipgra.es, URBANISMO)
+    from shapely.geometry import shape as _sh
+    DG = os.path.join(G, 'src', '11_gis', 'dipgra')
+    FIVE = {'18021', '18062', '18905', '18014', '18145'}
+    lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
+    hat = Image.new('L', (W, H), 0); hd = ImageDraw.Draw(hat); labels = []
+    polys = lambda g: [g] if g.geom_type == 'Polygon' else list(g.geoms)
+    for l, kind in ((7, 'sector'), (6, 'unit')):
+        for f in json.load(open(os.path.join(DG, 'CLASIFICACION_DEL_SUELO_%d.geojson' % l)))['features']:
+            pr = f['properties']
+            if str(pr.get('codigo_ine')) not in FIVE or not f.get('geometry'): continue
+            g = _sh(f['geometry']); st = str(pr.get('SIT_PLAN') or '').upper()
+            todo = (not st.strip()) or 'SIN DESARROLLAR' in st or st == 'NONE'
+            for q in polys(g):
+                pts = [px(x, y) for x, y in q.exterior.coords]
+                if kind == 'sector' and todo: ld.polygon(pts, fill=RED + (200,))
+                elif kind == 'sector': ld.polygon(pts, fill=RED + (70,)); hd.polygon(pts, fill=255)
+                ld.line(pts + [pts[1]], fill=RED + (255,), width=int((5 if kind == 'sector' else 4) * k), joint='curve')
+            nm = str(pr.get('NOMBRE') or '').strip()
+            if kind == 'sector' and nm and nm != 'None' and g.area > 25000:
+                c_ = g.representative_point(); labels.append((px(c_.x, c_.y), nm))
+    hh = Image.new('RGBA', (W, H), (0, 0, 0, 0)); hdd = ImageDraw.Draw(hh)
+    for xx in range(-H, W, int(16 * k)): hdd.line([(xx, H), (xx + H, 0)], fill=RED + (255,), width=max(1, int(3 * k)))
+    hh.putalpha(Image.fromarray(np.minimum(np.asarray(hh)[..., 3], np.asarray(hat)).astype(np.uint8)))
+    im.paste(lay, (0, 0), lay); im.paste(hh, (0, 0), hh); d = ImageDraw.Draw(im)
+    for (x, y), nm in labels:
+        if 0 < x < W and 0 < y < H: lab(x, y, nm, 22, INK, 'b', 'mm', halo=6, sp=0.04)
+    lab(BCX, BCY, 'ARMILLA AIR BASE', 30, (120, 120, 120), 'b', 'mm', sp=0.25)
+    key = [('fill', 'Developable land (suelo urbanizable), not developed yet — the towns\' growth reserve in their plans in force'),
+           ('hatch', 'Developable land with its partial plan or urbanisation project approved (being built or built)'),
+           ('line', 'Urban land still to be completed (suelo urbano no consolidado: execution units, reform areas)'),
+           ('', 'Plans in force as recorded by the Diputación de Granada (Ogíjares: NNSS 1993; Las Gabias: NNSS 1997/2009; Alhendín: 2005; Armilla: 2007; Churriana: 2015)')]
+    SRC = 'Plan: OSM, IGN MDT25 & PNOA · planning: Diputación de Granada, IDE Granada, URBANISMO / Clasificación del suelo (downloaded 30 Nov 2026)'
 # ---- the key, bottom left, no box (small, as on the other 16:9 slides)
 f_k = fnt('r', 30 * k); x0 = 70 * k; y = H - 70 * k - 52 * k * len(key)
+if MODE == 'growth': y = 0.56 * H                   # the key on empty land west of Las Gabias, clear of the sectors
 for sym, t in key:
     cy = y + 26 * k; sx = x0
     if sym == 'metro': line([(sx, cy), (sx + 90 * k, cy)], RED, 15 * k, casing=WHITE)
@@ -159,6 +195,13 @@ for sym, t in key:
     elif sym in ('stop', 'stopq'):
         r = 17 * k; d.ellipse([sx + 45 * k - r, cy - r, sx + 45 * k + r, cy + r], fill=WHITE, outline=RED, width=int(7 * k))
         if sym == 'stopq': d.text((sx + 70 * k, cy - 20 * k), '≈', font=fnt('b', 26 * k), fill=RED, anchor='lm')
+    elif sym == 'fill': d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], fill=tuple(int(255 - (255 - v) * 0.78) for v in RED), outline=RED, width=int(4 * k))
+    elif sym == 'hatch':
+        d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], fill=tuple(int(255 - (255 - v) * 0.27) for v in RED), outline=RED, width=int(4 * k))
+        for xx in range(int(sx - 40 * k), int(sx + 90 * k), int(16 * k)):
+            a0, a1 = max(xx, sx), min(xx + 36 * k, sx + 90 * k)
+            if a1 > a0: d.line([(a0, cy + 18 * k - (a0 - xx)), (a1, cy + 18 * k - (a1 - xx))], fill=RED, width=max(1, int(3 * k)))
+    elif sym == 'line': d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], outline=RED, width=int(4 * k))
     elif sym == 'cls':
         xx = sx
         for col, tt in t:
