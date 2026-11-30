@@ -71,21 +71,47 @@ if MODE == 'flood':
            ('l', WATER, 'ARPSI: river reach of significant potential flood risk (EU Floods Directive)'),
            ('', None, 'Modelled flood extents of the national flood-zone map (SNCZI, MITECO); approval dates vary by study. Not observed floods.')]
     SRC += ' · flood zones: MITECO, SNCZI (WFS agua:Zi_laminas_q10/q100/q500, Zi_arpsi), downloaded 30 Nov 2026'
-if MODE == 'power':
+if MODE == 'power':   # documented power cuts: buildings of the affected barrios, numbered places, the information column
     P = json.load(open(os.environ['POWER']))
-    for f in P['features']:
-        g = shape(f['geometry']); st = f['properties'].get('style', 'area')
-        if g.geom_type in ('Polygon', 'MultiPolygon'): fill([g.intersection(FR)], tint(0.85 if st == 'area' else 0.45), outline=RED, ow=4)
-        elif g.geom_type in ('LineString', 'MultiLineString'):
-            for ln in ([g] if g.geom_type == 'LineString' else list(g.geoms)): d.line([px(x, y) for x, y in ln.coords], fill=RED, width=int(14 * k), joint='curve')
-        if f['properties'].get('label'):
-            p_ = g.representative_point(); x, y = px(p_.x, p_.y); lab(x, y, f['properties']['label'], 26, INK, 'b', 'mm')
-    key = [tuple(e) for e in P.get('key', [])]; SRC += ' · ' + P.get('source', '')
+    from pyproj import Transformer as _T0
+    from shapely import transform as _st0
+    from shapely.prepared import prep
+    import glob
+    _t0 = _T0.from_crs(4326, 25830, always_xy=True); _to0 = lambda g: _st0(g, lambda c_: np.column_stack(_t0.transform(c_[:, 0], c_[:, 1])))
+    ADM0 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'vec', 'admin.json')))['features']
+    BAR = {f['properties']['name']: _to0(shape(f['geometry'])).buffer(0) for f in ADM0 if f['properties'].get('kind') == 'barrio' and f['properties'].get('name') in P['documented'] + P['district_other']}
+    PB = {n: prep(g) for n, g in BAR.items()}; bx = [g.bounds for g in BAR.values()]
+    BB = (min(b[0] for b in bx), min(b[1] for b in bx), max(b[2] for b in bx), max(b[3] for b in bx))
+    m1 = Image.new('L', (W, H), 0); m2 = Image.new('L', (W, H), 0); d1 = ImageDraw.Draw(m1); d2 = ImageDraw.Draw(m2)
+    for fp in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'vec', 'buildings', '*_*.json')):
+        tx, ty = (int(v) * 1000 for v in os.path.basename(fp)[:-5].split('_'))
+        if tx + 1000 < BB[0] or tx > BB[2] or ty + 1000 < BB[1] or ty > BB[3]: continue
+        for ft in json.load(open(fp))['features']:
+            g = _to0(shape(ft['geometry'])); c_ = g.representative_point()
+            nm = next((n for n, pg in PB.items() if pg.contains(c_)), None)
+            if not nm: continue
+            for q in polys(g): (d1 if nm in P['documented'] else d2).polygon([px(x, y) for x, y in q.exterior.coords], fill=255)
+    im.paste(Image.new('RGB', (W, H), RED), (0, 0), m1); im.paste(Image.new('RGB', (W, H), tint(0.35)), (0, 0), m2); d = ImageDraw.Draw(im)
+    for la, lo in P['transformers']:   # new / renewed transformer centres (street-level positions)
+        x, y = px(*_t0.transform(lo, la)); r = 15 * k
+        d.polygon([(x, y - r), (x + r * 0.95, y + r * 0.7), (x - r * 0.95, y + r * 0.7)], fill=INK, outline=WHITE)
+    PTS = []
+    for q in P['points']:
+        x, y = px(*_t0.transform(q['lon'], q['lat'])); r = 27 * k; PTS.append((x, y, q))
+    INFO_P = P['info']; POINTS = P['points']
+    key = [('c', RED, 'Homes in the barrios with documented cuts (OSM buildings) — the exact blocks are not published'),
+           ('c', tint(0.35), 'Rest of the Distrito Norte: no street-level report found'),
+           ('n', RED, 'Street or square with documented cuts (numbered, see the list)'),
+           ('nb', INK, 'School or health centre that lost power'),
+           ('tri', INK, 'Transformer centre new or renewed in 2020–21 (Endesa; street-level position)'),
+           ('', None, 'Different sources and methods (residents, ombudsmen, Endesa, press); no official supply data exists for the district.')]
+    SRC += ' · ' + P['source']
 # the Distrito Norte (OSM) as a black line, its barrios named
 from pyproj import Transformer as _T
 from shapely import transform as _st
 _t = _T.from_crs(4326, 25830, always_xy=True); _to = lambda g: _st(g, lambda c_: np.column_stack(_t.transform(c_[:, 0], c_[:, 1])))
 ADM = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'vec', 'admin.json')))['features']
+LABEL_AT = {'Casería de Montijo': (-3.5922, 37.1972)}   # the name beside its houses, not in the middle of its hills
 NB = ('Almanjáyar', 'Cartuja', 'La Paz', 'Rey Badis', 'Joaquina Eguaras', 'Casería de Montijo', 'Parque Nueva Granada')
 for f in ADM:
     pr = f['properties']
@@ -99,6 +125,11 @@ for f in ADM:
     pr = f['properties']
     if pr.get('kind') == 'barrio' and pr.get('name') in NB:
         c_ = _to(shape(f['geometry'])).buffer(0).representative_point(); x, y = px(c_.x, c_.y)
+        if pr['name'] in LABEL_AT: x, y = px(*_t.transform(*LABEL_AT[pr['name']]))
+        if MODE == 'power':   # keep the name clear of the numbered discs
+            tw = d.textlength(pr['name'].upper(), font=fnt('b', 28 * k))
+            for _ in range(3):
+                if any(abs(px_ - x) < tw / 2 + 34 * k and abs(py_ - y) < 46 * k for px_, py_, _q in PTS): y -= 52 * k
         if 0 < x < W and 0 < y < H: lab(x, y, pr['name'].upper(), 28, INK, 'b', 'mm', halo=8)
 key.append(('ld', INK, 'Distrito Norte (OSM boundary)'))
 INFO = []
@@ -121,11 +152,41 @@ if MODE == 'flood':   # the numbers behind the picture, computed here from the s
             ('t', 'consequences for health: %s, for the economy: %s.' % (_yn(m_.get('cons_salud')), _yn(m_.get('cons_econo')))),
             ('t', ''),
             ('t', 'Río Beiro, %.1f km through Granada: ARPSI (with the Genil, %d floods recorded).' % (b_.get('longitud_s', 0), b_.get('num_inun', 0)))]
+if MODE == 'power':
+    for x, y, q in PTS:
+        r = 27 * k; col = RED if q['kind'] == 'homes' else INK
+        if q['kind'] == 'outside': d.ellipse([x - r, y - r, x + r, y + r], fill=WHITE, outline=RED, width=int(6 * k)); fc = RED
+        else: d.ellipse([x - r, y - r, x + r, y + r], fill=col, outline=WHITE, width=int(5 * k)); fc = WHITE
+        d.text((x, y + 1 * k), str(q['n']), font=fnt('b', 30 * k), fill=fc, anchor='mm')
+    # the information column, right, left-aligned, wrapped
+    cx0, cw = 0.695 * W, 0.285 * W; yy = 70 * k
+    def wrap(t, f_):
+        out, ln = [], ''
+        for w_ in t.split():
+            if d.textlength((ln + ' ' + w_).strip(), font=f_) > cw and ln: out.append(ln); ln = w_
+            else: ln = (ln + ' ' + w_).strip()
+        return out + ([ln] if ln else [])
+    for kind, t in INFO_P:
+        if kind == 'h': d.text((cx0, yy), t, font=fnt('b', 30 * k), fill=RED, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE); yy += 52 * k; continue
+        if kind == 's': yy += 22 * k; continue
+        f_ = fnt('b' if kind == 'b' else 'r', 27 * k)
+        for ln in wrap(t, f_): d.text((cx0, yy), ln, font=f_, fill=INK, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE); yy += 38 * k
+        yy += 8 * k
+    for q in POINTS:
+        r = 17 * k; x_ = cx0 + r; col = RED if q['kind'] == 'homes' else INK
+        if q['kind'] == 'outside': d.ellipse([x_ - r, yy - r, x_ + r, yy + r], fill=WHITE, outline=RED, width=int(4 * k)); fc = RED
+        else: d.ellipse([x_ - r, yy - r, x_ + r, yy + r], fill=col, outline=WHITE, width=int(3 * k)); fc = WHITE
+        d.text((x_, yy + 1 * k), str(q['n']), font=fnt('b', 21 * k), fill=fc, anchor='mm')
+        f_ = fnt('r', 25 * k); cw0 = cw; cw = cw - 50 * k
+        for j, ln in enumerate(wrap(q['text'], f_)): d.text((cx0 + 50 * k, yy), ln, font=f_, fill=INK, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE); yy += 35 * k
+        cw = cw0; yy += 12 * k
 f_k = fnt('r', 30 * k); x0 = 70 * k; y = H - 70 * k - 52 * k * len(key)
 for sym, col, t in key:
     cy = y + 26 * k
     if sym == 'c': d.rectangle([x0, cy - 18 * k, x0 + 90 * k, cy + 18 * k], fill=tuple(col), outline=RED, width=max(1, int(3 * k)))
     elif sym == 'l': d.line([(x0, cy), (x0 + 90 * k, cy)], fill=tuple(col), width=int(7 * k))
+    elif sym in ('n', 'nb'): r = 20 * k; d.ellipse([x0 + 45 * k - r, cy - r, x0 + 45 * k + r, cy + r], fill=tuple(col), outline=WHITE, width=int(4 * k))
+    elif sym == 'tri': r = 16 * k; xx_ = x0 + 45 * k; d.polygon([(xx_, cy - r), (xx_ + r * 0.95, cy + r * 0.7), (xx_ - r * 0.95, cy + r * 0.7)], fill=tuple(col))
     elif sym == 'ld':
         for xx in range(int(x0), int(x0 + 90 * k), int(24 * k)): d.line([(xx, cy), (min(xx + 14 * k, x0 + 90 * k), cy)], fill=tuple(col), width=int(5 * k))
     d.text((x0 + 120 * k, cy), t, font=f_k if sym else fnt('r', 26 * k), fill=INK if sym else GREY, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE); y += 52 * k
