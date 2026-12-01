@@ -40,6 +40,10 @@ USE = {
     'kiosk': (SAND, KHAKI, (232, 226, 198), OLIVE_M, OLIVE_M),
     'tram': (WHITE, G2, WHITE, G6, BLUE_K),
     'plat': (G2, G3, G1, G5, G5),
+    'villa': ((236, 196, 194), (210, 156, 154), (190, 119, 119), RED, RDK),            # a detached house: home colours, a tiled roof
+    'farm': ((236, 230, 206), (214, 205, 166), (164, 146, 80), OLIVE_M, OLIVE_M),      # a farm store or packing shed (khaki roof)
+    'public': (BLUE_P, BLUE_M, (224, 233, 237), BLUE_D, BLUE_K),                       # a public building (sports hall, health centre)
+    'military': ((188, 184, 160), (150, 146, 118), (126, 123, 67), (83, 70, 28), (83, 70, 28)),
 }
 if os.environ.get('PALETTE') == 'red':        # everything in the studio red and greys: the school in the dark red, public places in blush
     USE['school'] = USE['school_hall'] = ((176, 78, 76), (128, 40, 38), ROSE, RDK, DARK)
@@ -125,10 +129,11 @@ class Axo:
         self.stroke(LineString(pts), col, w, z, dash)
 
     # ---- 3D things (queued, drawn by flush)
-    def solid(self, g, z0, z1, kind='ex', fade=0.0, detail=True, shop=False, cast=True, label=None):
+    def solid(self, g, z0, z1, kind='ex', fade=0.0, detail=True, shop=False, cast=True, label=None, gable=0.0):
         for q in polys(g):
             if q.area < 2 or z1 <= z0: continue
-            self.q.append(('solid', self.depth(q.centroid.x, q.centroid.y, 0), dict(g=q.simplify(0.15), z0=z0, z1=z1, kind=kind, fade=fade, detail=detail, shop=shop)))
+            if gable: q = q.minimum_rotated_rectangle                          # a pitched roof needs a rectangle
+            self.q.append(('solid', self.depth(q.centroid.x, q.centroid.y, 0), dict(g=q.simplify(0.15), z0=z0, z1=z1, kind=kind, fade=fade, detail=detail, shop=shop, gable=gable)))
             if cast and kind not in ('ghost', 'add', 'canopy'): self.casters.append((q, z1, 1.0 - 0.6 * fade))
             elif cast and kind == 'canopy': self.casters.append((q, z1, 0.55))
     def tree(self, x, y, r=2.6, tone='green', fade=0.0):
@@ -169,6 +174,7 @@ class Axo:
         if L_ < 3.2: return
         at = lambda t, z: P(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z)
         quad = lambda t0, t1, zb, zt, col, out=None: d.polygon([at(t0, zb), at(t1, zb), at(t1, zt), at(t0, zt)], fill=col, outline=out)
+        if kind == 'public': kind = 'school'
         if kind in ('school', 'school_hall'):                             # ribbon windows: one long band a floor, fine mullions
             fh = 3.8 if kind == 'school' else z1 - z0
             for zb in np.arange(z0, z1 - 1.5, fh):
@@ -185,6 +191,11 @@ class Axo:
         if kind == 'kiosk':
             quad(0.12, 0.88, z0 + 1.0, z0 + 2.2, fa(WHITE)); return
         if kind == 'plat': return
+        if kind == 'farm':                                                   # a shed: a big door and a high window band
+            quad(0.35, 0.65, z0, z0 + 3.6, fa(mix(OLIVE_M, WHITE, 0.2))); quad(0.06, 0.94, z1 - 1.2, z1 - 0.5, fa(mix(WHITE, SAND, 0.3))); return
+        if kind == 'military':
+            quad(0.2, 0.8, z0 + 1.2, z0 + 2.1, fa((83, 70, 28))); return
+        if kind == 'villa': kind = 'home'
         bay = 3.3 if kind == 'home' else 3.8; n = max(1, int(L_ / bay)); zs = z0
         if kind == 'home' and o['shop'] and z1 - z0 > 4:                   # shops: a glazed ground floor under a dark band and awnings
             quad(0.0, 1.0, z0, z0 + 3.6, fa(mix(RDK, RED, lit)))
@@ -224,6 +235,25 @@ class Axo:
                 for l in lines(s_): d.line([P(*l.coords[0], z1), P(*l.coords[-1], z1)], fill=fa(OLIVE_M) + (150,), width=self.px(0.6))
             return
         lw, sw, roof, line, win = USE.get(kind, USE['ex'])
+        if o.get('gable'):                                                  # a pitched roof: the ridge along the long side
+            r = list(Polygon(ring).minimum_rotated_rectangle.exterior.coords)[:4]
+            if math.dist(r[0], r[1]) < math.dist(r[1], r[2]): r = r[1:] + r[:1]
+            a, b, c, e_ = r; m1 = ((a[0] + e_[0]) / 2, (a[1] + e_[1]) / 2); m2 = ((b[0] + c[0]) / 2, (b[1] + c[1]) / 2); zr = z1 + o['gable']
+            planes = [([a, b], [m2, m1]), ([c, e_], [m1, m2])]
+            gab = [(a, e_, m1), (b, c, m2)]
+            items = [('p', pl) for pl in planes] + [('g', g_) for g_ in gab]
+            items.sort(key=lambda it: -self.depth(*np.mean([p for p in (it[1][0] + it[1][1] if it[0] == 'p' else it[1])], axis=0), z1))
+            for t, it in items:
+                if t == 'p':
+                    (p0, p1), (q1, q0) = it; poly = [P(*p0, z1), P(*p1, z1), P(*q1, zr), P(*q0, zr)]
+                    nx = (p1[1] - p0[1]); lit_ = 0.55 + 0.45 * max(0, min(1, 0.5 + 0.5 * math.copysign(1, nx)))
+                    d.polygon(poly, fill=fa(mix(roof, WHITE, 0.25 * lit_)), outline=fa(line), width=self.px(0.7))
+                    if o['detail']:
+                        for k in range(1, 6):
+                            t_ = k / 6; d.line([P(p0[0] + (q0[0] - p0[0]) * t_, p0[1] + (q0[1] - p0[1]) * t_, z1 + (zr - z1) * t_), P(p1[0] + (q1[0] - p1[0]) * t_, p1[1] + (q1[1] - p1[1]) * t_, z1 + (zr - z1) * t_)], fill=fa(line) + (90,), width=self.px(0.4))
+                else:
+                    p0, p1, m = it; d.polygon([P(*p0, z1), P(*p1, z1), P(*m, zr)], fill=fa(lw), outline=fa(line), width=self.px(0.7))
+            return
         d.polygon(pts, fill=fa(roof), outline=fa(line), width=self.px(0.8))
         if not o['detail']: return
         pg = Polygon(ring)
