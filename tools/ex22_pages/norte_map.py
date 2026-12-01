@@ -183,15 +183,16 @@ if MODE == 'power':
         cw = cw0; yy += 12 * k
 kk = k * float(os.environ.get('KEY_SCALE', 1))   # owner, 1 Dec: "make the key smaller" (KEY_SCALE=0.6, as the other slides)
 f_k = fnt('r', 30 * kk); x0 = 70 * k; y = H - 70 * k - 52 * kk * len(key)
+SQ = 38 * kk                                         # owner, 1 Dec: key swatches square, not oblong; lines as wide as a square
 for sym, col, t in key:
     cy = y + 26 * kk
-    if sym == 'c': d.rectangle([x0, cy - 18 * kk, x0 + 90 * kk, cy + 18 * kk], fill=tuple(col), outline=RED, width=max(1, int(3 * kk)))
-    elif sym == 'l': d.line([(x0, cy), (x0 + 90 * kk, cy)], fill=tuple(col), width=max(1, int(7 * kk)))
-    elif sym in ('n', 'nb'): r = 20 * kk; d.ellipse([x0 + 45 * kk - r, cy - r, x0 + 45 * kk + r, cy + r], fill=tuple(col), outline=WHITE, width=max(1, int(4 * kk)))
-    elif sym == 'tri': r = 16 * kk; xx_ = x0 + 45 * kk; d.polygon([(xx_, cy - r), (xx_ + r * 0.95, cy + r * 0.7), (xx_ - r * 0.95, cy + r * 0.7)], fill=tuple(col))
+    if sym == 'c': d.rectangle([x0, cy - SQ / 2, x0 + SQ, cy + SQ / 2], fill=tuple(col), outline=RED, width=max(1, int(3 * kk)))
+    elif sym == 'l': d.line([(x0, cy), (x0 + SQ, cy)], fill=tuple(col), width=max(1, int(7 * kk)))
+    elif sym in ('n', 'nb'): r = 19 * kk; d.ellipse([x0 + SQ / 2 - r, cy - r, x0 + SQ / 2 + r, cy + r], fill=tuple(col), outline=WHITE, width=max(1, int(4 * kk)))
+    elif sym == 'tri': r = 16 * kk; xx_ = x0 + SQ / 2; d.polygon([(xx_, cy - r), (xx_ + r * 0.95, cy + r * 0.7), (xx_ - r * 0.95, cy + r * 0.7)], fill=tuple(col))
     elif sym == 'ld':
-        for xx in range(int(x0), int(x0 + 90 * kk), max(1, int(24 * kk))): d.line([(xx, cy), (min(xx + 14 * kk, x0 + 90 * kk), cy)], fill=tuple(col), width=max(1, int(5 * kk)))
-    d.text((x0 + 120 * kk, cy), t, font=f_k if sym else fnt('r', 26 * kk), fill=INK if sym else GREY, anchor='lm', stroke_width=max(2, int(7 * kk)), stroke_fill=WHITE); y += 52 * kk
+        for xx in range(int(x0), int(x0 + SQ), max(1, int(14 * kk))): d.line([(xx, cy), (min(xx + 8 * kk, x0 + SQ), cy)], fill=tuple(col), width=max(1, int(5 * kk)))
+    d.text((x0 + SQ + 26 * kk, cy), t, font=f_k if sym else fnt('r', 26 * kk), fill=INK if sym else GREY, anchor='lm', stroke_width=max(2, int(7 * kk)), stroke_fill=WHITE); y += 52 * kk
 yy = 70 * k; xi = W - 70 * k
 if os.environ.get('NO_INFO') == '1': INFO = []   # owner, 1 Dec: "remove the explanation and the title"
 for kind, t in INFO:   # the information block, top right on the empty hills, right-aligned to the edge
