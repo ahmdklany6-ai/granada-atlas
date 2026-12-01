@@ -155,16 +155,12 @@ y += 14 * k
 for t in notes: y += 26 * k; kd.text((x0, y), t, font=fN, fill=(90, 90, 90), anchor='ls', stroke_width=HAL, stroke_fill=WHITE)
 KB = key.getbbox(); key = key.crop(KB)
 
-# ---- the question and its answer, top right (as info_block.py: right-aligned, white halo, no box)
+# ---- the question and the count, top left (owner, 1 Dec: "remove the text, keep the title and the number", moved top left;
+# the years and the source stay in the key). White halo, no box.
 info = Image.new('RGBA', (OW, OH), (0, 0, 0, 0)); idr = ImageDraw.Draw(info)
-XR = 3770 * k; y = 92 * k; IH = K(8)
-idr.text((XR, y), 'WHERE DO PEOPLE GO?', font=fnt('b', 46 * k), fill=RED, anchor='rm', stroke_width=K(9), stroke_fill=WHITE); y += 74 * k
-for t in ('People who moved house from the city of Granada', f'to the five towns around the air base, {YL}'):
-    idr.text((XR, y), t, font=fnt('r', 31 * k), fill=INK, anchor='rm', stroke_width=IH, stroke_fill=WHITE); y += 48 * k
-NUM_Y = y + 62 * k
-END = [('r', 31, INK, 'one in seven of everyone who moved from the city'),
-       ('r', 31, INK, f'to somewhere else in Spain ({n_out:,})'),
-       ('g', 27, GREYT, f'The other way, from the five towns to the city: {n_back:,}')]
+XL = 70 * k; y = 92 * k
+idr.text((XL, y), 'WHERE DO PEOPLE GO?', font=fnt('b', 46 * k), fill=RED, anchor='lm', stroke_width=K(9), stroke_fill=WHITE)
+NUM_Y = y + 150 * k
 IB = info.getbbox(); info = info.crop(IB)
 
 # ---- the vans: stratified launches, so every town fills at the same pace
@@ -266,16 +262,9 @@ def frame(t):
     im.paste(key, KB[:2], key); im.paste(info, IB[:2], info); d = ImageDraw.Draw(im, 'RGBA')
     shown = sum(round(n_to[i] * landed[i] / nv[i]) for i in range(5))
     f1, f2 = fnt('b', 96 * k), fnt('r', 34 * k)
-    wp = d.textlength(' people', font=f2)
-    d.text((XR, NUM_Y), ' people', font=f2, fill=INK, anchor='rs', stroke_width=K(8), stroke_fill=WHITE)
-    d.text((XR - wp, NUM_Y), f'{shown:,}', font=f1, fill=RED, anchor='rs', stroke_width=K(10), stroke_fill=WHITE)
-    u = min(1.0, max(0.0, (t - T_END) / 0.9))
-    if u > 0:
-        y = NUM_Y + 70 * k; aa = int(255 * u)
-        for w_, sz, col, txt in END:
-            if w_ == 'g': y += 14 * k
-            d.text((XR, y), txt, font=fnt('b' if w_ == 'b' else 'r', sz * k), fill=col + (aa,), anchor='rm', stroke_width=K(8), stroke_fill=WHITE + (aa,))
-            y += 46 * k
+    num = f'{shown:,}'
+    d.text((XL, NUM_Y), num, font=f1, fill=RED, anchor='ls', stroke_width=K(10), stroke_fill=WHITE)
+    d.text((XL + d.textlength(num, font=f1), NUM_Y), ' people', font=f2, fill=INK, anchor='ls', stroke_width=K(8), stroke_fill=WHITE)
     return im
 
 
