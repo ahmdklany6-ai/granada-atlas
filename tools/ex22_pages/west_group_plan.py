@@ -175,6 +175,8 @@ for g, k in R['lines']:
     for l in wg.lines_of(g):
         for e in (Point(l.coords[0]), Point(l.coords[-1])):
             if e.distance(ROADS) < 9 and all(math.dist((e.x, e.y), q[:2]) > 15 for q in gates): gates.append((e.x, e.y, 'car' if k == 'street' else 'walk'))
+ACCESS = os.environ.get('ACCESS') == '1'   # owner, 2 Dec: entrances / passages / entries off
+if not ACCESS: links, passes, doors, gates = [], [], [], []
 for l in links: ax.stroke(l, WHITE, 3.2, 0.05); ax.stroke(l, RED, 1.3, 0.06)
 for l in passes: ax.stroke(l, WHITE, 4.0, 0.06); ax.stroke(l, RED, 1.8, 0.07, (2.6, 1.6))
 for x, y in doors: ax.fill(Point(x, y).buffer(1.6), RED, WHITE, 0.8, 0.08); ax.post(x, y, 3.2, RED, 1.6, 1.4)
@@ -327,7 +329,7 @@ for t in SHORT[GROUP]:
     if brk: d.line([(78, y - 26), (98, y - 6)], fill=RED, width=5); d.line([(78, y - 6), (98, y - 26)], fill=RED, width=5)
     else: d.ellipse([82, y - 21, 94, y - 9], fill=INK)
     d.text((116, y), t.replace('BREAKS: ', ''), font=fnt('b' if brk else 'r', 34), fill=RED if brk else INK, anchor='ls'); y += 48
-kx = 2350; ky = 150; fk = fnt('r', 28)
+kx = W - 560; ky = 90; fk = fnt('r', 28)
 def key_item(x, sym, t):
     if sym == 'door': d.line([(x + 14, ky - 4), (x + 14, ky - 30)], fill=RED, width=3); d.ellipse([x + 8, ky - 38, x + 20, ky - 26], fill=RED)
     elif sym == 'pass': [d.line([(x + i * 12, ky - 14), (x + i * 12 + 7, ky - 14)], fill=RED, width=3) for i in range(3)]
@@ -335,9 +337,10 @@ def key_item(x, sym, t):
     elif sym == 'cross': d.ellipse([x + 2, ky - 30, x + 30, ky + 2], fill=BLUE_M); d.ellipse([x + 10, ky - 22, x + 22, ky - 6], fill=BLUE_K)
     elif sym == 'route': d.line([(x, ky - 14), (x + 34, ky - 14)], fill=RED, width=7)
     d.text((x + 46, ky - 4), t, font=fk, fill=INK, anchor='ls')
-key_item(kx, 'door', 'entrance (%d)' % len(doors)); key_item(kx + 360, 'pass', 'passage between buildings (%d)' % len(passes))
-ky += 52; key_item(kx, 'car', 'entry / exit, cars'); key_item(kx + 360, 'walk', 'entry / exit, on foot')
-ky += 52; key_item(kx, 'cross', 'crossing'); key_item(kx + 360, 'route', 'walk to the metro')
+if ACCESS:
+    key_item(kx, 'door', 'entrance (%d)' % len(doors)); ky += 52; key_item(kx, 'pass', 'passage (%d)' % len(passes)); ky += 52
+    key_item(kx, 'car', 'entry / exit, cars'); ky += 52; key_item(kx, 'walk', 'entry / exit, on foot'); ky += 52
+key_item(kx, 'route', 'walk to the metro'); ky += 52; key_item(kx, 'cross', 'crossing')
 d.text((70, H - 24), 'Catastro · OSM · PNOA · Diputación de Granada · schematic, ours', font=fnt('r', 20), fill=G5, anchor='ls')
 img.save(OUT, optimize=True)
 json.dump(dict(group=GROUP, rows=rows, mv=mv, homes=homes, green=green, farm=farm, gfa_homes=gfa_h + add_gfa, pub_gfa=pub_gfa, crossings=len(M['crossings']),
