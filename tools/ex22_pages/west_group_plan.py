@@ -11,6 +11,7 @@ Usage: python3 tools/ex22_pages/west_group_plan.py <group> data/ex22/frame_NW.js
 Not part of the site or of the tests."""
 import os, sys, json, math, random
 import numpy as np
+from PIL import ImageDraw
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely.ops import unary_union
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -70,17 +71,21 @@ V = ax.view(); FR = D['FR'].intersection(V)
 import subprocess as _sp      # the atlas's own base map colours (js/palette.js basemap), as on the website
 _BM = json.loads(_sp.check_output(['node', '-e', "console.log(JSON.stringify(require('./js/palette.js').basemap))"], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
 BM = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for k, v in _BM.items() if v.startswith('#')}
-ax.fill(FR, BM['land'])
-for g, lu in D['landuse']:
-    if lu in ('farmland', 'orchard', 'meadow', 'grass') and g.intersects(V): ax.fill(g, BM['agri'] if lu != 'grass' else BM['green'])
-ax.fill(base.intersection(V), BM['block'])
-for g, nm in D['parks']:
-    if g.intersects(V): ax.fill(g, BM['green']); ax.dots(g, LAWN_D, 2.0, 1.0, seed=3)
-for g, w in D['water']:
-    if g.intersects(V): ax.fill(g.buffer({'river': 3.2, 'stream': 1.4}.get(w.get('ww'), 0.8), cap_style=2).intersection(FR), BM['water'], BM['waterLine'], 0.6)
-for g, s_ in D['streets']:
-    if g.intersects(V):
-        hw = s_.get('hw'); ax.fill(g.buffer(wd.WID.get(hw, 6) / 2, cap_style=2).intersection(FR), BM['road'], BM['casingMajor'] if hw in wg.CAR else BM['casing'], 0.7)
+import pdf_base
+if pdf_base.enabled():                     # the owner's 1:25,000 sheet as the ground (BASE_PDF), warped onto the axonometric ground plane
+    ax.big.paste(pdf_base.warp(ax.big.size, lambda x, y: ax.P(x, y, 0), lighten=0.38)); ax.d = ImageDraw.Draw(ax.big, 'RGBA')
+else:
+    ax.fill(FR, BM['land'])
+    for g, lu in D['landuse']:
+        if lu in ('farmland', 'orchard', 'meadow', 'grass') and g.intersects(V): ax.fill(g, BM['agri'] if lu != 'grass' else BM['green'])
+    ax.fill(base.intersection(V), BM['block'])
+    for g, nm in D['parks']:
+        if g.intersects(V): ax.fill(g, BM['green']); ax.dots(g, LAWN_D, 2.0, 1.0, seed=3)
+    for g, w in D['water']:
+        if g.intersects(V): ax.fill(g.buffer({'river': 3.2, 'stream': 1.4}.get(w.get('ww'), 0.8), cap_style=2).intersection(FR), BM['water'], BM['waterLine'], 0.6)
+    for g, s_ in D['streets']:
+        if g.intersects(V):
+            hw = s_.get('hw'); ax.fill(g.buffer(wd.WID.get(hw, 6) / 2, cap_style=2).intersection(FR), BM['road'], BM['casingMajor'] if hw in wg.CAR else BM['casing'], 0.7)
 for g, b in D['blds']:
     if g.intersects(V): ax.solid(g, 0, (b.get('lv') or 1) * 3.0, 'ex', fade=0.15, detail=False)
 fence_keep = D['fence'] if GROUP == 'defence' else D['fence'].difference(Q.buffer(4))

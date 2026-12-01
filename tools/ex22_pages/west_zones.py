@@ -55,8 +55,10 @@ fit = unary_union([p for p in G['lots'] if p.distance(D['corner']) < 450] + [Q, 
 FX0, FY0, FX1, FY1 = D['FR'].bounds; TOP, BOT, SIDE = 0, 0, 0
 x0, y0, x1, y1 = fit.bounds
 s = W / (FX1 - FX0)                                                  # the whole width of the frame: the data reach the sheet's edges
+if os.environ.get('BASE_PDF'): s = W / 1800.0                       # on the owner's 1:25,000 sheet: a little wider (the sheet is enlarged less)
 vw, vh = W / s, H / s
 cx = min(max((x0 + x1) / 2, FX0 + vw / 2), FX1 - vw / 2); cy = min(max((y0 + y1) / 2 + 60, FY0 + vh / 2), FY1 - vh / 2)
+if os.environ.get('BASE_PDF'): cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + 60
 ox, oy = W / 2, H / 2
 P = lambda x, y: ((ox + (x - cx) * s) * SS, (oy - (y - cy) * s) * SS)
 Pf = lambda x, y: (ox + (x - cx) * s, oy - (y - cy) * s)
@@ -89,27 +91,31 @@ def dashed(g, col, w, on=10, off=7):
 import json as _j, subprocess as _sp
 _BM = _j.loads(_sp.check_output(['node', '-e', "console.log(JSON.stringify(require('./js/palette.js').basemap))"], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
 hx = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)); BM = {k: hx(v) for k, v in _BM.items() if v.startswith('#')}
-fill(V, BM['land'])
-for g, lu in D['landuse']:
-    if lu in ('farmland', 'orchard', 'meadow') and g.intersects(V): fill(g, BM['agri'])
-    elif lu in ('grass', 'recreation_ground') and g.intersects(V): fill(g, BM['green'])
-fill(base.intersection(V), BM['block'])
-for g, nm in D['parks']:
-    if g.intersects(V): fill(g, BM['green'])
-for g, w_ in D['water']:
-    if g.intersects(V): stroke(g, BM['water'], px({'river': 7, 'stream': 3}.get(w_.get('ww'), 2))); stroke(g, BM['waterLine'], max(2, px(1)))
-MAJ = ('primary', 'secondary', 'tertiary', 'trunk')
-for pass_ in ('casing', 'road'):
-    for g, sd in D['streets']:
-        if not g.intersects(V): continue
-        hw = sd.get('hw'); wdt = px(wd.WID.get(hw, 6)); gg = g.intersection(V.buffer(50))
-        if pass_ == 'casing': stroke(gg, BM['casingMajor'] if hw in MAJ else BM['casing'], wdt + 3 * SS)
-        else: stroke(gg, BM['road'], wdt)
-for g, b in D['blds']:
-    if g.intersects(V): fill(g, BM['bld'], 255, BM['bldLine'] + (255,), 1)
-tr = D['track']; stroke(tr, BM['rail'], px(3.5)); dashed(tr, BM['land'] + (255,), 2, 4, 4)
-# the base's fence: black with white dashes (the analysis style)
-stroke(D['fence'].intersection(V), INK, 4 * SS); dashed(D['fence'].intersection(V), WHITE + (255,), 2 * SS, 6, 6)
+import pdf_base
+if pdf_base.enabled():                     # the owner's 1:25,000 sheet as the ground (BASE_PDF), registered to EPSG:25830
+    big.paste(pdf_base.warp(big.size, P, lighten=0.12)); d = ImageDraw.Draw(big, 'RGBA')
+else:
+    fill(V, BM['land'])
+    for g, lu in D['landuse']:
+        if lu in ('farmland', 'orchard', 'meadow') and g.intersects(V): fill(g, BM['agri'])
+        elif lu in ('grass', 'recreation_ground') and g.intersects(V): fill(g, BM['green'])
+    fill(base.intersection(V), BM['block'])
+    for g, nm in D['parks']:
+        if g.intersects(V): fill(g, BM['green'])
+    for g, w_ in D['water']:
+        if g.intersects(V): stroke(g, BM['water'], px({'river': 7, 'stream': 3}.get(w_.get('ww'), 2))); stroke(g, BM['waterLine'], max(2, px(1)))
+    MAJ = ('primary', 'secondary', 'tertiary', 'trunk')
+    for pass_ in ('casing', 'road'):
+        for g, sd in D['streets']:
+            if not g.intersects(V): continue
+            hw = sd.get('hw'); wdt = px(wd.WID.get(hw, 6)); gg = g.intersection(V.buffer(50))
+            if pass_ == 'casing': stroke(gg, BM['casingMajor'] if hw in MAJ else BM['casing'], wdt + 3 * SS)
+            else: stroke(gg, BM['road'], wdt)
+    for g, b in D['blds']:
+        if g.intersects(V): fill(g, BM['bld'], 255, BM['bldLine'] + (255,), 1)
+    tr = D['track']; stroke(tr, BM['rail'], px(3.5)); dashed(tr, BM['land'] + (255,), 2, 4, 4)
+    # the base's fence: black with white dashes (the analysis style)
+    stroke(D['fence'].intersection(V), INK, 4 * SS); dashed(D['fence'].intersection(V), WHITE + (255,), 2 * SS, 6, 6)
 
 # ---------------------------------------------------------------- zones: a soft glow, the zone, its buildings strong
 glow = Image.new('RGBA', big.size, (0, 0, 0, 0)); gd = ImageDraw.Draw(glow)
@@ -128,10 +134,12 @@ def arrowhead(p_end, p_prev, col, size):
 CARL = linemerge(unary_union([g for g, sd in D['streets'] if sd.get('hw') in wg.CAR]).intersection(V.buffer(-120)))
 for l in sorted(lines(CARL), key=lambda l: -l.length)[:7]:
     if l.length < 250: continue
-    pts = [P(*c) for c in l.simplify(4).coords]; d.line(pts, fill=(150, 150, 150, 255), width=11 * SS, joint='curve')
-    for a_, b_ in ((pts[-1], pts[-2]), (pts[0], pts[1])):
-        e = (a_[0] / SS, a_[1] / SS)
-        if e[0] < 420 or e[0] > W - 420 or e[1] < 420 or e[1] > H - 420: arrowhead(a_, b_, (150, 150, 150, 255), 34 * SS)
+    pts = [P(*c) for c in l.simplify(4).coords]
+    d.line(pts, fill=(255, 255, 255, 230), width=19 * SS, joint='curve'); d.line(pts, fill=(140, 140, 140, 255), width=11 * SS, joint='curve')
+    for (a_, b_), cw in (((pts[-1], pts[-2]), l.coords[-1]), ((pts[0], pts[1]), l.coords[0])):
+        e = (a_[0] / SS, a_[1] / SS); at_frame = Point(cw).distance(D['FR'].exterior) < 150   # the road leaves the drawn data
+        if e[0] < 420 or e[0] > W - 420 or e[1] < 420 or e[1] > H - 420 or at_frame:
+            arrowhead(a_, b_, (255, 255, 255, 230), 44 * SS); arrowhead(a_, b_, (140, 140, 140, 255), 34 * SS)
 import networkx as nx
 from scipy.spatial import cKDTree
 Gr = M['graph']; nodes = list(Gr.nodes); kd = cKDTree(np.array(nodes)); near = lambda p: nodes[kd.query([p[0], p[1]])[1]]
@@ -187,16 +195,15 @@ def label(g, text, col, size):
 PLACED = [(W - 600, 0, W, 300)]
 for g, t, k, b in sorted(Z, key=lambda z: z[0].area): label(g, t, mix(C[k], DARK, 0.25), 50 if g.area > 20000 else 40)
 
-bp = Pf(441760, 4110000); d.text(bp, 'ARMILLA AIR BASE', font=fnt('b', 56), fill=(170, 170, 170), anchor='mm')
+bp = Pf(441980, 4110180); d.text(bp, 'ARMILLA AIR BASE', font=fnt('b', 56), fill=(120, 120, 120), anchor='mm', stroke_width=6, stroke_fill=WHITE)
 # ---------------------------------------------------------------- page
-d.rectangle([0, 0, 1700, 230], fill=PAPER + (225,))
-d.text((70, 130), NAME[GROUP], font=fnt('b', 110), fill=ACC, anchor='ls')
-d.text((74, 196), 'ZONES AND MOVEMENT · THE WEST CORNER, LAS GABIAS · NORTH UP', font=fnt('b', 32), fill=G5, anchor='ls')
+d.text((70, 130), NAME[GROUP], font=fnt('b', 110), fill=ACC, anchor='ls', stroke_width=8, stroke_fill=WHITE)
+d.text((74, 196), 'ZONES AND MOVEMENT · THE WEST CORNER, LAS GABIAS · NORTH UP', font=fnt('b', 32), fill=G6, anchor='ls', stroke_width=5, stroke_fill=WHITE)
 kx, ky, fk = W - 560, 80, fnt('r', 28)
-d.line([(kx, ky - 12), (kx + 40, ky - 12)], fill=(170, 170, 170), width=9); d.polygon([(kx + 52, ky - 12), (kx + 38, ky - 22), (kx + 38, ky - 2)], fill=(170, 170, 170)); d.text((kx + 70, ky), 'main road', font=fk, fill=INK, anchor='ls'); ky += 50
-d.line([(kx, ky - 12), (kx + 40, ky - 12)], fill=RED, width=6); d.polygon([(kx + 52, ky - 12), (kx + 38, ky - 22), (kx + 38, ky - 2)], fill=RED); d.text((kx + 70, ky), 'walk to the metro', font=fk, fill=INK, anchor='ls'); ky += 50
+d.line([(kx, ky - 12), (kx + 40, ky - 12)], fill=(170, 170, 170), width=9); d.polygon([(kx + 52, ky - 12), (kx + 38, ky - 22), (kx + 38, ky - 2)], fill=(170, 170, 170)); d.text((kx + 70, ky), 'main road', font=fk, fill=INK, anchor='ls', stroke_width=5, stroke_fill=WHITE); ky += 50
+d.line([(kx, ky - 12), (kx + 40, ky - 12)], fill=RED, width=6); d.polygon([(kx + 52, ky - 12), (kx + 38, ky - 22), (kx + 38, ky - 2)], fill=RED); d.text((kx + 70, ky), 'walk to the metro', font=fk, fill=INK, anchor='ls', stroke_width=5, stroke_fill=WHITE); ky += 50
 for o in (14, 26): d.line([(kx + o, ky - 24), (kx + o, ky)], fill=DARK, width=3)
-d.text((kx + 70, ky), 'crossing', font=fk, fill=INK, anchor='ls'); ky += 50
-d.ellipse([kx + 6, ky - 28, kx + 34, ky], fill=RDK, outline=WHITE, width=3); d.text((kx + 70, ky), 'metro stop', font=fk, fill=INK, anchor='ls')
+d.text((kx + 70, ky), 'crossing', font=fk, fill=INK, anchor='ls', stroke_width=5, stroke_fill=WHITE); ky += 50
+d.ellipse([kx + 6, ky - 28, kx + 34, ky], fill=RDK, outline=WHITE, width=3); d.text((kx + 70, ky), 'metro stop', font=fk, fill=INK, anchor='ls', stroke_width=5, stroke_fill=WHITE)
 d.text((70, H - 24), 'Catastro · OSM · Diputación de Granada · schematic, ours', font=fnt('r', 20), fill=G5, anchor='ls')
 img.save(OUT, optimize=True); print('written', OUT, [t for _, t, *_ in Z])
