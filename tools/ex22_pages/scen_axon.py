@@ -22,6 +22,13 @@ from shapely.ops import unary_union, substring
 from shapely import affinity
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import groups, _ex22
+try:                                                                  # owner, 1 Dec: trees drawn like the reference sheet (tree_sprite.py)
+    import importlib.util as _ilu
+    _tp = os.environ.get('TREE_MODULE') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tree_sprite.py')
+    _spec = _ilu.spec_from_file_location('tree_sprite', _tp); tree_sprite = _ilu.module_from_spec(_spec); _spec.loader.exec_module(tree_sprite)
+except Exception as _e:
+    tree_sprite = None; print('tree_sprite not loaded:', _e)
+TREE_H = 3.1                                                          # tree height = 3.1 x crown radius (r 2.4-2.8 m -> 7.5-8.7 m)
 
 MODE, GROUP, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -280,6 +287,12 @@ for s in SOL:
     t = SUN * s['z1']; ring = list(s['g'].exterior.coords); a_ = 255 if s['focus'] else 110
     sd.polygon([P(x + t[0], y + t[1], 0) for x, y in ring], fill=a_)
     for a, b in zip(ring, ring[1:]): sd.polygon([P(*a, 0), P(*b, 0), P(b[0] + t[0], b[1] + t[1], 0), P(a[0] + t[0], a[1] + t[1], 0)], fill=a_)
+for x, y, r in DS['trees']:
+    if not DRAW.contains(Point(x, y)): continue
+    hc = TREE_H * r - r * 0.9; t = SUN * hc; a_ = 170 if infocus(Point(x, y)) else 70
+    crown = [(x + t[0] + r * 0.95 * math.cos(k), y + t[1] + r * 0.95 * math.sin(k)) for k in np.linspace(0, 2 * math.pi, 28)]
+    sd.polygon([P(px_, py_, 0) for px_, py_ in crown], fill=a_)
+    sd.line([P(x, y, 0), P(x + SUN[0] * (hc - r * 0.6), y + SUN[1] * (hc - r * 0.6), 0)], fill=a_, width=int(SS * 0.35 * SC))
 sh = sh.filter(ImageFilter.GaussianBlur(5 * SS))
 big.paste((80, 74, 70), (0, 0), sh.point(lambda v: int(v * 0.24)))
 d = ImageDraw.Draw(big, 'RGBA')
@@ -328,6 +341,7 @@ def window_row(a, b, z0, z1, col, f_):
             d.polygon([P(*p0, zb), P(*p1, zb), P(*p1, zb + 1.4), P(*p0, zb + 1.4)], fill=fadec(col, f_))
 
 cut_labels = []
+_TREES = {}
 for dep, typ, geo, s, cut, shade in sorted(items, key=lambda t: -t[0]):
     if typ == 'wall':
         a, b = geo; z0, z1 = s['z0'], s['z1']; f_ = 0 if s['focus'] else FADE
@@ -354,6 +368,14 @@ for dep, typ, geo, s, cut, shade in sorted(items, key=lambda t: -t[0]):
             if s['focus'] and s['kind'] == 'new':                     # a parapet line
                 inner = Polygon(ring).buffer(-0.6)
                 if not inner.is_empty and inner.geom_type == 'Polygon': d.line([P(x, y, s['z1']) for x, y in inner.exterior.coords], fill=RDK + (140,), width=SS)
+    elif typ == 'tree' and tree_sprite is not None:
+        x, y, r = geo; f_ = 0 if infocus(Point(x, y)) else FADE; bx, by = P(x, y, 0)
+        hp = int(round(TREE_H * r * cth * SC * SS / 4.0)) * 4                # its height on the canvas, in steps of 4 px (cache)
+        seed = int(abs(x * 7.13 + y * 3.71)) % 12; shape = tree_sprite.SHAPES[seed % len(tree_sprite.SHAPES)]
+        key = (seed, shape, hp, round(f_, 2))
+        if key not in _TREES: _TREES[key] = tree_sprite.make_tree(hp, seed, tone='red', fade=f_, shape=shape)
+        spr, (ax, ay) = _TREES[key]
+        big.paste(spr, (int(round(bx - ax)), int(round(by - ay))), spr)
     elif typ == 'tree':
         x, y, r = geo; f_ = 0 if infocus(Point(x, y)) else FADE; bx, by = P(x, y, 0); tx, ty = P(x, y, 4.8); rr = r * SC * SS
         d.line([(bx, by), (tx, ty)], fill=fadec(G6, f_), width=SS * 2)
