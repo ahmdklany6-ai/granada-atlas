@@ -1,95 +1,96 @@
-"""A planning-diagram tree (owner, 1 Dec 2026: "trees like these" — the soft lobed trees of planning offices' diagrams): seen from the
-side, a rounded crown made of a few overlapping lobes in flat tones (base, shade on the lower right of each lobe, highlight on the
-upper left), no outline, a thin trunk that forks into the crown. Colours only from the studio palette (js/palette.js).
-make_tree(height_px, seed, tone='red'|'olive'|'grey', fade=0..1, shape='round'|'broad'|'tall') -> (RGBA image, (ax, ay) trunk foot)
+"""A planning-diagram tree (owner, 1 Dec 2026: "trees like these" — the diagram trees of planning offices such as Sasaki): seen from
+the side; a leafy, irregular crown (many small leaf clusters, a serrated edge), flat colour in two or three tones with darker patches on
+the lower right and lighter ones on the upper left, slightly see-through; a dark trunk that forks into a Y whose branches show through
+the crown. Each tree a slightly different green, as in the owner's references (tone 'green'); 'red', 'olive' (js/palette.js trees)
+and 'grey' keep the studio palette.
+make_tree(height_px, seed, tone='green'|'red'|'olive'|'grey', fade=0..1, shape='round'|'broad'|'tall') -> (RGBA, (ax, ay) trunk foot)
 Used by scen_axon.py. Not part of the site or of the tests."""
 import math, random
-from PIL import Image, ImageDraw, ImageChops
+from PIL import Image, ImageDraw, ImageChops, ImageFilter
 
 SHAPES = ('round', 'broad', 'tall')
 PAPER = (246, 244, 242)
-TONES = {   # highlight, base, shade, accent, trunk
-    'red': ((241, 225, 225), (220, 183, 183), (190, 119, 119), (153, 43, 42), (106, 32, 29)),
-    'olive': ((228, 229, 211), (191, 176, 101), (164, 146, 80), (126, 123, 67), (116, 54, 45)),   # olivePale, chartreuse, khaki, oliveMid, burgundy
-    'grey': ((241, 241, 241), (205, 205, 205), (180, 180, 180), (140, 140, 140), (95, 95, 95)),
+# per tone: a list of (light, base, shade) crown sets (one is picked per tree), and the trunk colour
+TONES = {
+    'green': ([((178, 196, 116), (152, 174, 98), (124, 146, 84)),      # yellow-green
+               ((150, 172, 112), (122, 146, 94), (98, 122, 80)),       # mid green
+               ((136, 156, 116), (110, 132, 96), (88, 108, 80)),       # grey-green
+               ((138, 164, 150), (112, 140, 128), (90, 116, 106))],    # blue-green
+              (66, 80, 70)),
+    'red': ([((241, 225, 225), (220, 183, 183), (190, 119, 119)), ((235, 205, 205), (205, 150, 150), (175, 100, 100))], (106, 32, 29)),
+    'olive': ([((228, 229, 211), (191, 176, 101), (164, 146, 80)), ((214, 205, 166), (164, 146, 80), (126, 123, 67))], (116, 54, 45)),
+    'grey': ([((241, 241, 241), (205, 205, 205), (180, 180, 180))], (95, 95, 95)),
 }
-WIDTH = {'round': 0.74, 'broad': 0.92, 'tall': 0.54}
-K = 4                                                     # internal supersampling
+WIDTH = {'round': 0.80, 'broad': 0.98, 'tall': 0.58}
+K = 4                                                       # internal supersampling
 
 
-def _lobes(rng, w, top, bot, shape, cx0):
-    """lobes (cx, cy, r) filling an ellipse-ish crown between top and bot, width w (internal px), centred on cx0"""
-    ch = bot - top; L = []
-    L.append((cx0 + rng.uniform(-0.04, 0.04) * w, top + ch * 0.58, min(w, ch) * 0.36))           # the body
-    n = rng.randint(4, 6) if shape != 'tall' else rng.randint(3, 5)
-    for i in range(n):
-        a = math.pi * (0.05 + 0.9 * (i + rng.uniform(-0.25, 0.25)) / max(1, n - 1))             # around the top half
-        rx, ry = w * 0.30, ch * 0.32
-        r = min(w, ch) * rng.uniform(0.19, 0.27)
-        L.append((cx0 - math.cos(a) * rx, top + ch * 0.5 - math.sin(a) * ry, r))
-    for s in (-1, 1):                                                                             # the lower shoulders
-        if rng.random() < 0.85: L.append((cx0 + s * w * rng.uniform(0.24, 0.30), top + ch * rng.uniform(0.66, 0.74), min(w, ch) * rng.uniform(0.18, 0.23)))
-    return L
+def _blobs(d, rng, cx, cy, rx, ry, n, rmin, rmax, rim=0.0):
+    for _ in range(n):
+        t = rng.uniform(0, 2 * math.pi); u = math.sqrt(rng.uniform(rim, 1.0))
+        r = rng.uniform(rmin, rmax)
+        x, y = cx + math.cos(t) * u * (rx - r * 0.6), cy + math.sin(t) * u * (ry - r * 0.6)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=255)
 
 
-def make_tree(height_px, seed, tone='red', fade=0.0, shape='round'):
+def make_tree(height_px, seed, tone='green', fade=0.0, shape='round'):
     rng = random.Random(seed * 7919 + {'round': 1, 'broad': 2, 'tall': 3}[shape])
     H = max(12, int(height_px)) * K
-    w = H * WIDTH[shape]; W = int(w * 1.5) + 8 * K                   # room around the crown (cropped at the end)
-    hi, base, shade, acc, trunk = TONES[tone]
+    w = H * WIDTH[shape]; W = int(w * 1.4) + 8 * K
+    sets, trunk = TONES[tone]
+    light, base, shade = sets[seed % len(sets)]
     f = lambda c: tuple(int(c[i] + (PAPER[i] - c[i]) * fade) for i in range(3))
-    hi, base, shade, acc, trunk = map(f, (hi, base, shade, acc, trunk))
-    top, bot = 1 * K, H * rng.uniform(0.66, 0.72)                        # the crown's extent; the trunk shows below
-    top = top + 0.04 * H; bot = H * 0.76
-    lob = _lobes(rng, w, top, bot, shape, W / 2)
-    # crown mask
+    light, base, shade, trunk = f(light), f(base), f(shade), f(trunk)
+    top, bot = H * 0.08, H * rng.uniform(0.72, 0.78)
+    cx, cy = W / 2 + rng.uniform(-0.03, 0.03) * w, (top + bot) / 2
+    rx, ry = w / 2, (bot - top) / 2
+    unit = min(w, bot - top)
+    # the crown: a body of leaf clusters, then a serrated rim of small ones
     m = Image.new('L', (W, H), 0); md = ImageDraw.Draw(m)
-    for cx, cy, r in lob: md.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-    # shade: each lobe minus itself shifted towards the light (upper left); plus the underside of the crown
-    R0 = max(r for _, _, r in lob)
-    lit = Image.new('L', (W, H), 0); ld = ImageDraw.Draw(lit)                # the crown shifted towards the light
-    for cx, cy, r in lob: ld.ellipse([cx - r - R0 * 0.30, cy - r - R0 * 0.34, cx + r - R0 * 0.30, cy + r - R0 * 0.34], fill=255)
-    sm = ImageChops.subtract(m, lit)
-    for cx, cy, r in sorted(lob[1:], key=lambda l: -l[0])[:2]:              # two lobes on the right get their own crescent
-        lm = Image.new('L', (W, H), 0); ImageDraw.Draw(lm).ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-        l2 = Image.new('L', (W, H), 0); ImageDraw.Draw(l2).ellipse([cx - r * 1.28, cy - r * 1.36, cx + r * 0.72, cy + r * 0.64], fill=255)
-        sm = ImageChops.lighter(sm, ImageChops.subtract(lm, l2))
-    under = Image.new('L', (W, H), 0); ImageDraw.Draw(under).rectangle([0, top + (bot - top) * 0.86, W, H], fill=255)
-    sm = ImageChops.multiply(ImageChops.lighter(sm, under), m)
-    # highlight: small discs near the upper left of the top lobes
-    hm = Image.new('L', (W, H), 0); hd = ImageDraw.Draw(hm)
-    for cx, cy, r in sorted(lob, key=lambda l: l[0] + l[1])[:2]:
-        rr = r * 0.5; hx, hy = cx - r * 0.38, cy - r * 0.40
-        hd.ellipse([hx - rr, hy - rr * 0.85, hx + rr, hy + rr * 0.85], fill=255)
-    hm = ImageChops.multiply(hm, ImageChops.subtract(m, sm))
-    # accents: a few small darker leaf clusters on the shaded side
-    am = Image.new('L', (W, H), 0); ad = ImageDraw.Draw(am)
-    for cx, cy, r in lob[1:]:
-        if rng.random() < 0.3:
-            ax_, ay_, rr = cx + r * 0.35, cy + r * 0.55, r * 0.34
-            ad.chord([ax_ - rr, ay_ - rr * 0.6, ax_ + rr, ay_ + rr * 0.6], 0, 180, fill=255)
-    am = ImageChops.multiply(am, sm)
-    # compose
-    im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    td = ImageDraw.Draw(im)
-    tx = W / 2 + rng.uniform(-0.02, 0.02) * w; tw = max(K * 1.1, H * 0.022)
-    td.polygon([(tx - tw, H - 1), (tx + tw, H - 1), (tx + tw * 0.55, bot - (bot - top) * 0.25), (tx - tw * 0.55, bot - (bot - top) * 0.25)], fill=trunk + (255,))
-    for s in (-1, 1):                                                     # the fork into the crown
-        if rng.random() < 0.8:
-            td.line([(tx, bot - (bot - top) * 0.05), (tx + s * w * rng.uniform(0.12, 0.2), bot - (bot - top) * rng.uniform(0.30, 0.42))], fill=trunk + (255,), width=int(tw * 0.9))
-    acc = tuple((a + b) // 2 for a, b in zip(acc, shade))                   # the accent half-way to the shade: quiet
-    for col, mask in ((base, m), (shade, sm), (acc, am), (hi, hm)):
-        im.paste(Image.new('RGBA', (W, H), col + (255,)), (0, 0), mask)
+    md.ellipse([cx - rx * 0.62, cy - ry * 0.62, cx + rx * 0.62, cy + ry * 0.62], fill=255)
+    _blobs(md, rng, cx, cy, rx, ry, 34, unit * 0.10, unit * 0.17)
+    _blobs(md, rng, cx, cy, rx, ry, 70, unit * 0.035, unit * 0.07, rim=0.75)
+    m = m.filter(ImageFilter.GaussianBlur(unit * 0.008)).point(lambda v: 255 if v > 128 else 0)
+    # shade patches (lower right) and light patches (upper left), clipped to the crown
+    sm = Image.new('L', (W, H), 0); sd = ImageDraw.Draw(sm)
+    _blobs(sd, rng, cx + rx * 0.22, cy + ry * 0.28, rx * 0.78, ry * 0.62, 14, unit * 0.06, unit * 0.13)
+    sd.ellipse([cx - rx * 1.2, cy + ry * 0.55, cx + rx * 1.2, cy + ry * 1.9], fill=255)   # the underside
+    lm = Image.new('L', (W, H), 0); ld = ImageDraw.Draw(lm)
+    _blobs(ld, rng, cx - rx * 0.28, cy - ry * 0.32, rx * 0.55, ry * 0.45, 9, unit * 0.05, unit * 0.10)
+    sm = ImageChops.multiply(sm, m); lm = ImageChops.multiply(ImageChops.subtract(lm, sm), m)
+    # a few darker clusters inside the shade
+    dm = Image.new('L', (W, H), 0); dd = ImageDraw.Draw(dm)
+    _blobs(dd, rng, cx + rx * 0.35, cy + ry * 0.45, rx * 0.45, ry * 0.3, 5, unit * 0.03, unit * 0.06)
+    dm = ImageChops.multiply(dm, sm)
+    deep = tuple(max(0, int(c * 0.86)) for c in shade)
+    crown = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    for col, mask in ((base, m), (shade, sm), (deep, dm), (light, lm)):
+        crown.paste(Image.new('RGBA', (W, H), col + (255,)), (0, 0), mask)
+    # the trunk below the crown, and a Y of branches seen through the crown
+    tree = Image.new('RGBA', (W, H), (0, 0, 0, 0)); td = ImageDraw.Draw(tree)
+    tx = cx + rng.uniform(-0.02, 0.02) * w; tw = max(K * 1.2, H * 0.022)
+    fork = bot - (bot - top) * rng.uniform(0.18, 0.28)
+    td.polygon([(tx - tw, H - 1), (tx + tw, H - 1), (tx + tw * 0.7, fork), (tx - tw * 0.7, fork)], fill=trunk + (255,))
+    br = Image.new('RGBA', (W, H), (0, 0, 0, 0)); bd = ImageDraw.Draw(br)
+    for s in (-1, 1):
+        ex, ey = tx + s * w * rng.uniform(0.14, 0.24), fork - (bot - top) * rng.uniform(0.28, 0.42)
+        bd.line([(tx, fork), (ex, ey)], fill=trunk + (255,), width=int(tw * 1.0))
+        bd.line([(ex, ey), (ex + s * w * 0.06, ey - (bot - top) * 0.12)], fill=trunk + (255,), width=int(tw * 0.6))
+    if rng.random() < 0.6: bd.line([(tx, fork), (tx + rng.uniform(-0.04, 0.04) * w, fork - (bot - top) * 0.45)], fill=trunk + (255,), width=int(tw * 0.8))
+    crown.putalpha(crown.getchannel('A').point(lambda a: int(a * 0.93)))   # slightly see-through
+    tree.alpha_composite(crown)
+    br.putalpha(br.getchannel('A').point(lambda a: int(a * 0.55)))         # the branches show through the leaves
+    tree.alpha_composite(br)
     # down to size, crop, anchor at the trunk foot
-    im = im.resize((max(1, W // K), max(1, H // K)), Image.LANCZOS)
-    bb = im.getbbox() or (0, 0, im.width, im.height)
-    im = im.crop(bb)
-    return im, (tx / K - bb[0], (H - 1) / K - bb[1])
+    tree = tree.resize((max(1, W // K), max(1, H // K)), Image.LANCZOS)
+    bb = tree.getbbox() or (0, 0, tree.width, tree.height)
+    tree = tree.crop(bb)
+    return tree, (tx / K - bb[0], (H - 1) / K - bb[1])
 
 
 if __name__ == '__main__':   # a test sheet: python3 tree_sprite.py <out.png>
     import sys
-    rows = [('red', 150, 0), ('olive', 150, 0), ('red', 70, 0), ('red', 45, 0), ('red', 150, 0.68)]
+    rows = [('green', 150, 0), ('red', 150, 0), ('green', 70, 0), ('green', 45, 0), ('green', 150, 0.68)]
     sheet = Image.new('RGB', (12 * 140 + 40, sum(h + 30 for _, h, _ in rows) + 20), PAPER); y = 20
     for tone, h, fd in rows:
         x = 20
