@@ -5,7 +5,8 @@ Modes: flood  official flood-prone areas (MITECO SNCZI, WFS agua:Zi_laminas_q10/
               reaches (areas of significant potential flood risk), in the studio red ramp (frequent = darkest);
        power  the areas reported with chronic power cuts (POWER=<geojson> written from the research report) — only what sources say.
 Usage: python3 tools/ex22_pages/norte_map.py <mode> <A1F frame.json> <plan with labels.png> <flood dir> <out.png>
-  env FONT_DIR, FADE (default 0.5), FRAME (default 442000,4115250,450000,4119750), POWER.
+  env FONT_DIR, FADE (default 0.5), FRAME (default 442000,4115250,450000,4119750), POWER, KEY_SCALE (default 1),
+  NO_INFO=1 (no information block: flood mode).
 Not part of the site or of the tests."""
 import os, sys, json
 import numpy as np
@@ -180,17 +181,19 @@ if MODE == 'power':
         f_ = fnt('r', 25 * k); cw0 = cw; cw = cw - 50 * k
         for j, ln in enumerate(wrap(q['text'], f_)): d.text((cx0 + 50 * k, yy), ln, font=f_, fill=INK, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE); yy += 35 * k
         cw = cw0; yy += 12 * k
-f_k = fnt('r', 30 * k); x0 = 70 * k; y = H - 70 * k - 52 * k * len(key)
+kk = k * float(os.environ.get('KEY_SCALE', 1))   # owner, 1 Dec: "make the key smaller" (KEY_SCALE=0.6, as the other slides)
+f_k = fnt('r', 30 * kk); x0 = 70 * k; y = H - 70 * k - 52 * kk * len(key)
 for sym, col, t in key:
-    cy = y + 26 * k
-    if sym == 'c': d.rectangle([x0, cy - 18 * k, x0 + 90 * k, cy + 18 * k], fill=tuple(col), outline=RED, width=max(1, int(3 * k)))
-    elif sym == 'l': d.line([(x0, cy), (x0 + 90 * k, cy)], fill=tuple(col), width=int(7 * k))
-    elif sym in ('n', 'nb'): r = 20 * k; d.ellipse([x0 + 45 * k - r, cy - r, x0 + 45 * k + r, cy + r], fill=tuple(col), outline=WHITE, width=int(4 * k))
-    elif sym == 'tri': r = 16 * k; xx_ = x0 + 45 * k; d.polygon([(xx_, cy - r), (xx_ + r * 0.95, cy + r * 0.7), (xx_ - r * 0.95, cy + r * 0.7)], fill=tuple(col))
+    cy = y + 26 * kk
+    if sym == 'c': d.rectangle([x0, cy - 18 * kk, x0 + 90 * kk, cy + 18 * kk], fill=tuple(col), outline=RED, width=max(1, int(3 * kk)))
+    elif sym == 'l': d.line([(x0, cy), (x0 + 90 * kk, cy)], fill=tuple(col), width=max(1, int(7 * kk)))
+    elif sym in ('n', 'nb'): r = 20 * kk; d.ellipse([x0 + 45 * kk - r, cy - r, x0 + 45 * kk + r, cy + r], fill=tuple(col), outline=WHITE, width=max(1, int(4 * kk)))
+    elif sym == 'tri': r = 16 * kk; xx_ = x0 + 45 * kk; d.polygon([(xx_, cy - r), (xx_ + r * 0.95, cy + r * 0.7), (xx_ - r * 0.95, cy + r * 0.7)], fill=tuple(col))
     elif sym == 'ld':
-        for xx in range(int(x0), int(x0 + 90 * k), int(24 * k)): d.line([(xx, cy), (min(xx + 14 * k, x0 + 90 * k), cy)], fill=tuple(col), width=int(5 * k))
-    d.text((x0 + 120 * k, cy), t, font=f_k if sym else fnt('r', 26 * k), fill=INK if sym else GREY, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE); y += 52 * k
+        for xx in range(int(x0), int(x0 + 90 * kk), max(1, int(24 * kk))): d.line([(xx, cy), (min(xx + 14 * kk, x0 + 90 * kk), cy)], fill=tuple(col), width=max(1, int(5 * kk)))
+    d.text((x0 + 120 * kk, cy), t, font=f_k if sym else fnt('r', 26 * kk), fill=INK if sym else GREY, anchor='lm', stroke_width=max(2, int(7 * kk)), stroke_fill=WHITE); y += 52 * kk
 yy = 70 * k; xi = W - 70 * k
+if os.environ.get('NO_INFO') == '1': INFO = []   # owner, 1 Dec: "remove the explanation and the title"
 for kind, t in INFO:   # the information block, top right on the empty hills, right-aligned to the edge
     if kind == 'h': d.text((xi, yy), t, font=fnt('b', 30 * k), fill=RED, anchor='rm', stroke_width=int(7 * k), stroke_fill=WHITE); yy += 58 * k
     else: d.text((xi, yy), t, font=fnt('r', 28 * k), fill=INK, anchor='rm', stroke_width=int(7 * k), stroke_fill=WHITE); yy += (42 if t else 22) * k
