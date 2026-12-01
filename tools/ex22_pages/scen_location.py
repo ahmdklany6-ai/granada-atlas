@@ -19,7 +19,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 FD = os.environ.get('FONT_DIR', '')
 fnt = lambda w, s: ImageFont.truetype(os.path.join(FD, {'b': 'IBMPlexSans-SemiBold.ttf', 'r': 'IBMPlexSans-Regular.ttf'}[w]) if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', int(s))
 T = Transformer.from_crs(4326, 25830, always_xy=True)
-INK, WHITE, RED, VIEW, CUTC = (30, 28, 28), (255, 255, 255), (153, 43, 42), (46, 160, 90), (226, 118, 26)
+INK, WHITE, RED, VIEW, CUTC = (30, 28, 28), (255, 255, 255), (153, 43, 42), (106, 32, 29), (153, 43, 42)   # owner, 1 Dec: red, its shades, grey, black
 W, H = 3840, 2160
 im = Image.new('RGB', (W, H), WHITE); d = ImageDraw.Draw(im, 'RGBA')
 
@@ -82,7 +82,7 @@ U, N = np.array(gd.U), np.array(gd.N); fl = gd.fence_line
 O = fl.interpolate(fl.project(Point(443640, 4110812))); O = np.array([O.x, O.y])
 to_w = lambda u, v: tuple(O + U * v - N * u)
 slab = [to_w(-185, 0), to_w(70, 0), to_w(70, 230), to_w(-185, 230)]
-d.polygon([rp(*p) for p in slab], fill=(64, 132, 200, 30), outline=(64, 132, 200, 255), width=5)
+d.polygon([rp(*p) for p in slab], fill=(95, 95, 95, 26), outline=(60, 60, 60, 255), width=5)
 VC, UA, UB, VCAM = 40, -100, 26, -16
 a, b = rp(*to_w(UA, VC)), rp(*to_w(UB, VC))
 d.line([a, b], fill=CUTC, width=10)
@@ -104,7 +104,7 @@ def lab(p, t, col, dx, dy, size=30):
     f = fnt('b', size); tw = d.textlength(t, font=f)
     x0 = tx - tw - 12 if dx < 0 else tx - 12
     d.rectangle([x0, ty - size, x0 + tw + 24, ty + 12], fill=WHITE, outline=col, width=3); d.text((x0 + 12, ty), t, font=f, fill=col, anchor='ls')
-lab(rp(*to_w(-160, 200)), '3D sections: the slice, 255 × 230 m', (64, 132, 200), -60, -150)
+lab(rp(*to_w(-160, 200)), '3D sections: the slice, 255 × 230 m', (60, 60, 60), -60, -150)
 lab(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 'A–A: cut of the section perspectives', CUTC, 40, 170)
 lab(cam, 'camera, looking ESE', INK, -40, 110)
 lab(rp(*to_w(-8, 380)), 'Calle Santa Lucía → Sierra Nevada (protected view)', VIEW, -30, 190)

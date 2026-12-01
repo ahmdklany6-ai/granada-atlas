@@ -28,9 +28,8 @@ def fnt(w, s):
     if k not in _fc: _fc[k] = ImageFont.truetype(os.path.join(FD, {'b': 'IBMPlexSans-SemiBold.ttf', 'r': 'IBMPlexSans-Regular.ttf'}[w]) if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', int(s))
     return _fc[k]
 INK, WHITE = (28, 26, 26), (255, 255, 255)
-C_CEIL, C_VIEW, C_LIMIT = (64, 132, 200), (46, 160, 90), (200, 30, 40)
-GC = {'farmers': (104, 132, 40), 'residents': (40, 110, 175), 'municipality': (128, 78, 168), 'developer': (226, 118, 26),
-      'defence': (88, 92, 70), 'today': (120, 120, 120)}
+C_CEIL, C_VIEW, C_LIMIT = (95, 95, 95), (190, 119, 119), (28, 26, 26)     # owner, 1 Dec: our colours only — red, its shades, grey, black
+GC = {k: (153, 43, 42) for k in ('farmers', 'residents', 'municipality', 'developer', 'defence')}; GC['today'] = (120, 120, 120)
 NAME = {'today': 'TODAY', 'farmers': 'FARMERS', 'residents': 'RESIDENTS', 'municipality': 'MUNICIPALITY', 'developer': 'INVESTOR',
         'defence': 'MINISTRY OF DEFENCE'}
 tint = lambda c, a: tuple(int(255 - (255 - x) * a) for x in c)
@@ -83,7 +82,7 @@ def additions(g):
         ground.append((clipL(Lbase.buffer(-14)).intersection(box(14, VC, 400, 400)), 'rows_far'))
         vols.append((box(EYE_U - 46, VC - 6, EYE_U - 24, 72).intersection(Lstrip.buffer(-4)), 0, 6.0, 'farm hall · 1 floor'))
         vols.append((box(EYE_U - 60, 150, EYE_U - 46, 200).intersection(Lstrip.buffer(-2)), 0, 5.0, 'covered market'))
-        lines.append((LineString([(EYE_U + 7, VC), (EYE_U + 7, 600)]), (60, 130, 200), 'acequia reopened'))
+        lines.append((LineString([(EYE_U + 7, VC), (EYE_U + 7, 600)]), (95, 95, 95), 'acequia reopened'))
         limits.append(('wall', LineString([(EYE_U - 5, VC), (EYE_U - 5, 230)]), 'FARMLAND LIMIT — no building between the avenue and the street'))
         notes = ['fields kept on the strip; base land back to farming (phase 2)', 'farm hall and covered market, 1 floor', 'the acequia along Calle Santa Lucía reopened']
     if g == 'residents':
@@ -139,7 +138,7 @@ gcol = GC[GROUP]
 im = Image.new('RGB', (W, H), WHITE); d = ImageDraw.Draw(im, 'RGBA')
 for y in range(int(YH) - 1100, int(YH), 14):                     # sky: fine horizontal hatching, as in a pen drawing
     a = int(26 + 50 * (y - (YH - 1100)) / 1100)
-    d.line([(0, y), (W, y)], fill=(120, 160, 190, a), width=2)
+    d.line([(0, y), (W, y)], fill=(150, 150, 150, a), width=2)
 # the Sierra Nevada: bearing of the view 107.1°; Veleta 112.2° / 6.1°, Mulhacén 109.2° / 5.3° (ridge between and around: schematic)
 VIEWB = 107.1
 def mpt(brg, ang): return (CX + FOC * math.tan(math.radians(brg - VIEWB)), YH - FOC * math.tan(math.radians(ang)))
@@ -150,24 +149,24 @@ for (b0, a0), (b1, a1) in zip(ridge, ridge[1:]):
     for t in np.linspace(0, 1, 8, endpoint=False):
         rp.append(mpt(b0 + (b1 - b0) * t, a0 + (a1 - a0) * t + (rng.uniform(-0.08, 0.08) if 0 < t < 1 else 0)))
 rp.append(mpt(*ridge[-1]))
-d.polygon(rp + [(rp[-1][0], YH), (rp[0][0], YH)], fill=(246, 248, 250))
-d.line(rp, fill=(90, 110, 130), width=3)
+d.polygon(rp + [(rp[-1][0], YH), (rp[0][0], YH)], fill=(247, 247, 247))
+d.line(rp, fill=(95, 95, 95), width=3)
 for (bx, by), (cx_, cy_) in zip(rp, rp[1:]):                     # snow: short hatch under the ridge where it is high
     if YH - by > FOC * math.tan(math.radians(4.0)):
-        d.line([(bx, by + 6), (bx - 10, by + 40)], fill=(150, 170, 190), width=2)
+        d.line([(bx, by + 6), (bx - 10, by + 40)], fill=(180, 180, 180), width=2)
 for nm, brg, ang, hm, dx in (('Mulhacén 3,479 m', 109.2, 5.3, 30.3, -1), ('Veleta 3,396 m', 112.2, 6.1, 25.4, 1)):
-    x, y = mpt(brg, ang); tx = x + dx * 160; d.line([(x, y - 8), (tx, y - 90)], fill=(90, 110, 130), width=3)
-    d.text((tx, y - 100), f'{nm} · {hm} km', font=fnt('b', 30), fill=(70, 90, 110), anchor='rs' if dx < 0 else 'ls', stroke_width=6, stroke_fill=WHITE)
-d.rectangle([0, YH, W, H], fill=(244, 242, 238))
+    x, y = mpt(brg, ang); tx = x + dx * 160; d.line([(x, y - 8), (tx, y - 90)], fill=(95, 95, 95), width=3)
+    d.text((tx, y - 100), f'{nm} · {hm} km', font=fnt('b', 30), fill=(70, 70, 70), anchor='rs' if dx < 0 else 'ls', stroke_width=6, stroke_fill=WHITE)
+d.rectangle([0, YH, W, H], fill=(243, 243, 243))
 def gpoly(g, fill, outline=None, w=1, z=0.0):
     for q in (g.geoms if hasattr(g, 'geoms') else [g]):
         if q.geom_type == 'Polygon' and not q.is_empty and q.area > 0.5:
             d.polygon([P(x, y, z) for x, y in q.exterior.coords], fill=fill, outline=outline, width=w)
-gpoly(clipL(Lbase), (232, 229, 218))
+gpoly(clipL(Lbase), (226, 226, 226))
 gpoly(Lstreets, (252, 252, 250), (190, 190, 190), 2)
 for g, kind in ground_add:
-    fills = {'rows': tint(gcol, 0.30), 'rows_far': tint(gcol, 0.2), 'park': tint((96, 150, 70), 0.30), 'path': tint(gcol, 0.25),
-             'square': tint(gcol, 0.30), 'meadow': tint((120, 150, 80), 0.22), 'band': tint(gcol, 0.4), 'road': tint(gcol, 0.6)}
+    fills = {'rows': tint(gcol, 0.30), 'rows_far': tint(gcol, 0.2), 'park': tint(gcol, 0.16), 'path': tint(gcol, 0.25),
+             'square': tint(gcol, 0.30), 'meadow': tint((140, 140, 140), 0.3), 'band': tint(gcol, 0.4), 'road': tint(gcol, 0.6)}
     gpoly(g, fills[kind] + (255,))
     if kind in ('rows', 'rows_far', 'meadow'):
         for q in (g.geoms if hasattr(g, 'geoms') else [g]):
@@ -239,14 +238,14 @@ def person(u, v, kind, col):
 
 def tree(u, v, col):
     x, y = P(u, v, 0); s = FOC / max(1, v - VCAM); h = 4.6 * s; r = 2.3 * s
-    d.line([(x, y), (x, y - h)], fill=(80, 70, 60), width=max(1, int(0.18 * s)))
+    d.line([(x, y), (x, y - h)], fill=(70, 70, 70), width=max(1, int(0.18 * s)))
     pts = []
     for t in np.linspace(0, 2 * math.pi, 26, endpoint=False):
         rr = r * (1 + 0.12 * math.sin(5 * t + u)); pts.append((x + rr * math.cos(t), y - h - 0.2 * r + 0.9 * rr * math.sin(t)))
-    d.polygon(pts, fill=tint((96, 150, 70), 0.45) + (235,), outline=(70, 110, 55), width=max(1, int(0.06 * s)))
+    d.polygon(pts, fill=tint((153, 43, 42), 0.16) + (235,), outline=(190, 119, 119), width=max(1, int(0.06 * s)))
     for _ in range(int(6 + r / 6)):
         a_ = rng.uniform(0, 2 * math.pi); rr = rng.uniform(0, 0.7) * r; cx, cy = x + rr * math.cos(a_), y - h - 0.2 * r + 0.8 * rr * math.sin(a_); q = max(2, 0.18 * r)
-        d.arc([cx - q, cy - q, cx + q, cy + q], 200, 340, fill=(70, 110, 55), width=max(1, int(0.04 * s)))
+        d.arc([cx - q, cy - q, cx + q, cy + q], 200, 340, fill=(190, 119, 119), width=max(1, int(0.04 * s)))
 
 for _, typ, geo, kind, cut, info in sorted(items, key=lambda t: -t[0]):
     if typ == 'wall':
@@ -275,12 +274,12 @@ for _, typ, geo, kind, cut, info in sorted(items, key=lambda t: -t[0]):
 # the cut through the ground: layers (topsoil, fill, gravel), the cut line
 gy0, gy1 = P(CU0, VC, 0)[1], P(CU0, VC, -3)[1]
 xa, xb = P(CU0 - 40, VC, 0)[0], P(CU1 + 40, VC, 0)[0]
-d.rectangle([0, gy0, W, gy1], fill=(60, 56, 52))
-for i, (z0, z1, col) in enumerate(((0, -0.6, (40, 36, 34)), (-0.6, -1.8, (88, 80, 72)), (-1.8, -3, (120, 112, 100)))):
+d.rectangle([0, gy0, W, gy1], fill=(60, 60, 60))
+for i, (z0, z1, col) in enumerate(((0, -0.6, (36, 36, 36)), (-0.6, -1.8, (90, 90, 90)), (-1.8, -3, (130, 130, 130)))):
     ya, yb = P(0, VC, z0)[1], P(0, VC, z1)[1]; d.rectangle([0, ya, W, yb], fill=col)
     for k in range(400):
         x = rng.uniform(0, W); y = rng.uniform(ya + 3, yb - 3); r = rng.uniform(1.5, 4.5) if i else 1.2
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(200, 190, 175, 120))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(205, 205, 205, 120))
 d.line([(0, gy0), (W, gy0)], fill=INK, width=6)
 
 # group lines (acequia, street axes, inner fence)
@@ -374,8 +373,8 @@ d.text((72, 185), 'Section perspective A–A · north edge of the Armilla air ba
 y = 80
 for t in notes: d.text((W - 70, y), t, font=fnt('b' if t == notes[0] else 'r', 32), fill=INK, anchor='rs'); y += 48
 ky = H - 40
-d.text((70, ky), 'Black line: what exists (Catastro, floors x 3 m) · black fill: cut' + ('' if GROUP == 'today' else ' · colour: the group\'s additions (ours, schematic)') +
-       ' · blue: flight ceiling · green: protected view · red: limit', font=fnt('r', 27), fill=INK, anchor='ls')
+d.text((70, ky), 'Black line: what exists (Catastro, floors x 3 m) · black fill: cut' + ('' if GROUP == 'today' else ' · red: the group\'s additions (ours, schematic)') +
+       ' · dark grey: flight ceiling · pale red: protected view · black: limit', font=fnt('r', 27), fill=INK, anchor='ls')
 d.text((W - 70, ky), 'Windows schematic; ground flat; ridge schematic (Mulhacén, Veleta by bearing and height); people for scale.',
        font=fnt('r', 24), fill=(110, 110, 110), anchor='rs')
 im.save(OUT, optimize=True); print('written', OUT)

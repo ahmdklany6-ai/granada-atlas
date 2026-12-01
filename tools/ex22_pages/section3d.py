@@ -34,11 +34,10 @@ def fnt(w, s):
 
 # ---- colours (owner: other colours are fine)
 INK = (34, 30, 30); CUT = (28, 24, 24); WHITE = (255, 255, 255)
-GROUND, BASE_G, STREET = (236, 234, 230), (226, 223, 212), (252, 252, 252)
+GROUND, BASE_G, STREET = (238, 238, 238), (224, 224, 224), (252, 252, 252)
 EX_ROOF, EX_FRONT, EX_SIDE = (222, 222, 222), (198, 198, 198), (178, 178, 178)
-C_CEIL, C_VIEW, C_PGOU, C_LIMIT, C_AXIS = (64, 132, 200), (46, 160, 90), (236, 140, 30), (200, 30, 40), (120, 120, 120)
-GC = {'farmers': (104, 132, 40), 'residents': (40, 110, 175), 'municipality': (128, 78, 168), 'developer': (226, 118, 26),
-      'defence': (88, 92, 70), 'rules': (120, 120, 120)}
+C_CEIL, C_VIEW, C_PGOU, C_LIMIT, C_AXIS = (95, 95, 95), (190, 119, 119), (106, 32, 29), (28, 26, 26), (120, 120, 120)   # owner, 1 Dec: red, its shades, grey, black
+GC = {k: (153, 43, 42) for k in ('farmers', 'residents', 'municipality', 'developer', 'defence')}; GC['rules'] = (120, 120, 120)
 NAME = {'rules': 'THE RULES ON THE NORTH EDGE', 'farmers': 'FARMERS', 'residents': 'RESIDENTS', 'municipality': 'MUNICIPALITY',
         'developer': 'INVESTOR', 'defence': 'MINISTRY OF DEFENCE'}
 
@@ -112,7 +111,7 @@ def proposals(g):
         flats.append((inbase, lt(col, 0.22), 'rows_dash'))
         hall = box(EYE_U - 52, 40, EYE_U - 30, 70).intersection(Lstrip.buffer(-4)); vols.append((hall, 0, 6, col, False))
         mk = box(EYE_U - 58, 150, EYE_U - 44, 200).intersection(Lstrip.buffer(-2)); vols.append((mk, 0, 5, lt(col, 0.6), False))
-        lines.append((LineString([(EYE_U + 9, 0), (EYE_U + 9, V1)]), (60, 130, 200), 6, False, 0.2))   # the acequia along the street
+        lines.append((LineString([(EYE_U + 9, 0), (EYE_U + 9, V1)]), (95, 95, 95), 6, False, 0.2))   # the acequia along the street
         limits.append(('line', LineString([(EYE_U - 7, 0), (EYE_U - 7, V1)]), 'FARMLAND LIMIT — no building between the avenue and the street'))
         nums = [f'fields kept on the strip: {fields.area / 1e4:.1f} ha', f'base land back to farming (phase 2, dashed): {inbase.area / 1e4:.1f} ha in this slice',
                 'farm hall 1 floor · covered market 1 floor', 'the acequia along Calle Santa Lucía reopened']
@@ -245,8 +244,8 @@ for _, typ, pts, kind, c, dsh, cut, front in sorted(faces, key=lambda f: -f[0]):
 # trees
 for u, v in sorted(trees, key=lambda t: -depth(t[0], t[1], 0)):
     x0, y0 = P(u, v, 0); x1, y1 = P(u, v, 5); r = 3.2 * SC
-    d.line([(x0, y0), (x1, y1)], fill=(90, 70, 50), width=lw(3))
-    d.ellipse([x1 - r, y1 - r * 1.1, x1 + r, y1 + r * 0.9], fill=(96, 150, 70, 235), outline=(60, 100, 45), width=lw(1.5))
+    d.line([(x0, y0), (x1, y1)], fill=(70, 70, 70), width=lw(3))
+    d.ellipse([x1 - r, y1 - r * 1.1, x1 + r, y1 + r * 0.9], fill=(241, 225, 225, 235), outline=(190, 119, 119), width=lw(1.5))
 
 # group lines (acequia, street axes, inner fence, masts)
 for ln_, c, w_, dsh, z in plines:
