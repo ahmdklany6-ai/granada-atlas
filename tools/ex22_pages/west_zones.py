@@ -20,12 +20,12 @@ W, H, SS = 3840, 2160, 2
 TEAL = (98, 140, 140)
 NAME = {'farmers': 'FARMERS', 'residents': 'RESIDENTS', 'municipality': 'MUNICIPALITY', 'investor': 'INVESTORS', 'defence': 'MINISTRY OF DEFENCE'}
 ACC = {'farmers': OLIVE_M, 'residents': RED, 'municipality': BLUE_D, 'investor': RDK, 'defence': (83, 70, 28)}[GROUP]
-C = {'home': RED, 'school': BLUE_D, 'public': BLUE_D, 'green': OLIVE_M, 'farm': KHAKI, 'square': (196, 150, 60), 'money': RDK, 'military': (83, 70, 28), 'later': ROSE, 'walk': RED}
+C = {'home': RED, 'school': BLUE_D, 'public': BLUE_D, 'green': (191, 176, 101), 'farm': (214, 205, 166), 'square': (196, 150, 60), 'money': RDK, 'military': (83, 70, 28), 'later': ROSE, 'walk': RED}
 
 # ---------------------------------------------------------------- zones: (geometry, label, colour key, buildings to show strong)
 S_ = lambda kinds: [s['g'] for s in R['solids'] if s['kind'] in kinds]
 grd = lambda kinds: unary_union([g for g, k in R['grounds'] if k in kinds and not g.is_empty])
-lots = unary_union([p.buffer(6) for p in G['lots']]).buffer(-3)
+lots = unary_union([p.buffer(0.5, join_style=2) for p in G['lots']]).buffer(-0.5, join_style=2)   # the empty plots themselves (they lie among existing homes)
 walk = G['walk'].buffer(14)
 Z = []
 if GROUP == 'farmers':
@@ -49,6 +49,16 @@ if GROUP == 'defence':
     Z += [(grd(('clear', 'road')).buffer(4), 'SECURITY BAND', 'military', []), (grd(('buffer',)), 'CORNER KEPT EMPTY', 'green', []),
           (unary_union(S_(('military',))).buffer(10), 'GUARD POST', 'military', S_(('military',)))]
 Z = [(g, t, k, b) for g, t, k, b in Z if not g.is_empty]
+# one clean area per zone: close the gaps between its pieces (tracks, plot edges), and no two zones on top of each other
+# (smaller zones keep their ground, larger ones give it up)
+CLOSE = {'home': 2.0, 'money': 2.0, 'farm': 4.0, 'green': 4.0}
+Z = [(g.buffer(CLOSE.get(k, 2.0), join_style=2).buffer(-CLOSE.get(k, 2.0), join_style=2).buffer(0), t, k, b) for g, t, k, b in Z]
+_acc = None; _Z = []
+for g, t, k, b in sorted(Z, key=lambda z: z[0].area):
+    g2 = g if _acc is None else g.difference(_acc.buffer(0.5))
+    g2 = unary_union([q for q in polys(g2) if q.area > 60])
+    if not g2.is_empty: _Z.append((g2, t, k, b)); _acc = g2 if _acc is None else unary_union([_acc, g2])
+Z = sorted(_Z, key=lambda z: -z[0].area)
 
 # ---------------------------------------------------------------- view (north up)
 fit = unary_union([p for p in G['lots'] if p.distance(D['corner']) < 450] + [Q, G['station_sq'], G['school_plot'], chop.buffer(80)]).buffer(60)   # the same view in all five
@@ -117,15 +127,11 @@ else:
     # the base's fence: black with white dashes (the analysis style)
     stroke(D['fence'].intersection(V), INK, 4 * SS); dashed(D['fence'].intersection(V), WHITE + (255,), 2 * SS, 6, 6)
 
-# ---------------------------------------------------------------- zones: a soft glow, the zone, its buildings strong
-glow = Image.new('RGBA', big.size, (0, 0, 0, 0)); gd = ImageDraw.Draw(glow)
+# ---------------------------------------------------------------- zones: flat areas with a clear edge, nothing else (owner, 2 Dec 2026:
+# "no glow, just mark the areas")
 for g, t, k, b in Z:
-    for q in split(g.buffer(22)): gd.polygon([P(*c) for c in q.exterior.coords], fill=tuple(C[k]) + (70,))
-glow = glow.filter(ImageFilter.GaussianBlur(40 * SS / 2)); big.paste(glow, (0, 0), glow); d = ImageDraw.Draw(big, 'RGBA')
-for g, t, k, b in Z:
-    fill(g.buffer(8), mix(C[k], WHITE, 0.6), 90); fill(g, mix(C[k], WHITE, 0.45), 105)
-    for q in polys(g): d.line([P(*c) for c in q.exterior.coords], fill=tuple(mix(C[k], WHITE, 0.2)) + (200,), width=2)
-    for bb in b: fill(bb, C[k], 235)
+    fill(g, mix(C[k], WHITE, 0.3), 150)
+    for q in polys(g): d.line([P(*c) for c in q.exterior.coords] , fill=tuple(mix(C[k], DARK, 0.15)) + (255,), width=3 * SS, joint='curve')
 
 # ---------------------------------------------------------------- movement: grey arrows on the main roads, red walks to the metro
 def arrowhead(p_end, p_prev, col, size):
@@ -184,18 +190,27 @@ def label(g, text, col, size):
     if L.length < tot * 1.05:
         c = g.representative_point(); x, y = Pf(c.x, c.y); d.text((x, y), text, font=fnt('b', size), fill=col, anchor='mm', stroke_width=5, stroke_fill=WHITE); return
     top = min(range(len(pts)), key=lambda i: pts[i][1])                  # first try the top of the zone, then round its edge
-    t_top = L.project(Point(pts[top]))
-    for k in range(24):
-        t0 = (t_top + ((k + 1) // 2) * (1 if k % 2 else -1) * L.length / 24) % L.length
+    t_top = L.project(Point(pts[top])); cands = []
+    for k in range(48):
+        t0 = (t_top + ((k + 1) // 2) * (1 if k % 2 else -1) * L.length / 48) % L.length
         seg = [(p.x, p.y) for p in (L.interpolate((t0 + u) % L.length) for u in np.linspace(-tot / 2, tot / 2, 40))]
         if seg[-1][0] < seg[0][0]: seg = seg[::-1]
         bx = (min(p[0] for p in seg) - size * 0.6, min(p[1] for p in seg) - size * 0.6, max(p[0] for p in seg) + size * 0.6, max(p[1] for p in seg) + size * 0.6)
-        if bx[1] > 270 and bx[0] > 20 and bx[2] < W - 20 and bx[3] < H - 50 and all(bx[2] < q[0] or bx[0] > q[2] or bx[3] < q[1] or bx[1] > q[3] for q in PLACED): break
+        ok = bx[1] > 270 and bx[0] > 20 and bx[2] < W - 20 and bx[3] < H - 50 and all(bx[2] < q[0] or bx[0] > q[2] or bx[3] < q[1] or bx[1] > q[3] for q in PLACED)
+        ang = abs(math.degrees(math.atan2(seg[-1][1] - seg[0][1], seg[-1][0] - seg[0][0])))
+        straight = math.dist(seg[0], seg[-1]) / max(1.0, LineString(seg).length)
+        cands.append((ok, ang, seg, bx, straight))
+    pick = (next((c for c in cands if c[0] and c[1] <= 32 and c[4] > 0.97), None) or next((c for c in cands if c[0] and c[4] > 0.97), None)
+            or next((c for c in cands if c[0] and c[1] <= 32), None) or next((c for c in cands if c[0]), None) or cands[0])   # readable first: level, no bend
+    _, _, seg, bx, _ = pick
     PLACED.append(bx); text_on_path(text, seg, size, col)
 PLACED = [(W - 600, 0, W, 300)]
 for g, t, k, b in sorted(Z, key=lambda z: z[0].area): label(g, t, mix(C[k], DARK, 0.25), 50 if g.area > 20000 else 40)
 
-bp = Pf(441980, 4110180); d.text(bp, 'ARMILLA AIR BASE', font=fnt('b', 56), fill=(120, 120, 120), anchor='mm', stroke_width=6, stroke_fill=WHITE)
+from shapely.ops import polylabel
+_free = base.intersection(V.buffer(-260)).difference(unary_union([g for g, *_ in Z]).buffer(80))
+_free = max(polys(_free), key=lambda q: q.area) if not _free.is_empty else base.intersection(V)
+_lp = polylabel(_free, 5.0); bp = Pf(_lp.x, _lp.y); d.text(bp, 'ARMILLA AIR BASE', font=fnt('b', 56), fill=(120, 120, 120), anchor='mm', stroke_width=6, stroke_fill=WHITE)
 # ---------------------------------------------------------------- page
 d.text((70, 130), NAME[GROUP], font=fnt('b', 110), fill=ACC, anchor='ls', stroke_width=8, stroke_fill=WHITE)
 d.text((74, 196), 'ZONES AND MOVEMENT · THE WEST CORNER, LAS GABIAS · NORTH UP', font=fnt('b', 32), fill=G6, anchor='ls', stroke_width=5, stroke_fill=WHITE)
