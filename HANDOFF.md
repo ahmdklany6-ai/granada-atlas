@@ -1417,3 +1417,48 @@ the owner's drafts are never committed. One neutral base (black, white, light gr
   `map_spain_relief.py` (`PAGE=A1`: Spain about 1:1,852,000, the province about 1:300,000).
 - The slide versions (16:9) of the same maps keep their own frames and are unchanged by the A1 modes (checked pixel for pixel for
   the income and rent maps).
+
+### 42.5 Presentation work of 30 Nov – 1 Dec 2026 (16:9 slides, Granada 2076, Zona Norte, an animation)
+All in `tools/ex22_pages/`, presentation only (not on the site, not in the tests); outputs, fonts, downloads never committed.
+- **16:9 slides (3840 × 2160, no scale bar, no north arrow, key bottom left, English)**: `tourism_map.py` (`SLIDE=1`, `SLIDE_OY`),
+  `income_rent_map.py` (`NO_SCALE=1 FRAME=x0,y0,x1,y1`; the income classes always come from the reference frame, so slide and A1
+  sheet agree; `DUMP=<file.npz>` writes its layers and stops). A frame wider than the base plan fades to white at the sides: the
+  owner rejected that ("fill them, they must not be white") — build a wider plan first (frame `432440 4106200 458840 4121050`:
+  `osm_extra.py`, `dem_extend.py`, `city_frame_data.py`, `base_plan.py`, as in §42.4; about 11 GB of RAM, run it alone).
+- **Single maps**: `zoom_circle.py` (magnifier on the Albaicín; `FLOORS=1 FLOORS_IN=albaicin`, `ALH_DOT=0 ALH_NAME=0`),
+  `river_mark.py` (Genil and Darro in red, the vaulted Darro dashed), `history_growth.py RIVERS_RED=1`,
+  `city_decline_map.py` (`FILL_EDGE=1`, or `CITY_POLY=<ring.json>` made by `studio_outline.py` from the owner's Map Studio line).
+- **Granada 2076** (five topics + synthesis + board): `g2076_map.py <mobility|plans|base|growth|economy|environment|synthesis>`
+  (`ONLY=<key symbol>` draws one legend item alone), `g2076_board.py`. Layers traced from press images or plan sheets carry their
+  error in the key (VAU-5 ±300 m, POTAUG ORD-3 ±150 m, Ogíjares PGOM); company and press claims are labelled as such.
+- **Zona Norte**: `norte_map.py flood|power` (MITECO SNCZI flood zones and ARPSI; the power map shows only what sources report;
+  `KEY_SCALE`, `NO_INFO=1`), `info_block.py` (figures top right).
+- **"Where do people go?"**: `emcr_flows.py` counts moves between municipalities in INE's EMCR microdata (2023–2025: 4,343 people
+  from the city of Granada to the five towns, 3,401 back; Alhendín is named only from 2023, towns under 10,000 are blanked),
+  `van3d.py` renders the low-poly van, `moving_vans.py` the video (ffmpeg; GIF by palettegen). Start and end points inside a
+  municipality are schematic and the key says so.
+
+### 42.6 Scenario drawings (1 Dec 2026): five groups on the north edge, and the west corner where the metro arrives
+- **North edge, five groups** (farmers, residents, municipality, investor, Defence; programmes ours): `scen_location.py` (where
+  the drawings are), `section3d.py` (oblique slice with the rules as planes), `section_persp.py` (one-point section perspective
+  along Calle Santa Lucía, which points at Veleta/Mulhacén: 111° against 112°/109°), `scen_axon.py plan|section <group>` (the
+  owner's last version: bird's-eye 3D, the strip in full colour, the surroundings faded and never cut away; `sasaki_axon.py` is the
+  earlier try). Rules drawn: flight ceiling (RD 118/2019), the view plane to the Sierra Nevada (5.3°), Churriana PGOU 2015 MC1
+  (ground + 2) applied to the strip as OUR assumption (its own zoning is unread), street axes continued.
+- **Trees**: `tree_sprite.py` — the owner chose the leafy diagram trees of his references in varied greens (after asking for red,
+  grey and black only on these sheets); `TREE_TONE=green|red|olive|grey`.
+- **West corner** (owner's marks on the location map: a red rectangle over Las Gabias / Los Llanos, an orange shape over the
+  base's north-west corner; "deal with the train line and the stations, how people reach them, what could be there; more detail so a
+  home, a school and a public place differ; an option that builds on top of existing buildings, with heights; one drawing with
+  phases, one with details"):
+  `FRAME=440950,4109300,442450,4110900 SEC_A=441500,4110700 STRIP_PTS=441700,4110450 OUT=data/ex22/frame_NW.json` with
+  `tools/build_ex22_frame.py` (needs CATASTRO, CP_DIR, KMZ_DIR) → `west_design.py` (data + design geometry + every number; run it
+  alone for a check over the PNOA orthophoto) → `axo.py` (drawing kit: façades by use, added floors, market roof, trees, arrows,
+  tags) → `west_plan.py detail|phases` (`PALETTE=red`: no blue school, no sand squares).
+  What it rests on: the Prolongación Sur's stops La Gloria, Los Chopos, Las Gabias (Junta de Andalucía; the track and the terminus
+  from OSM); 500 m around a stop, the Junta's own measure; Catastro parcels without a building, checked on the orthophoto.
+  HONESTY, written on the sheets: the Los Chopos stop's position is NOT published (placed where the track meets the Vial del
+  Machuchón, ±100 m); "floors added up to the street's own height" is our rule, Las Gabias's ordinance is unread; the row houses are
+  denser than the detached villas around them (said in the caption); the school rests only on the atlas's OSM facility layer
+  ("nearest school mapped about 1 km away, the map may be incomplete"); the corner quarter is "only if the base opens"; the
+  flight ceiling is 74–98 m here and does not bind; trees inside existing parks are schematic.
