@@ -109,17 +109,23 @@ def build(D, G, group):
         grove = strip(-30, 345, 170, 262).intersection(Q).difference(unary_union([l.buffer(3) for l in streets_ns]))
         R['grounds'].append((grove, 'orchard_ground'))
         R['trees'] += [(x, y, 1.9, 'olive') for x, y in grid_pts(grove, 7.0, ang_e, 2.5, 0.6, 2)]
-        hub = [strip(150, 186, 18, 34), strip(192, 222, 18, 32)]
-        R['solids'] += [dict(g=h.intersection(Q), z0=0, z1=6.5, kind='farm', gable=True, shop=False) for h in hub]
-        R['grounds'].append((strip(140, 232, 12, 50).intersection(Q).difference(unary_union(hub).buffer(1)), 'sand'))
-        # the station plot: a farmers' market under a light roof where the metro brings buyers
-        sq = G['station_sq']; R['grounds'].append((sq, 'square'))
-        c = sq.centroid; mk = affinity.rotate(box(c.x - 20, c.y - 7, c.x + 20, c.y + 7), -20, origin=(c.x, c.y)).intersection(sq.buffer(-3))
-        R['solids'].append(dict(g=mk, z0=0, z1=5.0, kind='canopy', gable=False, shop=False))
+        # NNSS Las Gabias (farm buildings): at most 0.5 % of the farm, 20 m from every edge, 2 floors / 7 m -> one shared shed of 470 m²
+        shed_area = 0.005 * Q.area; L_ = 32.0; hub = [strip(160, 160 + L_, 24, 24 + shed_area / L_)]
+        R['solids'] += [dict(g=h.intersection(Q), z0=0, z1=7.0, kind='farm', gable=True, shop=False) for h in hub]
+        R['grounds'].append((strip(150, 202, 20, 46).intersection(Q).difference(unary_union(hub).buffer(1)), 'sand'))
+        R['grounds'].append((strip(-30, 140, 14, 70).intersection(Q).buffer(-0.8), 'allot'))      # allotments along the road, next to the homes
+        R['notes']['shed_m2'] = round(shed_area)
+        # the station plot: rural land -> a market of demountable stalls (3 x 3 m) in two rows on a 6 m aisle, no building
+        sq = G['station_sq']; R['grounds'].append((sq, 'square')); c = sq.centroid; ang = math.radians(-20)
+        for row in (-4.5, 4.5):
+            for k in range(-7, 8):
+                st = affinity.rotate(box(c.x + k * 3.4 - 1.5, c.y + row - 1.5, c.x + k * 3.4 + 1.5, c.y + row + 1.5), -20, origin=(c.x, c.y))
+                if sq.buffer(-1).contains(st): R['solids'].append(dict(g=st, z0=0, z1=2.6, kind='kiosk', gable=False, shop=False))
         R['people'] += rand_pts(sq, 18, 5)
         # the Vega that is there: kept and farmed (OSM farmland), the fence line as a farm track
         R['keep'] |= {'vega'}
         R['lines'].append((G['new_fence'], 'track'))
+        R['trees'] += [(p.x, p.y, 1.8, 'green') for l in lines_of(G['new_fence']) for p in (l.interpolate(t) for t in np.arange(3, l.length, 5))]   # a hedgerow on the old fence line
         R['arrows'].append(([W_(160, 300), W_(160, 230), W_(160, 150)], 'THE VEGA COMES BACK'))
     if group == 'residents':
         # what the neighbours lack: a school, a park with sport, short safe walks to the metro; their homes' scale kept
@@ -148,9 +154,7 @@ def build(D, G, group):
         # the town's plan: finish the planned urban land as the ordinance says, public facilities, the metro link and the station square;
         # on the base corner (if released) a general system: park and facilities, homes only along the road
         R['keep'] |= {'walk', 'station', 'school', 'infill_as_zoned'}
-        R['solids'] += villas_on([p for p in G['lots'] if p.area < 600], D)
-        rows = [b for b in G['infill'] if b['g'].area >= 260]
-        R['solids'] += [dict(g=b['g'], z0=0, z1=b['fl'] * 3.0, kind='home', gable=False, shop=False) for b in rows if any(b['g'].intersects(p) for p in G['lots'] if p.area >= 600)]
+        R['solids'] += villas_on(G['lots'], D)                               # NNSS 55.4 Residencial A: detached, 2 floors, 7 m, 0.40 m²/m²
         front = [b for b in G['corner_blocks'] if b['shop']]
         R['solids'] += [dict(g=b['g'], z0=0, z1=b['fl'] * 3.0 + 0.6, kind='home', gable=False, shop=True) for b in front]
         hall = strip(150, 205, 60, 92).intersection(Q); hc = strip(222, 262, 64, 88).intersection(Q)

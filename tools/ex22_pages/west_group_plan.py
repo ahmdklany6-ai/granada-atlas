@@ -67,17 +67,20 @@ ax = Axo(W, H, FIT, az=30, el=36, box_px=(140, 470, 3700, 1980), ss=2, zfit=12)
 V = ax.view(); FR = D['FR'].intersection(V)
 
 # ---------------------------------------------------------------- the city as it is, pale grey (nothing cut: the edges fade at the end)
-ax.fill(FR, (250, 250, 249))
+import subprocess as _sp      # the atlas's own base map colours (js/palette.js basemap), as on the website
+_BM = json.loads(_sp.check_output(['node', '-e', "console.log(JSON.stringify(require('./js/palette.js').basemap))"], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
+BM = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for k, v in _BM.items() if v.startswith('#')}
+ax.fill(FR, BM['land'])
 for g, lu in D['landuse']:
-    if lu in ('farmland', 'orchard', 'meadow', 'grass') and g.intersects(V): ax.fill(g, (241, 240, 230) if GROUP != 'farmers' else (232, 230, 205))
-ax.fill(base.intersection(V), G1)
+    if lu in ('farmland', 'orchard', 'meadow', 'grass') and g.intersects(V): ax.fill(g, BM['agri'] if lu != 'grass' else BM['green'])
+ax.fill(base.intersection(V), BM['block'])
 for g, nm in D['parks']:
-    if g.intersects(V): ax.fill(g, mix(LAWN, PAPER, 0.25)); ax.dots(g, LAWN_D, 2.0, 1.0, seed=3)
+    if g.intersects(V): ax.fill(g, BM['green']); ax.dots(g, LAWN_D, 2.0, 1.0, seed=3)
 for g, w in D['water']:
-    if g.intersects(V): ax.fill(g.buffer({'river': 3.2, 'stream': 1.4}.get(w.get('ww'), 0.8), cap_style=2).intersection(FR), mix(WATER, PAPER, 0.2))
-for g, s in D['streets']:
+    if g.intersects(V): ax.fill(g.buffer({'river': 3.2, 'stream': 1.4}.get(w.get('ww'), 0.8), cap_style=2).intersection(FR), BM['water'], BM['waterLine'], 0.6)
+for g, s_ in D['streets']:
     if g.intersects(V):
-        hw = s.get('hw'); ax.fill(g.buffer(wd.WID.get(hw, 6) / 2, cap_style=2).intersection(FR), (236, 236, 235), G3, 0.4)
+        hw = s_.get('hw'); ax.fill(g.buffer(wd.WID.get(hw, 6) / 2, cap_style=2).intersection(FR), BM['road'], BM['casingMajor'] if hw in wg.CAR else BM['casing'], 0.7)
 for g, b in D['blds']:
     if g.intersects(V): ax.solid(g, 0, (b.get('lv') or 1) * 3.0, 'ex', fade=0.15, detail=False)
 fence_keep = D['fence'] if GROUP == 'defence' else D['fence'].difference(Q.buffer(4))
@@ -113,7 +116,7 @@ for g, k in R['grounds']:
 for g, k in R['lines']:
     for l in wg.lines_of(g):
         if k == 'acequia': ax.stroke(l, mix(WATER, BLUE_D, 0.25), 1.6, 0.03)
-        elif k == 'track': ax.fill(l.buffer(2.0, cap_style=2), (232, 226, 198), KHAKI, 0.4)
+        elif k == 'track': ax.fill(l.buffer(1.5, cap_style=2), (232, 226, 198), KHAKI, 0.4)
         elif k == 'street': ax.fill(l.buffer(5.0, cap_style=2).intersection(Q.buffer(2)) if l.intersects(Q) else l.buffer(5.0, cap_style=2), (236, 236, 235), G4, 0.5); ax.stroke(l, WHITE, 0.8, 0.02, (3, 4.5))
         elif k == 'fence_old': ax.stroke(l, SAND, 3.4, 0.04)
         elif k == 'fence_inner':
@@ -241,8 +244,9 @@ if GROUP == 'farmers':
     T((*W_(60, 90), 0), 'FIELDS', '%s m²' % f"{int(round(fl.area, -1)):,}", 'tree', 'top', col=OLIVE_M)
     T((*W_(40, 12), 0), 'ACEQUIA', None, 'water', 'bottom', col=BLUE_D)
     gr = [g for g, k in R['grounds'] if k == 'orchard_ground'][0]; T(at(gr), 'OLIVE GROVE', m2(gr), 'tree', 'bottom', col=OLIVE_M)
-    h = sols('farm'); T(at(h[0]['g'], 6.5), 'FARM STORE · 6.5 m', '%s m²' % f"{int(round(sum(s['g'].area for s in h), -1)):,}", 'home', 'top', col=OLIVE_M)
-    T(at(G['station_sq'], 5.0), "FARMERS' MARKET", m2(G['station_sq']), 'market', 'top', col=OLIVE_M)
+    h = sols('farm'); T(at(h[0]['g'], 7.0), 'FARM SHED · 7 m', '%s m²' % f"{int(round(sum(s['g'].area for s in h), -1)):,}", 'home', 'top', col=OLIVE_M)
+    T(at(G['station_sq'], 2.6), "MARKET STALLS", 'no building', 'market', 'top', col=OLIVE_M)
+    al = [g for g, k in R['grounds'] if k == 'allot'][0]; T(at(al), 'ALLOTMENTS', m2(al), 'tree', 'bottom', col=OLIVE_M)
 if GROUP == 'residents':
     T(at(Q, 0), 'PARK', m2(Q), 'tree', 'bottom', col=OLIVE_M)
     pt = [g for g, k in R['grounds'] if k == 'pitch'][0]; T(at(pt), 'PITCH + COURTS', None, 'square', 'top')
@@ -257,7 +261,7 @@ if GROUP == 'municipality':
     sh = [s for s in R['solids'] if s.get('shop')]
     if sh: T(at(sh[0]['g'], sh[0]['z1']), 'HOMES + SHOPS · 4 FLOORS', None, 'home', 'bottom')
     pk = [g for g, k in R['grounds'] if k == 'lawn'][0]; T(at(pk), 'PARK', m2(pk), 'tree', 'bottom', col=OLIVE_M)
-    v = sols('villa'); T(at(v[len(v) // 2]['g'], 8.6), 'HOMES AS ZONED', None, 'home', 'top')
+    v = sols('villa'); T(at(v[len(v) // 2]['g'], 8.6), 'HOUSES AS ZONED · 2 FLOORS', '%d detached houses' % len(v), 'home', 'top')
     T(at(G['school'][0]['g'], 7.6), 'SCHOOL · 2 FLOORS', m2(G['school_plot']), 'school', 'top', col=BLUE_D)
 if GROUP == 'investor':
     st_ = [s for s in R['solids'] if s.get('shop') and s['g'].distance(G['station_sq']) < 1]
@@ -315,11 +319,26 @@ if st.get('n'): mv.append(('New buildings within 500 m walk of a stop', '%d %% (
 
 # ---------------------------------------------------------------- page: the group's name, its building rules, nothing else
 NAME = {'farmers': 'FARMERS', 'residents': 'RESIDENTS', 'municipality': 'MUNICIPALITY', 'investor': 'INVESTORS', 'defence': 'MINISTRY OF DEFENCE'}
-SHORT = {'farmers': ['Station plot is protected farmland (PEPMF AG-VG): an open market roof only', 'The corner goes back to farming', 'The empty plots stay as they are'],
-         'residents': ['Houses of 2 floors: the height of the street', 'School on urban land (8,860 m²)', 'Station plot stays open: protected farmland', 'BREAKS: the corner is Defence land'],
-         'municipality': ['Empty plots built as zoned: 87 % urban, 13 % sector PP-6', 'Station plot stays open: protected farmland', 'Corner: park and public buildings, homes only on the road', 'BREAKS: the corner is Defence land'],
-         'investor': ['BREAKS: 5 floors on protected farmland (station plot)', 'BREAKS: flats on the school plot — no school', 'BREAKS: +1 floor above the street', 'Heights stay under the flight ceiling (74–98 m)'],
-         'defence': ['The fence and the corner are kept: Defence land', '6 m clear zone and a patrol road inside the fence (schematic)', 'Outside the fence nothing changes']}
+SHORT = {   # checked against the sources (research of 2 Dec 2026, every quote opened at its page); "BREAKS" = against a plan in force
+    'farmers': ['The Vega stays farmland: build on urban land first (POTAUG 3.39)',
+                'One farm shed: ≤ 0.5 % of the farm, 20 m from the edges, ≤ 7 m (NNSS)',
+                'Station plot is rural land: market stalls only, no building',
+                'BREAKS: POTAUG 4.27 plans homes and services on the corner'],
+    'residents': ['Detached houses: 2 floors, 7 m, 0.40 m²/m² (NNSS 55.4)',
+                  'School on urban land (8,860 m²)',
+                  'No car park at the stop: park-and-ride is at La Gloria',
+                  'BREAKS: POTAUG 4.27 plans homes and services on the corner'],
+    'municipality': ['Empty plots as zoned: detached houses, 2 floors, 7 m (NNSS 55.4)',
+                     '30 % protected housing; 10 % green and 5 % facilities ceded',
+                     'Public buildings: ≤ 3 floors, 12 m (NNSS)',
+                     'Corner, if released: homes, services, facilities (POTAUG 4.27)'],
+    'investor': ['BREAKS: 5 floors on rural land — needs a new general plan (LISTA)',
+                 'BREAKS: flats on the school plot — no school',
+                 'BREAKS: 0.40 → ≈ 1.30 m²/m² near the stop — a plan change, 10 % ceded (LISTA 27–28)',
+                 'Corner as a new quarter: fits POTAUG 4.27, if released'],
+    'defence': ['Nothing built near the base without Defence\'s prior OK (RD 118/2019)',
+                'Close security zone 300 m; on the north it ends at the road (Orden 169/1981)',
+                'Until planned, the corner allows only farming (POTAUG 4.30)']}
 d.rectangle([0, 0, W, 420], fill=PAPER + (235,))
 for i in range(60): d.line([(0, 420 + i), (W, 420 + i)], fill=PAPER + (int(235 * (1 - i / 60)),))
 d.text((70, 130), NAME[GROUP], font=fnt('b', 110), fill=ACCENT, anchor='ls')

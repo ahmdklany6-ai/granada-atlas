@@ -21,11 +21,12 @@ for i, g in enumerate(GR):
     img.paste(im, (X(i), 250)); d.rectangle([X(i), 250, X(i) + 660, 250 + im.height], outline=G3, width=2)
     d.rectangle([X(i), 220, X(i) + 660, 250], fill=ACC[g]); d.text((X(i) + 14, 236), NAME[g], font=fnt('b', 26), fill=WHITE, anchor='lm')
 y = 250 + 284 + 70
-PIECES = [('Station plot · 2,300 m²\nrural land, PEPMF AG-VG', ["farmers' market roof", 'station square', 'station square', '5 floors + shops\n(plan change)', 'left empty']),
+PIECES = [('Station plot · 2,300 m²\nrural land', ['market stalls\n(no building)', 'station square', 'station square', '5 floors + shops\n(plan change)', 'left empty']),
           ('School plot · 8,860 m²\nurban land', ['left as it is', 'school, 2 floors', 'school, 2 floors', 'flats, 4 floors\n(no school)', 'left empty']),
-          ('122 empty plots · 72,400 m²\n87 % urban, 13 % PP-6', ['left as they are', '2-floor houses', 'houses + rows as zoned', 'rows, +1 floor', 'left empty']),
+          ('122 empty plots · 72,400 m²\n87 % urban, 13 % PP-6', ['left as they are', '2-floor houses', 'detached houses\nas zoned', 'rows, +1 floor', 'left empty']),
           ('96 low homes near the stops', ['as they are', 'as they are', 'as they are', '+1–2 floors added', 'as they are']),
-          ('Corner of the base · 93,940 m²\nDefence land', ['fields, acequias,\nolive grove, farm hub', 'park, pitch, courts,\nplayground', 'park, sports hall,\nhealth centre, homes on road', 'new quarter,\n4–5 floors', 'kept empty,\nsecurity band']),
+          ('Corner of the base · 93,940 m²\nDefence land', ['fields, allotments,\nolive grove, one shed', 'park, pitch, courts,\nplayground', 'park, sports hall,\nhealth centre, homes on road', 'new quarter,\n4–5 floors', 'kept empty,\nsecurity band']),
+          ('POTAUG 4.27 for the corner\nhomes, services, facilities', ['against it', 'against it', 'follows it', 'follows it', 'not yet: 4.30\n(farming only)']),
           ('Fence', ['becomes a farm track', 'becomes a path', 'moved back', 'moved back', 'kept + inner fence'])]
 def f(v): return f"{int(round(v, -1)):,}"
 NUM = [('Homes (estimate)', lambda j: '≈ %d' % j['homes'] if j['homes'] else '—'),
@@ -43,7 +44,7 @@ for k, (piece, cells) in enumerate(PIECES):
     if k % 2 == 0: d.rectangle([60, y, W - 60, y + rh], fill=(240, 238, 235))
     for li, t in enumerate(piece.split('\n')): d.text((74, y + 38 + li * 34), t, font=fnt('b' if li == 0 else 'r', 28 if li == 0 else 24), fill=INK if li == 0 else G6, anchor='ls')
     for i, c in enumerate(cells):
-        bad = 'plan change' in c or 'no school' in c
+        bad = 'plan change' in c or 'no school' in c or 'against' in c
         for li, t in enumerate(c.split('\n')): d.text((X(i) + 230, y + 38 + li * 34), t, font=fnt('b' if bad else 'r', 28), fill=RED if bad else INK, anchor='ls')
     y += rh
 y += 60; d.text((70, y), 'NUMBERS, COMPUTED FROM EACH PLAN', font=fnt('b', 32), fill=RED, anchor='ls'); y += 24

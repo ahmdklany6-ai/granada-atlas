@@ -29,14 +29,15 @@ lots = unary_union([p.buffer(6) for p in G['lots']]).buffer(-3)
 walk = G['walk'].buffer(14)
 Z = []
 if GROUP == 'farmers':
-    Z += [(grd(('fields', 'fields_alt')), 'FIELDS · ACEQUIAS', 'farm', []), (grd(('orchard_ground',)), 'OLIVE GROVE', 'green', []),
-          (unary_union(S_(('farm',))).buffer(14), 'FARM HUB', 'farm', S_(('farm',))), (G['station_sq'].buffer(6), "FARMERS' MARKET", 'square', S_(('canopy',)))]
+    Z += [(grd(('fields', 'fields_alt')).difference(grd(('allot',))), 'FIELDS · ACEQUIAS', 'farm', []), (grd(('orchard_ground',)), 'OLIVE GROVE', 'green', []),
+          (unary_union(S_(('farm',))).buffer(14), 'FARM SHED', 'farm', S_(('farm',))), (grd(('allot',)), 'ALLOTMENTS', 'green', []),
+          (G['station_sq'].buffer(6), 'MARKET STALLS', 'square', S_(('kiosk',)))]
 if GROUP == 'residents':
     Z += [(lots, 'HOUSES · 2 FLOORS', 'home', S_(('villa',))), (G['school_plot'].buffer(4), 'SCHOOL', 'school', [s['g'] for s in G['school']]),
           (Q, 'PARK FOR LOS LLANOS', 'green', []), (G['station_sq'].buffer(6), 'STATION SQUARE', 'square', []), (walk, 'METRO WALK', 'walk', [])]
 if GROUP == 'municipality':
     pub = unary_union(S_(('public',))).buffer(16); front = unary_union([s['g'] for s in R['solids'] if s.get('shop')]).buffer(10)
-    Z += [(lots, 'HOMES AS ZONED', 'home', S_(('villa', 'home'))), (G['school_plot'].buffer(4), 'SCHOOL', 'school', [s['g'] for s in G['school']]),
+    Z += [(lots, 'HOUSES AS ZONED', 'home', S_(('villa',))), (G['school_plot'].buffer(4), 'SCHOOL', 'school', [s['g'] for s in G['school']]),
           (grd(('lawn', 'pitch')).difference(pub).difference(front), 'PARK', 'green', []), (pub, 'PUBLIC FACILITIES', 'public', S_(('public',))),
           (front, 'HOMES + SHOPS', 'home', []), (G['corner_square'].buffer(4), 'MARKET SQUARE', 'square', []), (walk, 'METRO WALK', 'walk', [])]
 if GROUP == 'investor':
@@ -60,7 +61,7 @@ ox, oy = W / 2, H / 2
 P = lambda x, y: ((ox + (x - cx) * s) * SS, (oy - (y - cy) * s) * SS)
 Pf = lambda x, y: (ox + (x - cx) * s, oy - (y - cy) * s)
 V = box(cx - (W / 2) / s, cy - (H - oy) / s, cx + (W / 2) / s, cy + oy / s)
-big = Image.new('RGB', (W * SS, H * SS), (250, 250, 249)); d = ImageDraw.Draw(big, 'RGBA')
+big = Image.new('RGB', (W * SS, H * SS), (244, 243, 238)); d = ImageDraw.Draw(big, 'RGBA')
 px = lambda m: max(1, int(m * s * SS))
 def split(g, step=40.0):
     """polygons with holes (a band round the base) cut into tiles without holes, so a fill does not cover the hole"""
@@ -74,7 +75,7 @@ def split(g, step=40.0):
 def fill(g, col, a=255, outline=None, w=1):
     for q in split(g):
         d.polygon([P(*c) for c in q.exterior.coords], fill=tuple(col) + (a,), outline=outline, width=w)
-        for h in q.interiors: d.polygon([P(*c) for c in h.coords], fill=(250, 250, 249, a))
+        pass
 def stroke(g, col, w, a=255):
     for l in lines(g) + [q.exterior for q in polys(g)]: d.line([P(*c) for c in l.coords], fill=tuple(col) + (a,), width=w, joint='curve')
 def dashed(g, col, w, on=10, off=7):
@@ -83,20 +84,32 @@ def dashed(g, col, w, on=10, off=7):
         while t < l.length:
             a, b = l.interpolate(t), l.interpolate(min(l.length, t + on)); d.line([P(a.x, a.y), P(b.x, b.y)], fill=col, width=w); t += on + off
 
-# ---------------------------------------------------------------- the grey plan
+# ---------------------------------------------------------------- the atlas's own base map (js/palette.js basemap: land, farmland, green,
+# water, buildings, white streets with a casing, rail), as on the website (owner, 2 Dec 2026: "use our base map")
+import json as _j, subprocess as _sp
+_BM = _j.loads(_sp.check_output(['node', '-e', "console.log(JSON.stringify(require('./js/palette.js').basemap))"], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
+hx = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)); BM = {k: hx(v) for k, v in _BM.items() if v.startswith('#')}
+fill(V, BM['land'])
 for g, lu in D['landuse']:
-    if lu in ('farmland', 'orchard', 'meadow', 'grass') and g.intersects(V): fill(g, (238, 238, 232))
-fill(base.intersection(V), (241, 241, 240))
+    if lu in ('farmland', 'orchard', 'meadow') and g.intersects(V): fill(g, BM['agri'])
+    elif lu in ('grass', 'recreation_ground') and g.intersects(V): fill(g, BM['green'])
+fill(base.intersection(V), BM['block'])
 for g, nm in D['parks']:
-    if g.intersects(V): fill(g, (226, 230, 220))
-for g, sd in D['streets']:
-    if g.intersects(V): stroke(g.intersection(V.buffer(50)), (216, 216, 216), px(wd.WID.get(sd.get('hw'), 6)))
-for g, b in D['blds']:
-    if g.intersects(V): fill(g, (226, 226, 226), 255, (205, 205, 205, 255), 1)
+    if g.intersects(V): fill(g, BM['green'])
 for g, w_ in D['water']:
-    if g.intersects(V) and w_.get('ww') == 'river': stroke(g, TEAL, px(7))
-dashed(D['fence'].intersection(V), (110, 110, 110, 255), 3 * SS // 2 + 1)
-tr = D['track']; stroke(tr, (150, 150, 150), px(5)); dashed(tr, (250, 250, 249, 255), 2, 4, 4)
+    if g.intersects(V): stroke(g, BM['water'], px({'river': 7, 'stream': 3}.get(w_.get('ww'), 2))); stroke(g, BM['waterLine'], max(2, px(1)))
+MAJ = ('primary', 'secondary', 'tertiary', 'trunk')
+for pass_ in ('casing', 'road'):
+    for g, sd in D['streets']:
+        if not g.intersects(V): continue
+        hw = sd.get('hw'); wdt = px(wd.WID.get(hw, 6)); gg = g.intersection(V.buffer(50))
+        if pass_ == 'casing': stroke(gg, BM['casingMajor'] if hw in MAJ else BM['casing'], wdt + 3 * SS)
+        else: stroke(gg, BM['road'], wdt)
+for g, b in D['blds']:
+    if g.intersects(V): fill(g, BM['bld'], 255, BM['bldLine'] + (255,), 1)
+tr = D['track']; stroke(tr, BM['rail'], px(3.5)); dashed(tr, BM['land'] + (255,), 2, 4, 4)
+# the base's fence: black with white dashes (the analysis style)
+stroke(D['fence'].intersection(V), INK, 4 * SS); dashed(D['fence'].intersection(V), WHITE + (255,), 2 * SS, 6, 6)
 
 # ---------------------------------------------------------------- zones: a soft glow, the zone, its buildings strong
 glow = Image.new('RGBA', big.size, (0, 0, 0, 0)); gd = ImageDraw.Draw(glow)
