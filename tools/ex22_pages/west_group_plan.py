@@ -63,7 +63,7 @@ GROUND = {'fields': (229, 226, 196), 'fields_alt': (214, 216, 180), 'orchard_gro
           'clear': G2, 'road': G3, 'buffer': mix(LAWN, PAPER, 0.3), 'allot': (214, 216, 180), 'grove': LAWN}
 FIT = unary_union([G['station_sq'], G['school_plot'], Q, unary_union([p for p in G['lots'] if p.distance(D['corner']) < 420])])
 
-ax = Axo(W, H, FIT, az=30, el=36, box_px=(160, 420, 3680, 1640), ss=2, zfit=12)
+ax = Axo(W, H, FIT, az=30, el=36, box_px=(140, 470, 3700, 1980), ss=2, zfit=12)
 V = ax.view(); FR = D['FR'].intersection(V)
 
 # ---------------------------------------------------------------- the city as it is, pale grey (nothing cut: the edges fade at the end)
@@ -135,6 +135,49 @@ if 'add' in keep:
 for s in R['solids']:
     ax.solid(s['g'], s['z0'], s['z1'], s['kind'], shop=s.get('shop', False), gable=(2.6 if s['kind'] == 'villa' else 2.2) if s.get('gable') else 0.0,
              fade=0.15 if s['kind'] == 'ghost' else 0.0, cast=s['kind'] != 'ghost')
+
+# ---------------------------------------------------------------- access: a door on every new building, passages between buildings,
+# entries / exits where the plan's streets, paths and tracks meet the roads (door positions schematic: the side facing the nearest way)
+from shapely.strtree import STRtree
+from shapely.ops import nearest_points
+WAYS = unary_union([g for g, s_ in D['streets'] if g.intersects(V)] + [l for g, k in R['lines'] if k in ('street', 'path', 'track') for l in wg.lines_of(g)]
+                   + ([G['walk']] if 'walk' in keep else []))
+ACC_KINDS = ('home', 'villa', 'public', 'school', 'school_hall', 'farm', 'kiosk')
+B_ = [s['g'] for s in R['solids'] if s['kind'] in ACC_KINDS] + ([s['g'] for s in G['school']] if 'school' in keep else [])
+B_ = [q for g in B_ for q in polys(g) if q.area > 20]
+doors, links = [], []
+for b in B_:
+    e = b.exterior; p_b, p_w = nearest_points(e, WAYS); dist0 = p_b.distance(p_w)
+    if dist0 > 60: continue
+    n = max(1, min(4, int(max(math.dist(*list(b.minimum_rotated_rectangle.exterior.coords)[k:k + 2]) for k in range(2)) // 30)))
+    cand = [e.interpolate(t) for t in np.arange(0, e.length, 1.5)]
+    cand = sorted([c for c in cand if c.distance(WAYS) < dist0 + 2.5], key=lambda c: e.project(c))
+    pick = [cand[int(i)] for i in np.linspace(0, len(cand) - 1, n)] if len(cand) >= n else [p_b]
+    for c in pick:
+        w_ = nearest_points(c, WAYS)[1]; doors.append((c.x, c.y))
+        if c.distance(w_) > 1.5: links.append(LineString([(c.x, c.y), (w_.x, w_.y)]))
+# passages: the open gap between two neighbouring buildings (3–16 m apart), drawn along the gap
+tree_ = STRtree(B_); passes = []; Bu = unary_union([b.buffer(0.6) for b in B_])
+for i, b in enumerate(B_):
+    for j in tree_.query(b.buffer(16)):
+        if j <= i: continue
+        a, c = nearest_points(b, B_[j]); gap = a.distance(c)
+        if not (3.0 <= gap <= 16.0): continue
+        m = ((a.x + c.x) / 2, (a.y + c.y) / 2); ux, uy = (c.x - a.x) / gap, (c.y - a.y) / gap
+        seg = LineString([(m[0] - uy * 14, m[1] + ux * 14), (m[0] + uy * 14, m[1] - ux * 14)]).difference(Bu)
+        seg = [q for q in wg.lines_of(seg) if q.distance(Point(m)) < 0.5 and q.length > 4]
+        if seg and all(seg[0].distance(q) > 4 for q in passes): passes.append(seg[0])
+# entries / exits of the plan: where its own streets (cars + people) and paths / tracks (people) meet the roads around
+ROADS = unary_union([g for g, s_ in D['streets'] if s_.get('hw') not in ('footway', 'path', 'cycleway', 'steps', 'pedestrian', 'track') and g.intersects(V)])
+gates = []
+for g, k in R['lines']:
+    if k not in ('street', 'path', 'track'): continue
+    for l in wg.lines_of(g):
+        for e in (Point(l.coords[0]), Point(l.coords[-1])):
+            if e.distance(ROADS) < 9 and all(math.dist((e.x, e.y), q[:2]) > 15 for q in gates): gates.append((e.x, e.y, 'car' if k == 'street' else 'walk'))
+for l in links: ax.stroke(l, WHITE, 3.2, 0.05); ax.stroke(l, RED, 1.3, 0.06)
+for l in passes: ax.stroke(l, WHITE, 4.0, 0.06); ax.stroke(l, RED, 1.8, 0.07, (2.6, 1.6))
+for x, y in doors: ax.fill(Point(x, y).buffer(1.6), RED, WHITE, 0.8, 0.08); ax.post(x, y, 3.2, RED, 1.6, 1.4)
 for x, y, r, tone in R['trees']: ax.tree(x, y, r, tone)
 for x, y in R['people']: ax.person(x, y, BLUE_K if rng.random() < 0.7 else RDK)
 for x, y, h, k in R['posts']: ax.post(x, y, h, INK, 1.0, 0.8)
@@ -164,7 +207,6 @@ for on, (pth, L_, sn) in routes.items():
 for c in M['crossings']: ax.ring(c, 11, BLUE_M, 0.1, None, 120); ax.ring(c, 4.0, BLUE_K, 0.1, None, 255)
 for p in (chop, term): ax.ring((p.x, p.y), 16, BLUE_M, 0.1, None, 90)
 ax.flush()
-for pts, lab in R['arrows']: ax.arrow(pts, ACCENT, 7, 18, 0.4, 70, 200)
 img = ax.finish(); ax.vignette(60, 40); img = ax.img; d = ax.df
 
 # words on the ground
@@ -172,11 +214,17 @@ O, E_, S_ = np.array([441481.0, 4110337.0]), wg.E, wg.S
 ax.ground_text('CARRETERA DE GABIA', tuple(O + E_ * 150 + S_ * (-8)), tuple(O + E_ * 330 + S_ * (-8)), 24, G6, PAPER)
 ax.ground_text('ARMILLA AIR BASE', tuple(O + E_ * 420 + S_ * 160), tuple(O + E_ * 420 + S_ * 30), 40, G5, None, spacing=0.12)
 ax.ground_text('LOS LLANOS', (441560, 4110700), (441700, 4110740), 34, G5, None, spacing=0.12)
-for pts, lab in R['arrows']: ax.ground_text(lab, pts[0], pts[-1], 30, ACCENT, WHITE, dy=-34)
+# entries / exits
+for x_, y_, k in gates:
+    x, y = ax.Pf(x_, y_, 0)
+    if not (60 < x < W - 60 and 440 < y < 2060): continue
+    col = DARK if k == 'car' else RED; d.ellipse([x - 21, y - 21, x + 21, y + 21], fill=col, outline=WHITE, width=4)
+    d.line([(x - 9, y - 4), (x + 9, y - 4)], fill=WHITE, width=3); d.polygon([(x + 11, y - 4), (x + 5, y - 9), (x + 5, y + 1)], fill=WHITE)
+    d.line([(x - 9, y + 5), (x + 9, y + 5)], fill=WHITE, width=3); d.polygon([(x - 11, y + 5), (x - 5, y), (x - 5, y + 10)], fill=WHITE)
 # metro pins
 for nm, p in (('LOS CHOPOS STOP (position approx.)', chop), ('LAS GABIAS TERMINUS', term)):
     x, y = ax.Pf(p.x, p.y, 0)
-    if not (60 < x < W - 300 and 380 < y < 1640): continue
+    if not (60 < x < W - 300 and 420 < y < 2060): continue
     d.ellipse([x - 17, y - 58, x + 17, y - 24], fill=RDK); d.polygon([(x - 11, y - 32), (x + 11, y - 32), (x, y - 6)], fill=RDK)
     d.rectangle([x - 7, y - 49, x + 7, y - 36], outline=WHITE, width=3)
     d.text((x + 24, y - 40), nm, font=fnt('b', 24), fill=RDK, anchor='lm', stroke_width=4, stroke_fill=PAPER)
@@ -188,43 +236,43 @@ def m2(g): return f"{int(round(g.area, -1)):,} m²"
 sols = lambda kind: [s for s in R['solids'] if s['kind'] == kind]
 if GROUP == 'farmers':
     fl = unary_union([g for g, k in R['grounds'] if k in ('fields', 'fields_alt')])
-    T((*W_(60, 90), 0), 'FIELDS BETWEEN FARM TRACKS', '%s m² · strips 24 m wide on the lines of Los Llanos\'s streets' % f"{int(round(fl.area, -1)):,}", 'tree', 'top', col=OLIVE_M)
-    T((*W_(40, 12), 0), 'ACEQUIA ALONG EVERY TRACK', 'irrigation channel (schematic)', 'water', 'bottom', col=BLUE_D)
-    gr = [g for g, k in R['grounds'] if k == 'orchard_ground'][0]; T(at(gr), 'OLIVE GROVE', '%s · trees 7 m apart' % m2(gr), 'tree', 'bottom', col=OLIVE_M)
-    h = sols('farm'); T(at(h[0]['g'], 6.5), 'FARM HUB · STORE + PACKING · 6.5 m', 'cooperative sheds %s m² on the road' % f"{int(round(sum(s['g'].area for s in h), -1)):,}", 'home', 'top', col=OLIVE_M)
-    T(at(G['station_sq'], 5.0), "FARMERS' MARKET AT THE STOP", 'roof 5 m on the station plot · %s' % m2(G['station_sq']), 'market', 'top', col=OLIVE_M)
+    T((*W_(60, 90), 0), 'FIELDS', '%s m²' % f"{int(round(fl.area, -1)):,}", 'tree', 'top', col=OLIVE_M)
+    T((*W_(40, 12), 0), 'ACEQUIA', None, 'water', 'bottom', col=BLUE_D)
+    gr = [g for g, k in R['grounds'] if k == 'orchard_ground'][0]; T(at(gr), 'OLIVE GROVE', m2(gr), 'tree', 'bottom', col=OLIVE_M)
+    h = sols('farm'); T(at(h[0]['g'], 6.5), 'FARM STORE · 6.5 m', '%s m²' % f"{int(round(sum(s['g'].area for s in h), -1)):,}", 'home', 'top', col=OLIVE_M)
+    T(at(G['station_sq'], 5.0), "FARMERS' MARKET", m2(G['station_sq']), 'market', 'top', col=OLIVE_M)
 if GROUP == 'residents':
-    T(at(Q, 0), 'PARK FOR LOS LLANOS', '%s on the corner · paths, groves, a lawn' % m2(Q), 'tree', 'bottom', col=OLIVE_M)
-    pt = [g for g, k in R['grounds'] if k == 'pitch'][0]; T(at(pt), 'FOOTBALL PITCH 64 × 42 m', 'and two courts 28 × 15 m', 'square', 'top')
-    pl = [g for g, k in R['grounds'] if k == 'play'][0]; T(at(pl), 'PLAYGROUND', 'next to the kiosk and the crossing', 'walk', 'bottom')
-    v = sols('villa'); T(at(v[len(v) // 2]['g'], 8.6), 'HOUSES ON THE EMPTY PLOTS · 2 FLOORS', '%d detached houses, as the street is built' % len(v), 'home', 'top')
-    T(at(G['school'][0]['g'], 7.6), 'SCHOOL · 2 FLOORS', 'plot %s' % m2(G['school_plot']), 'school', 'top', col=BLUE_D)
+    T(at(Q, 0), 'PARK', m2(Q), 'tree', 'bottom', col=OLIVE_M)
+    pt = [g for g, k in R['grounds'] if k == 'pitch'][0]; T(at(pt), 'PITCH + COURTS', None, 'square', 'top')
+    pl = [g for g, k in R['grounds'] if k == 'play'][0]; T(at(pl), 'PLAYGROUND', None, 'walk', 'bottom')
+    v = sols('villa'); T(at(v[len(v) // 2]['g'], 8.6), 'HOUSES · 2 FLOORS', '%d houses' % len(v), 'home', 'top')
+    T(at(G['school'][0]['g'], 7.6), 'SCHOOL · 2 FLOORS', m2(G['school_plot']), 'school', 'top', col=BLUE_D)
     T(at(G['station_sq']), 'STATION SQUARE', m2(G['station_sq']), 'square', 'bottom')
 if GROUP == 'municipality':
-    pb = sols('public'); T(at(pb[0]['g'], 9), 'SPORTS HALL · 9 m', 'public · %s' % m2(pb[0]['g']), 'school', 'top', col=BLUE_D)
-    T(at(pb[1]['g'], 7.6), 'HEALTH CENTRE · 2 FLOORS', 'public · %s' % m2(pb[1]['g']), 'plus', 'top', col=BLUE_D)
-    T(at(G['market'], 5.6), 'SQUARE WITH MARKET ROOF', m2(G['corner_square']), 'market', 'bottom')
+    pb = sols('public'); T(at(pb[0]['g'], 9), 'SPORTS HALL', m2(pb[0]['g']), 'school', 'top', col=BLUE_D)
+    T(at(pb[1]['g'], 7.6), 'HEALTH CENTRE', m2(pb[1]['g']), 'plus', 'top', col=BLUE_D)
+    T(at(G['market'], 5.6), 'MARKET SQUARE', m2(G['corner_square']), 'market', 'bottom')
     sh = [s for s in R['solids'] if s.get('shop')]
-    if sh: T(at(sh[0]['g'], sh[0]['z1']), 'HOMES · 4 FLOORS · SHOPS BELOW', 'only along the road', 'home', 'bottom')
-    pk = [g for g, k in R['grounds'] if k == 'lawn'][0]; T(at(pk), 'PARK (GENERAL SYSTEM)', m2(pk), 'tree', 'bottom', col=OLIVE_M)
-    v = sols('villa'); T(at(v[len(v) // 2]['g'], 8.6), 'HOUSES AND ROWS AS ZONED', 'the empty plots finished by the ordinance', 'home', 'top')
-    T(at(G['school'][0]['g'], 7.6), 'SCHOOL · 2 FLOORS', 'plot %s' % m2(G['school_plot']), 'school', 'top', col=BLUE_D)
+    if sh: T(at(sh[0]['g'], sh[0]['z1']), 'HOMES + SHOPS · 4 FLOORS', None, 'home', 'bottom')
+    pk = [g for g, k in R['grounds'] if k == 'lawn'][0]; T(at(pk), 'PARK', m2(pk), 'tree', 'bottom', col=OLIVE_M)
+    v = sols('villa'); T(at(v[len(v) // 2]['g'], 8.6), 'HOMES AS ZONED', None, 'home', 'top')
+    T(at(G['school'][0]['g'], 7.6), 'SCHOOL · 2 FLOORS', m2(G['school_plot']), 'school', 'top', col=BLUE_D)
 if GROUP == 'investor':
     st_ = [s for s in R['solids'] if s.get('shop') and s['g'].distance(G['station_sq']) < 1]
-    if st_: T(at(st_[0]['g'], 15.6), 'BLOCK AT THE STOP · 5 FLOORS · SHOPS', 'rural land today — needs a plan change', 'home', 'top', dark=True)
+    if st_: T(at(st_[0]['g'], 15.6), '5 FLOORS + SHOPS', 'needs a plan change', 'home', 'top', dark=True)
     sb = [s for s in R['solids'] if s['g'].within(G['school_plot'].buffer(1))]
-    if sb: T(at(sb[0]['g'], 12), 'FLATS ON THE SCHOOL PLOT · 4 FLOORS', 'no school: the plot is sold · %s' % m2(G['school_plot']), 'home', 'top', dark=True)
-    T(at(G['infill'][len(G['infill']) // 2]['g'], 9), 'ROWS ON THE EMPTY PLOTS · +1 FLOOR', 'the most the ordinance gives, then one more', 'home', 'top')
+    if sb: T(at(sb[0]['g'], 12), 'FLATS · 4 FLOORS', 'no school', 'home', 'top', dark=True)
+    T(at(G['infill'][len(G['infill']) // 2]['g'], 9), 'ROWS · +1 FLOOR', None, 'home', 'top')
     cb = [s for s in R['solids'] if s['g'].within(Q.buffer(1)) and s['kind'] == 'home']
-    if cb: T(at(cb[0]['g'], cb[0]['z1']), 'NEW QUARTER ON THE CORNER · 4–5 FLOORS', 'if the base sells the land', 'home', 'bottom')
+    if cb: T(at(cb[0]['g'], cb[0]['z1']), 'NEW QUARTER · 4–5 FLOORS', None, 'home', 'bottom')
     gh = sols('ghost')
-    if gh: T(at(gh[0]['g'], 12), 'NEXT: THE WEST EDGE', 'later phase (pale)', 'home', 'bottom')
+    if gh: T(at(gh[0]['g'], 12), 'LATER: WEST EDGE', None, 'home', 'bottom')
 if GROUP == 'defence':
-    T((*W_(200, 8), 0), 'CLEAR ZONE 6 m INSIDE THE FENCE', 'nothing built, nothing planted', 'fence', 'top', dark=True)
-    T((*W_(250, 9), 0), 'PATROL ROAD · 4 m', 'masts every 60 m', 'fence', 'bottom')
-    T((*W_(9, 22), 3.2), 'GUARD POST', 'at the north-west corner', 'home', 'top')
-    bf = [g for g, k in R['grounds'] if k == 'buffer'][0]; T(at(bf), 'CORNER KEPT EMPTY', '%s · grass buffer' % m2(bf), 'tree', 'bottom', col=OLIVE_M)
-ax.draw_tags(top_y=600, bottom_y=1420, size=25)
+    T((*W_(200, 8), 0), 'CLEAR ZONE · 6 m', None, 'fence', 'top', dark=True)
+    T((*W_(250, 9), 0), 'PATROL ROAD · 4 m', None, 'fence', 'bottom')
+    T((*W_(9, 22), 3.2), 'GUARD POST', None, 'home', 'top')
+    bf = [g for g, k in R['grounds'] if k == 'buffer'][0]; T(at(bf), 'CORNER KEPT EMPTY', m2(bf), 'tree', 'bottom', col=OLIVE_M)
+ax.draw_tags(top_y=640, bottom_y=1830, size=26)
 
 # ---------------------------------------------------------------- numbers (all from the geometry above), m²
 def area(kinds, minus=('path',)):
@@ -263,34 +311,34 @@ for on, (pth, L_, sn) in routes.items(): mv.append(('Walk from %s to %s' % (on, 
 st = M['stats']
 if st.get('n'): mv.append(('New buildings within 500 m walk of a stop', '%d %% (median %d min)' % (st['within_500_pct'], st['median_min'])))
 
-# ---------------------------------------------------------------- page
-d.rectangle([0, 0, W, 330], fill=PAPER + (235,))
-d.text((70, 120), TITLE[GROUP], font=fnt('b', 96), fill=ACCENT, anchor='ls')
-d.text((74, 178), 'THE WEST CORNER · LAS GABIAS (LOS LLANOS) AND THE NORTH-WEST CORNER OF THE ARMILLA AIR BASE · 3D PLAN, LOOKING NNE', font=fnt('b', 30), fill=G5, anchor='ls')
-p = PROG.get(GROUP, {})
-d.text((74, 236), (p.get('stance') or STANCE[GROUP]) + ('' if p.get('stance') else '  (our reading)'), font=fnt('r', 32), fill=INK, anchor='ls')
-if p.get('key_question'): d.text((74, 284), 'Key question: ' + p['key_question'], font=fnt('r', 28), fill=G6, anchor='ls')
-# bottom panel: numbers | movement | rules
-y0 = 1690; d.rectangle([0, y0, W, H], fill=PAPER + (240,)); d.line([(70, y0 + 6), (W - 70, y0 + 6)], fill=ACCENT, width=4)
-def table(x, w, head, rows_, size=25):
-    d.text((x, y0 + 56), head, font=fnt('b', 28), fill=ACCENT, anchor='ls'); y = y0 + 100
-    for a, b in rows_:
-        d.text((x, y), a, font=fnt('r', size), fill=INK, anchor='ls'); d.text((x + w, y), b, font=fnt('b', size), fill=INK, anchor='rs'); y += 38
-table(70, 1150, 'AREAS, COMPUTED FROM THE PLAN', rows)
-table(1300, 1200, 'MOVEMENT · WALKING ALONG STREETS AND PATHS (80 m a minute)', mv)
-xr = 2600; d.text((xr, y0 + 56), 'RULES THIS PLAN FOLLOWS', font=fnt('b', 28), fill=ACCENT, anchor='ls'); y = y0 + 100
-rules = [(r_.get('rule') or r_.get('text') or str(r_)) + (' (' + r_['source'] + ')' if r_.get('source') else '') for r_ in (p.get('rules') or [])][:6]
-if not rules: rules = RULES[GROUP]
-for t in rules:
+# ---------------------------------------------------------------- page: the group's name, its building rules, nothing else
+NAME = {'farmers': 'FARMERS', 'residents': 'RESIDENTS', 'municipality': 'MUNICIPALITY', 'investor': 'INVESTORS', 'defence': 'MINISTRY OF DEFENCE'}
+SHORT = {'farmers': ['Station plot is protected farmland (PEPMF AG-VG): an open market roof only', 'The corner goes back to farming', 'The empty plots stay as they are'],
+         'residents': ['Houses of 2 floors: the height of the street', 'School on urban land (8,860 m²)', 'Station plot stays open: protected farmland', 'BREAKS: the corner is Defence land'],
+         'municipality': ['Empty plots built as zoned: 87 % urban, 13 % sector PP-6', 'Station plot stays open: protected farmland', 'Corner: park and public buildings, homes only on the road', 'BREAKS: the corner is Defence land'],
+         'investor': ['BREAKS: 5 floors on protected farmland (station plot)', 'BREAKS: flats on the school plot — no school', 'BREAKS: +1 floor above the street', 'Heights stay under the flight ceiling (74–98 m)'],
+         'defence': ['The fence and the corner are kept: Defence land', '6 m clear zone and a patrol road inside the fence (schematic)', 'Outside the fence nothing changes']}
+d.rectangle([0, 0, W, 420], fill=PAPER + (235,))
+for i in range(60): d.line([(0, 420 + i), (W, 420 + i)], fill=PAPER + (int(235 * (1 - i / 60)),))
+d.text((70, 130), NAME[GROUP], font=fnt('b', 110), fill=ACCENT, anchor='ls')
+y = 200
+for t in SHORT[GROUP]:
     brk = t.startswith('BREAKS')
-    words, line_ = t.split(), ''
-    for wd_ in words:
-        if d.textlength(line_ + ' ' + wd_, font=fnt('r', 23)) > 1140: d.text((xr, y), line_, font=fnt('b' if brk else 'r', 23), fill=RED if brk else INK, anchor='ls'); y += 31; line_ = '   ' + wd_
-        else: line_ = (line_ + ' ' + wd_) if line_ else '• ' + wd_
-    d.text((xr, y), line_, font=fnt('b' if brk else 'r', 23), fill=RED if brk else INK, anchor='ls'); y += 39
-    if y > H - 60: break
-d.text((70, H - 22), 'Catastro · OSM · PNOA (IGN) · Diputación de Granada GIS · Junta de Andalucía (metro) · shapes, sizes and positions schematic (ours); walks measured on the OSM network plus the plan\'s own ways; the corner is Defence land — every plan but Defence\'s assumes it is released',
-       font=fnt('r', 20), fill=G5, anchor='ls')
+    if brk: d.line([(78, y - 26), (98, y - 6)], fill=RED, width=5); d.line([(78, y - 6), (98, y - 26)], fill=RED, width=5)
+    else: d.ellipse([82, y - 21, 94, y - 9], fill=INK)
+    d.text((116, y), t.replace('BREAKS: ', ''), font=fnt('b' if brk else 'r', 34), fill=RED if brk else INK, anchor='ls'); y += 48
+kx = 2350; ky = 150; fk = fnt('r', 28)
+def key_item(x, sym, t):
+    if sym == 'door': d.line([(x + 14, ky - 4), (x + 14, ky - 30)], fill=RED, width=3); d.ellipse([x + 8, ky - 38, x + 20, ky - 26], fill=RED)
+    elif sym == 'pass': [d.line([(x + i * 12, ky - 14), (x + i * 12 + 7, ky - 14)], fill=RED, width=3) for i in range(3)]
+    elif sym in ('car', 'walk'): d.ellipse([x + 2, ky - 30, x + 30, ky + 2], fill=DARK if sym == 'car' else RED); d.line([(x + 9, ky - 14), (x + 23, ky - 14)], fill=WHITE, width=3)
+    elif sym == 'cross': d.ellipse([x + 2, ky - 30, x + 30, ky + 2], fill=BLUE_M); d.ellipse([x + 10, ky - 22, x + 22, ky - 6], fill=BLUE_K)
+    elif sym == 'route': d.line([(x, ky - 14), (x + 34, ky - 14)], fill=RED, width=7)
+    d.text((x + 46, ky - 4), t, font=fk, fill=INK, anchor='ls')
+key_item(kx, 'door', 'entrance (%d)' % len(doors)); key_item(kx + 360, 'pass', 'passage between buildings (%d)' % len(passes))
+ky += 52; key_item(kx, 'car', 'entry / exit, cars'); key_item(kx + 360, 'walk', 'entry / exit, on foot')
+ky += 52; key_item(kx, 'cross', 'crossing'); key_item(kx + 360, 'route', 'walk to the metro')
+d.text((70, H - 24), 'Catastro · OSM · PNOA · Diputación de Granada · schematic, ours', font=fnt('r', 20), fill=G5, anchor='ls')
 img.save(OUT, optimize=True)
 json.dump(dict(group=GROUP, rows=rows, mv=mv, homes=homes, green=green, farm=farm, gfa_homes=gfa_h + add_gfa, pub_gfa=pub_gfa, crossings=len(M['crossings']),
                new_streets_m=new_st, walks={k: v[1] for k, v in routes.items()}, stats=st), open(OUT[:-4] + '.json', 'w'))
