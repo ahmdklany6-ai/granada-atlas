@@ -22,6 +22,8 @@ Usage: python3 tools/ex22_pages/income_rent_map.py <A1 frame.json> <base_plan.pn
   Writes <out>/<map>_A1_1-25000.pdf (a1pdf.py) and a small preview.
   NO_SCALE=1 (owner, 30 Nov: the 16:9 slides without scale bar or north arrow).
   EXTRA_VEC=<dir written by osm_extra.py>: buildings and land use for the side strips the atlas's extract does not cover.
+  DUMP=<file.npz>: write the faded plan, the where-people-live mask, the section raster and the municipal outlines, then stop
+  (input of moving_vans.py).
 Not part of the site or of the tests. The INE files and the census sections are downloaded data, not committed."""
 import os, sys, json, glob, re, math
 import numpy as np
@@ -143,6 +145,12 @@ munis = {}
 for s in secs: munis.setdefault(s['cumun'], []).append(s['g'])
 munis = {k: unary_union(v) for k, v in munis.items()}
 MNAME = {s['cumun']: s['nmun'] for s in secs}
+if os.environ.get('DUMP'):   # moving_vans.py (owner, 1 Dec): the faded plan, where people live and the section raster, then stop
+    from shapely import wkb as _wkb
+    np.savez_compressed(os.environ['DUMP'], base=np.clip(base, 0, 255).astype(np.uint8), built=built, L=L,
+                        cumun=np.array([s['cumun'] for s in secs]), frame=np.array([FX0, FY0, FX1, FY1, RES]),
+                        munis=np.array(json.dumps({k: _wkb.dumps(g, hex=True) for k, g in munis.items()})))
+    print('dumped', os.environ['DUMP']); sys.exit(0)
 
 
 def hatch_mask():
