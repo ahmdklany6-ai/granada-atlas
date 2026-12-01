@@ -13,7 +13,7 @@ black). The design of each group is derived from what is there:
 FOCUS (full colour, windows, people) = the strip and its edges; the rest of the frame is drawn faded, not cut.
 Programmes, sizes and positions are ours (schematic); no tree is drawn where none is mapped, except the groups' new planting.
 Usage: python3 tools/ex22_pages/scen_axon.py <plan|section> <today|farmers|residents|municipality|developer|defence> <out.png>
-  env FONT_DIR. Not part of the site or of the tests."""
+  env FONT_DIR, TREE_TONE (red | olive | grey), TREE_MODULE (another tree_sprite.py). Not part of the site or of the tests."""
 import os, sys, json, math, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -29,6 +29,7 @@ try:                                                                  # owner, 1
 except Exception as _e:
     tree_sprite = None; print('tree_sprite not loaded:', _e)
 TREE_H = 3.1                                                          # tree height = 3.1 x crown radius (r 2.4-2.8 m -> 7.5-8.7 m)
+TREE_TONE = os.environ.get('TREE_TONE', 'red')                       # red (the owner's rule for these sheets) | olive (palette.js trees) | grey
 
 MODE, GROUP, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -373,7 +374,7 @@ for dep, typ, geo, s, cut, shade in sorted(items, key=lambda t: -t[0]):
         hp = int(round(TREE_H * r * cth * SC * SS / 4.0)) * 4                # its height on the canvas, in steps of 4 px (cache)
         seed = int(abs(x * 7.13 + y * 3.71)) % 12; shape = tree_sprite.SHAPES[seed % len(tree_sprite.SHAPES)]
         key = (seed, shape, hp, round(f_, 2))
-        if key not in _TREES: _TREES[key] = tree_sprite.make_tree(hp, seed, tone='red', fade=f_, shape=shape)
+        if key not in _TREES: _TREES[key] = tree_sprite.make_tree(hp, seed, tone=TREE_TONE, fade=f_, shape=shape)
         spr, (ax, ay) = _TREES[key]
         big.paste(spr, (int(round(bx - ax)), int(round(by - ay))), spr)
     elif typ == 'tree':
