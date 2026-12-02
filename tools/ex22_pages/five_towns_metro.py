@@ -91,11 +91,13 @@ ring_len = sum(l.length for _, l in ring_new)
 AX0, AY0, AX1, AY1 = json.load(open(A1F))['frame']
 bp = Image.open(BASE).convert('L'); AR = (AX1 - AX0) / bp.width
 PX0, PY0, PW, PH = 60, 230, 2520, H - 300
-U = unary_union([base, metro, cross, L1v, GRANADA.buffer(300)] + [l for _, l in ring_new] + list(towns.values()))
+U = unary_union([base, metro, cross] + [l for _, l in ring_new] + list(towns.values()))
 ux0, uy0, ux1, uy1 = U.bounds
 mpp = max((ux1 - ux0 + 1400) / PW, (uy1 - uy0 + 1400) / PH)
 cx, cy = (ux0 + ux1) / 2, (uy0 + uy1) / 2
 LX0, LY1 = cx - PW / 2 * mpp, cy + PH / 2 * mpp
+VIS = box(LX0 + 40 * mpp, LY1 - (PH - 40) * mpp, LX0 + (PW - 40) * mpp, LY1 - 40 * mpp)      # line 1 only as far as the map reaches
+L1v = L1.intersection(VIS); L1_stops = [(n, p) for n, p in L1_stops if VIS.contains(p)]
 crop = bp.crop((round((LX0 - AX0) / AR), round((AY1 - LY1) / AR), round((LX0 + PW * mpp - AX0) / AR), round((AY1 - (LY1 - PH * mpp)) / AR))).resize((PW, PH), Image.LANCZOS)
 crop = Image.fromarray((255 - (255 - np.asarray(crop, np.float32)) * 0.5).astype(np.uint8)).convert('RGB')
 im = Image.new('RGB', (W, H), WHITE); im.paste(crop, (PX0, PY0))
@@ -150,9 +152,8 @@ mp = cross.interpolate(cross.project(mid) + 650); x, y = lpf(mp.x, mp.y)
 d.text((x + 22, y), 'CROSS LINE', font=fnt('b', 34), fill=RED, anchor='lm', stroke_width=7, stroke_fill=WHITE)
 mp = ring_new[0][1].interpolate(0.3, normalized=True); x, y = lpf(mp.x, mp.y); d.text((x - 30, y), 'RING', font=fnt('b', 34), fill=RED, anchor='rm', stroke_width=7, stroke_fill=WHITE)
 mp = ring_new[1][1].interpolate(0.5, normalized=True); x, y = lpf(mp.x, mp.y); d.text((x, y + 50), 'RING', font=fnt('b', 34), fill=RED, anchor='mm', stroke_width=7, stroke_fill=WHITE)
-x, y = lpf(GRANADA.x, GRANADA.y); d.text((x, y), 'GRANADA', font=fnt('b', 56), fill=INK, anchor='mm', stroke_width=9, stroke_fill=WHITE)
 _tp = max([c for l in (L1v.geoms if hasattr(L1v, 'geoms') else [L1v]) for c in l.coords], key=lambda c: c[1]); x, y = lpf(*_tp)
-d.text((x + 24, y + 40), 'METRO LINE 1 · to Albolote', font=fnt('b', 30), fill=INK, anchor='ls', stroke_width=6, stroke_fill=WHITE)
+d.text((x - 30, y + 18), 'METRO LINE 1 → GRANADA', font=fnt('b', 30), fill=INK, anchor='rs', stroke_width=6, stroke_fill=WHITE)
 d.polygon([(x, y - 4), (x - 14, y + 22), (x + 14, y + 22)], fill=INK)
 # scale, north, frame
 d.rectangle([PX0, PY0, PX0 + PW, PY0 + PH], outline=LINE2, width=2)
