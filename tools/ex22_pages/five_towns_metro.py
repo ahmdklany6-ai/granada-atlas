@@ -68,7 +68,19 @@ def chaikin(pts, n=3):
 # owner, 2 Dec 2026 (sketch over the first version): the west side straight from Las Gabias to Alhendín (west of the base, over the Vega),
 # and the cross line north–south: from the line at the base's north fence, through the base centre, to Alhendín
 _alh = towns['Alhendín']
-ring_new = [('Las Gabias → Alhendín', chaikin([(term.x, term.y), (term.x + 0.42 * (_alh.x - term.x) - 120, term.y + 0.42 * (_alh.y - term.y)), (_alh.x, _alh.y)])), ('Alhendín → Ogíjares', road(towns['Alhendín'], towns['Ogíjares'])),
+_se = road(towns['Alhendín'], towns['Ogíjares'])
+# owner, 2 Dec 2026 (second sketch): the west side runs from Las Gabias along the base's south-west fence (just outside it) to the
+# base's south tip, then down the Alhendín road
+_B = base.buffer(70).exterior.simplify(15)
+_tip = min(base.exterior.coords, key=lambda c: c[1])
+_t0, _t1 = _B.project(term), _B.project(Point(_tip))
+_a1 = substring(_B, min(_t0, _t1), max(_t0, _t1)); _a2 = LineString(list(substring(_B, max(_t0, _t1), _B.length).coords) + list(substring(_B, 0, min(_t0, _t1)).coords))
+_arc = min((_a1, _a2), key=lambda q: q.length)
+if Point(_arc.coords[0]).distance(Point(_tip)) < Point(_arc.coords[-1]).distance(Point(_tip)): _arc = LineString(_arc.coords[::-1])
+_arc = substring(_arc, 0, _arc.length - 150)                                                  # leave the fence just before the tip
+_tse = _se.project(Point(_arc.coords[-1])); _tail = LineString(substring(_se, 0, _tse).coords[::-1])   # down the Alhendín road
+_west = LineString([(term.x, term.y)] + list(_arc.coords)[1:] + list(_tail.coords)).simplify(8)
+ring_new = [('Las Gabias → Alhendín', _west), ('Alhendín → Ogíjares', _se),
             ('Ogíjares → Armilla', LineString(list(road(towns['Ogíjares'], Point(arm_st.x + 250, arm_st.y - 500)).coords) + [(arm_st.x, arm_st.y)]))]   # owner, 2 Dec: no loop north of Armilla
 # the cross line: Los Chopos → the base's north-west corner → straight across the base → its east fence → the roads to Ogíjares
 mid = Point(442900, 4109500)
@@ -282,7 +294,7 @@ for t in ['Needs: Defence\'s prior agreement for anything near the base (RD 118/
 # ---------------------------------------------------------------- title, footer
 d.text((60, 110), 'ONE METRO FOR THE FIVE TOWNS', font=fnt('b', 84), fill=RED, anchor='ls')
 d.text((62, 168), 'The new line becomes a ring round the Armilla air base, with a cross line through it · a proposal, ours', font=fnt('r', 32), fill=GREY, anchor='ls')
-d.text((W - 60, H - 30), 'Plan: OSM, IGN MDT25 · metro: OSM (line 1, relation 7183554; Prolongación Sur) · east and south-east on OSM main roads; the west side and the cross line drawn by the owner, straight · stations and alignments schematic, ours · lengths along the drawn lines',
+d.text((W - 60, H - 30), 'Plan: OSM, IGN MDT25 · metro: OSM (line 1, relation 7183554; Prolongación Sur) · east and south-east on OSM main roads; the west side along the base fence and the cross line drawn by the owner · stations and alignments schematic, ours · lengths along the drawn lines',
        font=fnt('r', 23), fill=GREY, anchor='rs')
 im.save(OUT, optimize=True)
 print('written', OUT, json.dumps(dict(today=round(metro.length), ring=round(ring_len), ring_parts={n: round(l.length) for n, l in ring_new}, cross=round(cross.length),
