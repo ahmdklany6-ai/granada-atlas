@@ -1,7 +1,7 @@
 """Exercise 2.2 · one metro for the five towns (owner, 2 Dec 2026: "use the new railway, extend it, enlarge it and link the five towns
 together, even if we pass a route through the base"). A proposal, ours: a RING round the Armilla air base (the Prolongación Sur as it
-is + Las Gabias → Alhendín → Ogíjares → Armilla along existing main roads) and a CROSS LINE through the base (Los Chopos → a station
-in the middle of the base → Ogíjares). Stations every ≈ 700 m with their 500 m walking circle.
+is + Las Gabias → Alhendín → Ogíjares → Armilla along existing main roads) and a CROSS LINE through the base (north–south: the line at the
+base's north fence → a station in the middle of the base → Alhendín; owner's sketch of 2 Dec). Stations every ≈ 700 m with their 500 m walking circle.
 New alignments follow OSM main roads (shortest path on primary/secondary/tertiary/trunk, motorways excluded); inside the base the cross
 line is a straight line (no roads there). All alignments and stations are schematic, ours.
 Left: the map on the A1 full-page base plan. Right: a section across the station in the middle of the base, and the numbers.
@@ -54,20 +54,18 @@ nodes = list(G.nodes); kd = cKDTree(np.array(nodes)); near = lambda p: nodes[kd.
 def road(a, b):
     pth = nx.shortest_path(G, near(a), near(b), weight='w')
     return LineString([(a.x, a.y)] + pth + [(b.x, b.y)]).simplify(6)
-ring_new = [('Las Gabias → Alhendín', road(term, towns['Alhendín'])), ('Alhendín → Ogíjares', road(towns['Alhendín'], towns['Ogíjares'])),
+def chaikin(pts, n=3):
+    for _ in range(n): pts = [pts[0]] + [q for a_, b_ in zip(pts, pts[1:]) for q in ((0.75 * a_[0] + 0.25 * b_[0], 0.75 * a_[1] + 0.25 * b_[1]), (0.25 * a_[0] + 0.75 * b_[0], 0.25 * a_[1] + 0.75 * b_[1]))] + [pts[-1]]
+    return LineString(pts)
+# owner, 2 Dec 2026 (sketch over the first version): the west side straight from Las Gabias to Alhendín (west of the base, over the Vega),
+# and the cross line north–south: from the line at the base's north fence, through the base centre, to Alhendín
+_alh = towns['Alhendín']
+ring_new = [('Las Gabias → Alhendín', chaikin([(term.x, term.y), (term.x + 0.42 * (_alh.x - term.x) - 120, term.y + 0.42 * (_alh.y - term.y)), (_alh.x, _alh.y)])), ('Alhendín → Ogíjares', road(towns['Alhendín'], towns['Ogíjares'])),
             ('Ogíjares → Armilla', road(towns['Ogíjares'], arm_st))]
 # the cross line: Los Chopos → the base's north-west corner → straight across the base → its east fence → the roads to Ogíjares
-corner = Point(441481, 4110337)
-mid = base.representative_point()
-mid = Point(442900, 4109500) if base.contains(Point(442900, 4109500)) else mid
-east_exit = base.exterior.interpolate(base.exterior.project(Point(444150, 4109200)))
-cross = linemerge(unary_union([LineString([(chop.x, chop.y), (corner.x, corner.y)]), LineString([(corner.x, corner.y), (mid.x, mid.y), (east_exit.x, east_exit.y)]),
-                               road(east_exit, towns['Ogíjares'])]))
-if cross.geom_type != 'LineString': cross = LineString([c for g in cross.geoms for c in g.coords])
-# the cross line ends where it meets the ring east of the base (Ogíjares is reached on the ring)
-_ringu = unary_union([l for _, l in ring_new]); _hit = cross.intersection(_ringu.buffer(25))
-_ts = sorted(cross.project(Point(c)) for g in (_hit.geoms if hasattr(_hit, 'geoms') else [_hit]) for c in (g.coords if g.geom_type == 'LineString' else []) if cross.project(Point(c)) > cross.project(Point(east_exit.x, east_exit.y)) - 5)
-if _ts: _end = cross.interpolate(_ts[0]); _rp = _ringu.interpolate(_ringu.project(_end)); cross = LineString(list(substring(cross, 0, _ts[0]).coords) + [(_rp.x, _rp.y)])
+mid = Point(442900, 4109500)
+north = metro.interpolate(metro.project(Point(443040, 4110720)))
+cross = chaikin([(north.x, north.y), (mid.x, mid.y), (_alh.x, _alh.y)], 2)
 in_base = cross.intersection(base).length
 # stations: every ≈ 700 m on the new lines (ends included)
 def stations(l, step=700.0, skip_start=False):
@@ -76,7 +74,7 @@ def stations(l, step=700.0, skip_start=False):
 ST_ring = [p for _, l in ring_new for p in stations(l, skip_start=True)]
 ST_cross = stations(cross, skip_start=True)
 ST_ring = [p for i, p in enumerate(ST_ring) if all(p.distance(q) > 300 for q in ST_ring[:i]) and all(p.distance(q) > 300 for q in [arm_st, term])]
-ST_cross = [p for p in ST_cross if all(p.distance(q) > 300 for q in ST_ring + [chop, term])]
+ST_cross = [p for p in ST_cross if all(p.distance(q) > 300 for q in ST_ring + [chop, term, north])]
 ST_mid = min(ST_cross, key=lambda p: p.distance(mid)); ST_cross = [p if p is not ST_mid else Point(mid.x, mid.y) for p in ST_cross]
 EXIST = [arm_st, gloria, chop, term]
 ring_len = sum(l.length for _, l in ring_new)
@@ -138,8 +136,8 @@ x, y = lpf(mid.x, mid.y); d.text((x + 46, y + 10), 'BASE CENTRE', font=fnt('b', 
 d.text((x + 46, y + 52), 'the new heart of the ring', font=fnt('r', 28), fill=RDK, anchor='lm', stroke_width=6, stroke_fill=WHITE)
 for p, t, dx, dy in ((arm_st, 'Armilla (now)', 22, 42), (gloria, 'La Gloria', -22, 40), (chop, 'Los Chopos', -22, -22), (term, 'Las Gabias (end today)', -22, 40)):
     x, y = lpf(p.x, p.y); d.text((x + dx, y + dy), t, font=fnt('b', 28), fill=RDK, anchor='ls' if dx > 0 else 'rs', stroke_width=6, stroke_fill=WHITE)
-mp = cross.interpolate(cross.project(mid) - 700); x, y = lpf(mp.x, mp.y)
-d.text((x - 30, y - 40), 'CROSS LINE', font=fnt('b', 34), fill=RED, anchor='rs', stroke_width=7, stroke_fill=WHITE)
+mp = cross.interpolate(cross.project(mid) + 900); x, y = lpf(mp.x, mp.y)
+d.text((x - 30, y), 'CROSS LINE', font=fnt('b', 34), fill=RED, anchor='rm', stroke_width=7, stroke_fill=WHITE)
 mp = ring_new[0][1].interpolate(0.5, normalized=True); x, y = lpf(mp.x, mp.y); d.text((x - 30, y), 'RING', font=fnt('b', 34), fill=RED, anchor='rm', stroke_width=7, stroke_fill=WHITE)
 mp = ring_new[1][1].interpolate(0.5, normalized=True); x, y = lpf(mp.x, mp.y); d.text((x, y + 50), 'RING', font=fnt('b', 34), fill=RED, anchor='mm', stroke_width=7, stroke_fill=WHITE)
 # scale, north, frame
@@ -164,7 +162,7 @@ d.ellipse([RX + 26, y - 6, RX + 54, y + 22], fill=WHITE, outline=RED, width=4); 
 d.rectangle([RX, y - 4, RX + 80, y + 24], fill=BLUSH); d.text((RX + 100, y + 20), '500 m walk round a station', font=fnt('r', 30), fill=INK, anchor='ls'); y += 90
 f_ = lambda v: f"{v / 1000:.1f} km"
 rows = [('Line today (Armilla → Las Gabias)', f_(metro.length)), ('New ring (Las Gabias → Alhendín → Ogíjares → Armilla)', f_(ring_len)),
-        ('New cross line (Los Chopos → base centre → the ring)', f_(cross.length)), ('   of it inside the base', f_(in_base)),
+        ('New cross line (north fence → base centre → Alhendín)', f_(cross.length)), ('   of it inside the base', f_(in_base)),
         ('New stations', '%d' % (len(ST_ring) + len(ST_cross))), ('Towns on the metro', '5 of 5 (today 3)')]
 d.text((RX, y), 'NUMBERS (along the drawn lines)', font=fnt('b', 32), fill=RED, anchor='ls'); y += 50
 for a, b in rows:
@@ -219,7 +217,7 @@ for t in ['Needs: Defence\'s prior agreement for anything near the base (RD 118/
 # ---------------------------------------------------------------- title, footer
 d.text((60, 110), 'ONE METRO FOR THE FIVE TOWNS', font=fnt('b', 84), fill=RED, anchor='ls')
 d.text((62, 168), 'The new line becomes a ring round the Armilla air base, with a cross line through it · a proposal, ours', font=fnt('r', 32), fill=GREY, anchor='ls')
-d.text((W - 60, H - 30), 'Plan: OSM, IGN MDT25 · metro today: OSM (Prolongación Sur) · new alignments: on OSM main roads, straight inside the base · stations and alignments schematic, ours · lengths along the drawn lines',
+d.text((W - 60, H - 30), 'Plan: OSM, IGN MDT25 · metro today: OSM (Prolongación Sur) · east and south-east on OSM main roads; the west side and the cross line drawn by the owner, straight · stations and alignments schematic, ours · lengths along the drawn lines',
        font=fnt('r', 23), fill=GREY, anchor='rs')
 im.save(OUT, optimize=True)
 print('written', OUT, json.dumps(dict(today=round(metro.length), ring=round(ring_len), ring_parts={n: round(l.length) for n, l in ring_new}, cross=round(cross.length),
