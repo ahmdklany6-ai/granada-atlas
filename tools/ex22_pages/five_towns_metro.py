@@ -86,6 +86,10 @@ ring_new = [('Las Gabias → Alhendín', _west), ('Alhendín → Ogíjares', _se
 mid = Point(442900, 4109500)
 north = metro.interpolate(metro.project(Point(443040, 4110720)))
 cross = chaikin([(north.x, north.y), (mid.x, mid.y), (_alh.x, _alh.y)], 2)
+# owner, 2 Dec 2026: no cross line south of the base — it ends where it meets the ring at the south-west fence
+_hitw = cross.intersection(ring_new[0][1])
+_pts = [p for p in (getattr(_hitw, 'geoms', [_hitw])) if p.geom_type == 'Point']
+if _pts: cross = substring(cross, 0, min(cross.project(p) for p in _pts))
 in_base = cross.intersection(base).length
 # stations: every ≈ 700 m on the new lines (ends included)
 def stations(l, step=700.0, skip_start=False):
@@ -160,7 +164,7 @@ west = oriented(ring_new[0][1], term); se = oriented(ring_new[1][1], _alh); east
 xline = oriented(cross, north)
 SERV = [
   dict(k='A', col=INK, name='LINE 1 EXTENDED · Granada → Armilla → Los Chopos → Las Gabias → Alhendín', path=join(gr_in, ext, west), off=140, both=True),
-  dict(k='X', col=BLUE, name='CROSS · Granada → Armilla → base centre → Alhendín', path=join(gr_in, cut(metro, arm_st, north), xline), off=-60, both=True),
+  dict(k='X', col=BLUE, name='CROSS · Granada → Armilla → base centre → the ring', path=join(gr_in, cut(metro, arm_st, north), xline), off=-60, both=True),
   dict(k='R', col=RED, name='RING · both ways round the base, through all five towns', path=join(east.reverse() if False else LineString(east.coords[::-1]), LineString(se.coords[::-1]) if False else se, west), off=0, both=False)]
 # the ring as a closed loop: Armilla → Ogíjares → Alhendín → Las Gabias → Los Chopos → La Gloria → Armilla
 ring_loop = join(LineString(east.coords[::-1]), LineString(oriented(ring_new[1][1], towns['Ogíjares']).coords), LineString(west.coords[::-1]), cut(metro, term, arm_st))
@@ -223,7 +227,7 @@ d.ellipse([RX + 26, y - 6, RX + 54, y + 22], fill=WHITE, outline=RED, width=4); 
 d.rectangle([RX, y - 4, RX + 80, y + 24], fill=BLUSH); d.text((RX + 100, y + 20), '500 m walk round a station', font=fnt('r', 30), fill=INK, anchor='ls'); y += 90
 f_ = lambda v: f"{v / 1000:.1f} km"
 rows = [('Extension today (Armilla → Las Gabias)', f_(metro.length)), ('New ring (Las Gabias → Alhendín → Ogíjares → Armilla)', f_(ring_len)),
-        ('New cross line (north fence → base centre → Alhendín)', f_(cross.length)), ('   of it inside the base', f_(in_base)),
+        ('New cross line (north fence → base centre → the ring)', f_(cross.length)), ('   of it inside the base', f_(in_base)),
         ('New stations', '%d' % (len(ST_ring) + len(ST_cross))), ('Towns on the metro', '5 of 5 (today 3)')]
 d.text((RX, y), 'HOW THE TRAINS RUN', font=fnt('b', 32), fill=RED, anchor='ls'); y += 52
 for sv in SERV:
