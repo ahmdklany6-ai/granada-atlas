@@ -69,7 +69,7 @@ def chaikin(pts, n=3):
 # and the cross line north–south: from the line at the base's north fence, through the base centre, to Alhendín
 _alh = towns['Alhendín']
 ring_new = [('Las Gabias → Alhendín', chaikin([(term.x, term.y), (term.x + 0.42 * (_alh.x - term.x) - 120, term.y + 0.42 * (_alh.y - term.y)), (_alh.x, _alh.y)])), ('Alhendín → Ogíjares', road(towns['Alhendín'], towns['Ogíjares'])),
-            ('Ogíjares → Armilla', road(towns['Ogíjares'], arm_st))]
+            ('Ogíjares → Armilla', LineString(list(road(towns['Ogíjares'], Point(arm_st.x + 250, arm_st.y - 500)).coords) + [(arm_st.x, arm_st.y)]))]   # owner, 2 Dec: no loop north of Armilla
 # the cross line: Los Chopos → the base's north-west corner → straight across the base → its east fence → the roads to Ogíjares
 mid = Point(442900, 4109500)
 north = metro.interpolate(metro.project(Point(443040, 4110720)))
