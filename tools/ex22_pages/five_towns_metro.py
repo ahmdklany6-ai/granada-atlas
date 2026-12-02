@@ -39,6 +39,14 @@ SM = json.load(open(os.path.join(ROOT, 'data/vec/south_metro.json')))['features'
 metro = [LineString([T.transform(*c) for c in f['geometry']['coordinates']]) for f in SM if f['properties'].get('k') == 'track'][0]
 arm_st = [Point(T.transform(*f['geometry']['coordinates'])) for f in SM if f['properties'].get('k') == 'station_now'][0]
 term = [Point(T.transform(*f['geometry']['coordinates'])) for f in SM if f['properties'].get('k') == 'terminus'][0]
+# metro line 1 in service (Armilla → Granada → Albolote, OSM relation 7183554): drawn up to the centre of Granada
+_L1 = json.load(open(os.path.join(ROOT, 'data/ex21/metro_l1.json')))
+L1 = unary_union([LineString([T.transform(*c) for c in l]) for l in _L1['lines'] if len(l) > 1])
+L1_TOP = 4115600
+L1v = L1.intersection(box(430000, 4100000, 460000, L1_TOP))
+L1_stops = [(st['name'], Point(T.transform(*st['lonlat']))) for st in _L1['stops']]
+L1_stops = [(n, p) for n, p in L1_stops if p.y < L1_TOP - 150]
+GRANADA = Point(T.transform(-3.5974, 37.1764))
 # the road graph (main roads, no motorways)
 ST = json.load(open(os.path.join(ROOT, 'data/vec/streets_major.json')))['features']
 AREA = base.buffer(4500)
@@ -83,7 +91,7 @@ ring_len = sum(l.length for _, l in ring_new)
 AX0, AY0, AX1, AY1 = json.load(open(A1F))['frame']
 bp = Image.open(BASE).convert('L'); AR = (AX1 - AX0) / bp.width
 PX0, PY0, PW, PH = 60, 230, 2520, H - 300
-U = unary_union([base, metro, cross] + [l for _, l in ring_new] + list(towns.values()))
+U = unary_union([base, metro, cross, L1v, GRANADA.buffer(300)] + [l for _, l in ring_new] + list(towns.values()))
 ux0, uy0, ux1, uy1 = U.bounds
 mpp = max((ux1 - ux0 + 1400) / PW, (uy1 - uy0 + 1400) / PH)
 cx, cy = (ux0 + ux1) / 2, (uy0 + uy1) / 2
@@ -104,20 +112,22 @@ def dashed(l, col, w, on, off):
     t = 0.0
     while t < l.length:
         a, b = l.interpolate(t), l.interpolate(min(l.length, t + on)); od.line([lp(a.x, a.y), lp(b.x, b.y)], fill=col, width=int(w * SS)); t += on + off
+def dot(p, r, fill, outline):
+    x, y = lp(p.x, p.y); r *= SS; od.ellipse([x - r, y - r, x + r, y + r], fill=fill, outline=outline, width=4 * SS)
 # 500 m circles round every station (catchment), the base
 allst = EXIST + ST_ring + ST_cross
 cover = unary_union([p.buffer(500) for p in allst])
 poly(cover, fill=BLUSH + (110,))
 poly(base, fill=WGREY + (60,), outline=INK + (255,), w=5 * SS // 2)
 # lines: existing (oxblood), new ring (red), cross line (red, dashed inside the base: under the ground or on released land)
+line(L1v, WHITE + (255,), 15); line(L1v, INK + (255,), 8)
+for _, p in L1_stops: dot(p, 9, WHITE, INK)
 line(metro, WHITE + (255,), 17); line(metro, RDK + (255,), 10)
 for _, l in ring_new: line(l, WHITE + (255,), 17); line(l, RED + (255,), 10)
 line(cross, WHITE + (255,), 17); line(cross, RED + (255,), 10)
 inb = cross.intersection(base)
 for q in (inb.geoms if hasattr(inb, 'geoms') else [inb]):
     if q.geom_type == 'LineString': dashed(q, WHITE + (255,), 4, 60, 40)
-def dot(p, r, fill, outline):
-    x, y = lp(p.x, p.y); r *= SS; od.ellipse([x - r, y - r, x + r, y + r], fill=fill, outline=outline, width=4 * SS)
 for p in EXIST: dot(p, 14, RDK, WHITE)
 for p in ST_ring + ST_cross: dot(p, 14, WHITE, RED)
 x, y = lp(mid.x, mid.y); r = 30 * SS; od.ellipse([x - r, y - r, x + r, y + r], fill=RED, outline=WHITE, width=6 * SS)
@@ -136,10 +146,14 @@ x, y = lpf(mid.x, mid.y); d.text((x + 46, y + 10), 'BASE CENTRE', font=fnt('b', 
 d.text((x + 46, y + 52), 'the new heart of the ring', font=fnt('r', 28), fill=RDK, anchor='lm', stroke_width=6, stroke_fill=WHITE)
 for p, t, dx, dy in ((arm_st, 'Armilla (now)', 22, 42), (gloria, 'La Gloria', -22, 40), (chop, 'Los Chopos', -22, -22), (term, 'Las Gabias (end today)', -22, 40)):
     x, y = lpf(p.x, p.y); d.text((x + dx, y + dy), t, font=fnt('b', 28), fill=RDK, anchor='ls' if dx > 0 else 'rs', stroke_width=6, stroke_fill=WHITE)
-mp = cross.interpolate(cross.project(mid) + 900); x, y = lpf(mp.x, mp.y)
-d.text((x - 30, y), 'CROSS LINE', font=fnt('b', 34), fill=RED, anchor='rm', stroke_width=7, stroke_fill=WHITE)
-mp = ring_new[0][1].interpolate(0.5, normalized=True); x, y = lpf(mp.x, mp.y); d.text((x - 30, y), 'RING', font=fnt('b', 34), fill=RED, anchor='rm', stroke_width=7, stroke_fill=WHITE)
+mp = cross.interpolate(cross.project(mid) + 650); x, y = lpf(mp.x, mp.y)
+d.text((x + 22, y), 'CROSS LINE', font=fnt('b', 34), fill=RED, anchor='lm', stroke_width=7, stroke_fill=WHITE)
+mp = ring_new[0][1].interpolate(0.3, normalized=True); x, y = lpf(mp.x, mp.y); d.text((x - 30, y), 'RING', font=fnt('b', 34), fill=RED, anchor='rm', stroke_width=7, stroke_fill=WHITE)
 mp = ring_new[1][1].interpolate(0.5, normalized=True); x, y = lpf(mp.x, mp.y); d.text((x, y + 50), 'RING', font=fnt('b', 34), fill=RED, anchor='mm', stroke_width=7, stroke_fill=WHITE)
+x, y = lpf(GRANADA.x, GRANADA.y); d.text((x, y), 'GRANADA', font=fnt('b', 56), fill=INK, anchor='mm', stroke_width=9, stroke_fill=WHITE)
+_tp = max([c for l in (L1v.geoms if hasattr(L1v, 'geoms') else [L1v]) for c in l.coords], key=lambda c: c[1]); x, y = lpf(*_tp)
+d.text((x + 24, y + 40), 'METRO LINE 1 · to Albolote', font=fnt('b', 30), fill=INK, anchor='ls', stroke_width=6, stroke_fill=WHITE)
+d.polygon([(x, y - 4), (x - 14, y + 22), (x + 14, y + 22)], fill=INK)
 # scale, north, frame
 d.rectangle([PX0, PY0, PX0 + PW, PY0 + PH], outline=LINE2, width=2)
 sb = 1000 / mpp; sx, sy = PX0 + 60, PY0 + PH - 70
@@ -155,13 +169,14 @@ def key_line(y, col, dash, t):
     d.line([(RX, y - 12), (RX + 80, y - 12)], fill=col, width=10)
     if dash: [d.line([(RX + i, y - 12), (RX + i + 12, y - 12)], fill=WHITE, width=4) for i in range(6, 80, 30)]
     d.text((RX + 100, y), t, font=fnt('r', 30), fill=INK, anchor='ls')
+key_line(y + 20, INK, False, 'metro line 1 today (in service, Granada)'); y += 56
 key_line(y + 20, RDK, False, 'metro extension today (built, not yet in service)'); y += 56
 key_line(y + 20, RED, False, 'new: the ring and the cross line'); y += 56
 key_line(y + 20, RED, True, 'cross line inside the base'); y += 56
 d.ellipse([RX + 26, y - 6, RX + 54, y + 22], fill=WHITE, outline=RED, width=4); d.text((RX + 100, y + 20), 'new station (about every 700 m)', font=fnt('r', 30), fill=INK, anchor='ls'); y += 56
 d.rectangle([RX, y - 4, RX + 80, y + 24], fill=BLUSH); d.text((RX + 100, y + 20), '500 m walk round a station', font=fnt('r', 30), fill=INK, anchor='ls'); y += 90
 f_ = lambda v: f"{v / 1000:.1f} km"
-rows = [('Line today (Armilla → Las Gabias)', f_(metro.length)), ('New ring (Las Gabias → Alhendín → Ogíjares → Armilla)', f_(ring_len)),
+rows = [('Extension today (Armilla → Las Gabias)', f_(metro.length)), ('New ring (Las Gabias → Alhendín → Ogíjares → Armilla)', f_(ring_len)),
         ('New cross line (north fence → base centre → Alhendín)', f_(cross.length)), ('   of it inside the base', f_(in_base)),
         ('New stations', '%d' % (len(ST_ring) + len(ST_cross))), ('Towns on the metro', '5 of 5 (today 3)')]
 d.text((RX, y), 'NUMBERS (along the drawn lines)', font=fnt('b', 32), fill=RED, anchor='ls'); y += 50
@@ -217,7 +232,7 @@ for t in ['Needs: Defence\'s prior agreement for anything near the base (RD 118/
 # ---------------------------------------------------------------- title, footer
 d.text((60, 110), 'ONE METRO FOR THE FIVE TOWNS', font=fnt('b', 84), fill=RED, anchor='ls')
 d.text((62, 168), 'The new line becomes a ring round the Armilla air base, with a cross line through it · a proposal, ours', font=fnt('r', 32), fill=GREY, anchor='ls')
-d.text((W - 60, H - 30), 'Plan: OSM, IGN MDT25 · metro today: OSM (Prolongación Sur) · east and south-east on OSM main roads; the west side and the cross line drawn by the owner, straight · stations and alignments schematic, ours · lengths along the drawn lines',
+d.text((W - 60, H - 30), 'Plan: OSM, IGN MDT25 · metro: OSM (line 1, relation 7183554; Prolongación Sur) · east and south-east on OSM main roads; the west side and the cross line drawn by the owner, straight · stations and alignments schematic, ours · lengths along the drawn lines',
        font=fnt('r', 23), fill=GREY, anchor='rs')
 im.save(OUT, optimize=True)
 print('written', OUT, json.dumps(dict(today=round(metro.length), ring=round(ring_len), ring_parts={n: round(l.length) for n, l in ring_new}, cross=round(cross.length),
