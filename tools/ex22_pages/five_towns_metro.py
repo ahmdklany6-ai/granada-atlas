@@ -130,6 +130,48 @@ line(cross, WHITE + (255,), 17); line(cross, RED + (255,), 10)
 inb = cross.intersection(base)
 for q in (inb.geoms if hasattr(inb, 'geoms') else [inb]):
     if q.geom_type == 'LineString': dashed(q, WHITE + (255,), 4, 60, 40)
+# ---- services: how each train runs (owner, 2 Dec 2026: "arrows that show the routes and how each train will run")
+def oriented(l, start):
+    l = max(l.geoms, key=lambda q: q.length) if hasattr(l, 'geoms') else l
+    return l if Point(l.coords[0]).distance(start) <= Point(l.coords[-1]).distance(start) else LineString(l.coords[::-1])
+def join(*parts):
+    cs = []
+    for q in parts: cs += list(q.coords) if not cs else list(q.coords)[1:]
+    return LineString(cs)
+def cut(l, a, b):
+    ta, tb = l.project(a), l.project(b); q = substring(l, min(ta, tb), max(ta, tb)); return q if ta <= tb else LineString(q.coords[::-1])
+L1m = linemerge(L1v); L1m = max(L1m.geoms, key=lambda q: q.length) if hasattr(L1m, 'geoms') else L1m
+gr_in = LineString(oriented(L1m, Point(LX0 + PW * mpp, LY1)).coords)                 # from the map edge (Granada) …
+gr_in = cut(gr_in, Point(gr_in.coords[0]), arm_st)                                     # … to Armilla
+ext = cut(metro, arm_st, term)                                                           # Armilla → Las Gabias
+west = oriented(ring_new[0][1], term); se = oriented(ring_new[1][1], _alh); east = oriented(ring_new[2][1], towns['Ogíjares'])
+xline = oriented(cross, north)
+SERV = [
+  dict(k='A', col=INK, name='LINE 1 EXTENDED · Granada → Armilla → Los Chopos → Las Gabias → Alhendín', path=join(gr_in, ext, west), off=140, both=True),
+  dict(k='X', col=BLUE, name='CROSS · Granada → Armilla → base centre → Alhendín', path=join(gr_in, cut(metro, arm_st, north), xline), off=-60, both=True),
+  dict(k='R', col=RED, name='RING · both ways round the base, through all five towns', path=join(east.reverse() if False else LineString(east.coords[::-1]), LineString(se.coords[::-1]) if False else se, west), off=0, both=False)]
+# the ring as a closed loop: Armilla → Ogíjares → Alhendín → Las Gabias → Los Chopos → La Gloria → Armilla
+ring_loop = join(LineString(east.coords[::-1]), LineString(oriented(ring_new[1][1], towns['Ogíjares']).coords), LineString(west.coords[::-1]), cut(metro, term, arm_st))
+SERV[2]['path'] = ring_loop
+def chevrons(l, col, step, size, reverse=False, start=0.0):
+    t = start
+    while t < l.length - 40:
+        a, b = l.interpolate(t), l.interpolate(t + 30)
+        if reverse: a, b = b, a
+        ax_, ay_ = lp(a.x, a.y); bx_, by_ = lp(b.x, b.y); ang = math.atan2(by_ - ay_, bx_ - ax_); r = size * SS
+        pts = [(bx_ + r * math.cos(ang), by_ + r * math.sin(ang)), (bx_ + r * math.cos(ang + 2.5), by_ + r * math.sin(ang + 2.5)),
+               (bx_ + 0.35 * r * math.cos(ang + math.pi), by_ + 0.35 * r * math.sin(ang + math.pi)), (bx_ + r * math.cos(ang - 2.5), by_ + r * math.sin(ang - 2.5))]
+        od.polygon(pts, fill=col + (255,), outline=WHITE + (255,)); t += step
+for sv in SERV:
+    if sv['k'] == 'R':
+        for off, rev in ((-70, False), (70, True)):                                     # two lanes: one each way round
+            lane = ring_loop.offset_curve(off, join_style=2).simplify(10); line(lane, WHITE + (255,), 9); line(lane, RED + (255,), 5)
+            chevrons(lane, RED, 650, 15, reverse=rev, start=200)
+    else:
+        lane = sv['path'].offset_curve(sv['off'] * (1 if sv['k'] == 'A' else 1), join_style=2).simplify(10)
+        line(lane, WHITE + (255,), 9); line(lane, sv['col'] + (255,), 5)
+        chevrons(lane, sv['col'], 900, 15, reverse=False, start=250); chevrons(lane, sv['col'], 900, 15, reverse=True, start=700)
+        sv['lane'] = lane
 for p in EXIST: dot(p, 14, RDK, WHITE)
 for p in ST_ring + ST_cross: dot(p, 14, WHITE, RED)
 x, y = lp(mid.x, mid.y); r = 30 * SS; od.ellipse([x - r, y - r, x + r, y + r], fill=RED, outline=WHITE, width=6 * SS)
@@ -180,14 +222,21 @@ f_ = lambda v: f"{v / 1000:.1f} km"
 rows = [('Extension today (Armilla → Las Gabias)', f_(metro.length)), ('New ring (Las Gabias → Alhendín → Ogíjares → Armilla)', f_(ring_len)),
         ('New cross line (north fence → base centre → Alhendín)', f_(cross.length)), ('   of it inside the base', f_(in_base)),
         ('New stations', '%d' % (len(ST_ring) + len(ST_cross))), ('Towns on the metro', '5 of 5 (today 3)')]
+d.text((RX, y), 'HOW THE TRAINS RUN', font=fnt('b', 32), fill=RED, anchor='ls'); y += 52
+for sv in SERV:
+    d.line([(RX, y - 12), (RX + 80, y - 12)], fill=sv['col'], width=8)
+    for i_ in (22, 58): d.polygon([(RX + i_ + 12, y - 12), (RX + i_ - 4, y - 22), (RX + i_, y - 12), (RX + i_ - 4, y - 2)], fill=sv['col'], outline=WHITE)
+    L_ = sv['path'].length; d.text((RX + 100, y), sv['name'], font=fnt('b', 27), fill=INK, anchor='ls')
+    d.text((RX + 100, y + 34), '%.1f km%s · ≈ %d min at 25 km/h (estimate)' % (L_ / 1000, ' on this map (to its north edge)' if sv['k'] != 'R' else '', round(L_ / 1000 / 25 * 60)), font=fnt('r', 24), fill=GREY, anchor='ls'); y += 82
+y += 10
 d.text((RX, y), 'NUMBERS (along the drawn lines)', font=fnt('b', 32), fill=RED, anchor='ls'); y += 50
 for a, b in rows:
     d.text((RX, y), a, font=fnt('r', 28), fill=INK, anchor='ls'); d.text((RX + RW_, y), b, font=fnt('b', 28), fill=INK, anchor='rs'); y += 44
 y += 40
 # section
 d.text((RX, y), 'SECTION · THE BASE-CENTRE STATION', font=fnt('b', 32), fill=RED, anchor='ls'); y += 20
-sx0, sy0, sw, sh = RX, y + 20, RW_, 560
-K = sw / 120.0                                   # px per metre: the section is 120 m wide
+sx0, sy0, sw, sh = RX, y + 20, RW_, 380
+K = min(sw / 120.0, sh / 34.0)                                   # px per metre: the section is 120 m wide
 gy = sy0 + sh * 0.62
 X = lambda m: sx0 + m * K; Y = lambda m: gy - m * K
 d.rectangle([sx0, sy0, sx0 + sw, sy0 + sh], fill=PAPER)
