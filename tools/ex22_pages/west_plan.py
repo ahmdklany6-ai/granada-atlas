@@ -359,6 +359,52 @@ if MODE == 'detail':
     img.save(OUT, optimize=True); print('written', OUT, json.dumps(N))
 
 
+# ================================================================== today (owner, 2 Dec 2026: "the current situation, to show them the difference")
+if MODE == 'today':
+    ax = Axo(W, H, FIT, az=30, el=36, box_px=(110, 470, 3730, 1770), ss=2, zfit=12)       # the same camera as 'detail'
+    context(ax, True, False, fence_final=False)                                           # everything as it is, the whole fence
+    ax.ring((chop.x, chop.y), 500, ROSE, 1.6, (10, 8))
+    tr = D['track']; ax.fill(tr.buffer(2.6, cap_style=2), G3)
+    for off in ('left', 'right'):
+        try:
+            for l in lines(tr.parallel_offset(0.72, off)): ax.stroke(l, RDK, 1.1, 0.06)
+        except Exception: pass
+    # the empty pieces the plans use: outlined and hatched, nothing on them
+    EMPTY = [G['station_sq'], G['school_plot'], Q] + list(G['lots'])
+    for g in EMPTY:
+        ax.fill(g, mix(BLUSH, PAPER, 0.35)); ax.hatch(g, ROSE, 3.2, 0.6, math.radians(45), 0.03, 170); ax.stroke(g, RED, 1.0, 0.05, (5, 3))
+    for g, nm in D['parks']:
+        if nm in ('Parque Periurbano', 'Parque Río Dílar') or (g.area > 15000 and g.centroid.distance(corner) < 300):
+            for x, y in rand_in(g, int(g.area / 170), 21, 3): ax.tree(x, y, rng.uniform(2.4, 3.3), TREE_TONE)
+    ax.flush()
+    img = ax.finish(); d = ax.df
+    veil(d, 0, 300, 90, True); veil(d, H - 150, H, 70, False)
+    O = np.array([441481.0, 4110337.0]); e = np.array([0.968, 0.252]); s = np.array([0.252, -0.968])
+    ax.ground_text('ARMILLA AIR BASE', tuple(O + e * 380 + s * 150), tuple(O + e * 380 + s * 20), 44, G5, None, spacing=0.12)
+    ax.ground_text('LAS GABIAS', (441180, 4110470), (441250, 4110560), 40, G5, None, spacing=0.12)
+    ax.ground_text('CARRETERA DE GABIA', tuple(O + e * 150 + s * (-8)), tuple(O + e * 330 + s * (-8)), 24, G6, PAPER)
+    ax.ground_text('500 m FROM THE STOP', tuple(np.array([chop.x, chop.y]) + 500 * np.array([math.cos(math.radians(-113)), math.sin(math.radians(-113))])),
+                   tuple(np.array([chop.x, chop.y]) + 500 * np.array([math.cos(math.radians(-99)), math.sin(math.radians(-99))])), 22, ROSE, PAPER, dy=-16)
+    tr0 = tr.project(chop); ax.ground_text('METRO · PROLONGACIÓN SUR', tr.interpolate(tr0 + 250).coords[0], tr.interpolate(tr0 + 110).coords[0], 22, RDK, PAPER, dy=-22)
+    T = ax.tag
+    T((chop.x, chop.y, 3.6), 'LOS CHOPOS STOP', 'metro built, not yet in service · position approximate', 'metro', 'top', True)
+    c = G['station_sq'].centroid; T((c.x, c.y, 0), 'EMPTY PLOT AT THE STOP', 'rural land · nothing there', 'square', 'top')
+    c = G['school_plot'].centroid; T((c.x, c.y, 0), 'EMPTY PLOT · %s m²' % f"{G['school_plot'].area:,.0f}", 'urban land · no school nearer than ≈ 1 km', 'school', 'top', col=BLUE_D)
+    c = max(G['lots'], key=lambda q: q.area * (q.centroid.y > 4110600)).centroid
+    T((c.x, c.y, 0), '%d EMPTY PLOTS IN LOS LLANOS' % len(G['lots']), '%s m² serviced, unbuilt (Catastro)' % f"{sum(q.area for q in G['lots']):,.0f}", 'home', 'top')
+    lo = max(G['add'], key=lambda a: a['g'].area * (a['g'].centroid.x > 441560))
+    T((lo['g'].centroid.x, lo['g'].centroid.y, lo['lv'] * 3.0), 'LOW HOMES', '1–2 floors (Catastro)', 'home', 'top')
+    c = Q.representative_point(); T((c.x, c.y, 0), 'CLOSED CORNER OF THE BASE · %s m²' % f"{round(Q.area, -3):,.0f}", 'Defence land behind the fence · open ground', 'fence', 'bottom', True)
+    p_ = G['walk'].interpolate(200); T((p_.x, p_.y, 0), 'PARQUE PERIURBANO', 'the way to the stop exists, unmarked', 'tree', 'bottom', col=OLIVE_M)
+    T((corner.x, corner.y, 0), 'BUS STOP AT THE CORNER', 'the only public transport today', 'bus', 'bottom')
+    ax.draw_tags(top_y=600, bottom_y=1800, size=26)
+    d.text((70, 120), 'TODAY', font=fnt('b', 92), fill=RED, anchor='ls')
+    d.text((74, 176), '3D PLAN · THE NORTH-WEST CORNER OF THE ARMILLA AIR BASE · LAS GABIAS (LOS LLANOS) · AS IT IS NOW', font=fnt('b', 30), fill=G5, anchor='ls')
+    d.text((74, 226), 'Empty plots at a metro stop, no school, no square, and a fenced corner that nobody can use.', font=fnt('r', 29), fill=INK, anchor='ls')
+    legend(d, 70, H - 84, [('box', mix(BLUSH, PAPER, 0.35), 'empty today (used by the plan)'), ('box', WHITE, 'existing buildings (Catastro)'), ('box', LAWN, 'park'), ('line', RDK, 'metro')], 25, 40)
+    d.text((70, H - 34), 'Catastro (buildings, floors × 3 m, parcels) · OSM · PNOA (IGN) · Junta de Andalucía (metro) · trees of existing parks schematic', font=fnt('r', 21), fill=G5, anchor='ls')
+    img.save(OUT, optimize=True); print('written', OUT)
+
 # ================================================================== phases
 def wrap(d, text, font, width):
     out, ln = [], ''
