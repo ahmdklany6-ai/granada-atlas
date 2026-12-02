@@ -174,14 +174,7 @@ def chevrons(l, col, step, size, reverse=False, start=0.0):
         pts = [(bx_ + r * math.cos(ang), by_ + r * math.sin(ang)), (bx_ + r * math.cos(ang + 2.5), by_ + r * math.sin(ang + 2.5)),
                (bx_ + 0.35 * r * math.cos(ang + math.pi), by_ + 0.35 * r * math.sin(ang + math.pi)), (bx_ + r * math.cos(ang - 2.5), by_ + r * math.sin(ang - 2.5))]
         od.polygon(pts, fill=col + (255,), outline=WHITE + (255,)); t += step
-for sv in SERV:
-    if sv['k'] == 'R':
-        for off, rev in ((-70, False), (70, True)):                                     # two lanes: one each way round (no arrows: owner, 2 Dec)
-            lane = ring_loop.offset_curve(off, join_style=2).simplify(10); line(lane, WHITE + (255,), 9); line(lane, RED + (255,), 5)
-    else:
-        lane = sv['path'].offset_curve(sv['off'] * (1 if sv['k'] == 'A' else 1), join_style=2).simplify(10)
-        line(lane, WHITE + (255,), 9); line(lane, sv['col'] + (255,), 5)
-        sv['lane'] = lane
+# (the service lanes beside the track were removed: owner, 2 Dec 2026)
 for p in EXIST: dot(p, 14, RDK, WHITE)
 for p in ST_ring + ST_cross: dot(p, 14, WHITE, RED)
 x, y = lp(mid.x, mid.y); r = 30 * SS; od.ellipse([x - r, y - r, x + r, y + r], fill=RED, outline=WHITE, width=6 * SS)
@@ -234,9 +227,8 @@ rows = [('Extension today (Armilla → Las Gabias)', f_(metro.length)), ('New ri
         ('New stations', '%d' % (len(ST_ring) + len(ST_cross))), ('Towns on the metro', '5 of 5 (today 3)')]
 d.text((RX, y), 'HOW THE TRAINS RUN', font=fnt('b', 32), fill=RED, anchor='ls'); y += 52
 for sv in SERV:
-    d.line([(RX, y - 12), (RX + 80, y - 12)], fill=sv['col'], width=8)
-    L_ = sv['path'].length; d.text((RX + 100, y), sv['name'], font=fnt('b', 27), fill=INK, anchor='ls')
-    d.text((RX + 100, y + 34), '%.1f km%s · ≈ %d min at 25 km/h (estimate)' % (L_ / 1000, ' on this map (to its north edge)' if sv['k'] != 'R' else '', round(L_ / 1000 / 25 * 60)), font=fnt('r', 24), fill=GREY, anchor='ls'); y += 82
+    L_ = sv['path'].length; d.text((RX, y), sv['name'], font=fnt('b', 27), fill=INK, anchor='ls')
+    d.text((RX, y + 34), '%.1f km%s · ≈ %d min at 25 km/h (estimate)' % (L_ / 1000, ' on this map (to its north edge)' if sv['k'] != 'R' else '', round(L_ / 1000 / 25 * 60)), font=fnt('r', 24), fill=GREY, anchor='ls'); y += 82
 y += 10
 d.text((RX, y), 'NUMBERS (along the drawn lines)', font=fnt('b', 32), fill=RED, anchor='ls'); y += 50
 for a, b in rows:
