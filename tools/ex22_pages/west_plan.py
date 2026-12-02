@@ -40,6 +40,55 @@ FOCUS = unary_union([G['station_sq'].buffer(45), G['school_site'].buffer(20), G[
 infocus = lambda g: FOCUS.contains(g if g.geom_type == 'Point' else g.representative_point())
 TREE_TONE = 'red' if REDPAL else 'green'
 
+# ---------------------------------------------------------------- "a little of everything" (owner, 2 Dec 2026: public things — a sports
+# centre, a complex, a market, a street of shops — and taller new buildings, up to 15 floors). On by default; MIX=0 gives the earlier plan.
+MIX = os.environ.get('MIX', '1') != '0'
+if MIX:
+    O_ = np.array([441481.0, 4110337.0]); e_ = np.array([0.968, 0.252]); s_ = np.array([0.252, -0.968])
+    W2 = lambda te, ts: tuple(O_ + e_ * te + s_ * ts)
+    rect = lambda te0, te1, ts0, ts1: Polygon([W2(te0, ts0), W2(te1, ts0), W2(te1, ts1), W2(te0, ts1)])
+    tsof = lambda g: float(np.dot(np.array(g.centroid.coords[0]) - O_, s_)); teof = lambda g: float(np.dot(np.array(g.centroid.coords[0]) - O_, e_))
+    ax_ = G['axes_te']; shop_axis = LineString([W2(ax_[min(1, len(ax_) - 1)], -12), W2(ax_[min(1, len(ax_) - 1)], 262)])
+    # the public pieces, each on one block between the new streets
+    blocks_free = Q.difference(unary_union([l.buffer(6.5, cap_style=2) for l in G['new_streets']])).difference(G['corner_park'].buffer(4)).difference(G['corner_square'].buffer(6)).difference(G['corner_front'])
+    def block_at(te, ts):
+        pt = Point(W2(te, ts)); c = [q for q in polys(blocks_free) if q.distance(pt) < 1]
+        return max(c, key=lambda q: q.area).buffer(-3, join_style=2) if c else None
+    sport_b, cplx_b = block_at(ax_[-1] + 40, 140), block_at((ax_[0] + ax_[1]) / 2 if len(ax_) > 1 else 120, 140)
+    PUBX = []
+    if sport_b is not None and not sport_b.is_empty:
+        sb_ = sport_b.minimum_rotated_rectangle.intersection(sport_b)
+        half = sb_.intersection(rect(-60, 400, 98, 150))
+        hall = half.buffer(-4, join_style=2)
+        pitch_g = sb_.difference(half.buffer(4)); pitch_g = max(polys(pitch_g), key=lambda q: q.area) if not pitch_g.is_empty else pitch_g
+        PUBX.append(dict(g=hall, h=12.0, name='sports'))
+        G['pitch_x'] = pitch_g
+    if cplx_b is not None and not cplx_b.is_empty:
+        ring_ = cplx_b.difference(cplx_b.buffer(-16, join_style=2))
+        PUBX.append(dict(g=ring_, h=16.0, name='complex'))
+        G['complex_court'] = cplx_b.buffer(-16, join_style=2)
+    G['public_x'] = PUBX
+    taken = unary_union([p_['g'].buffer(8) for p_ in PUBX] + ([G['pitch_x'].buffer(4)] if G.get('pitch_x') is not None else []))
+    cb = [b for b in G['corner_blocks'] if not b['g'].intersects(taken)]
+    # heights: 6 floors, 8 on the Carretera de Gabia, towers of 12 and 15 floors where the new streets cross
+    crossings_ = [W2(te, ts) for te in ax_ for ts in (0.0, 98.0, 190.0)]
+    tower_ids = set()
+    for k_, cp in enumerate(crossings_):
+        near_ = sorted(range(len(cb)), key=lambda i: cb[i]['g'].distance(Point(cp)))
+        for i in near_[:1]:
+            if cb[i]['g'].distance(Point(cp)) < 30: tower_ids.add(i)
+    for i, b in enumerate(cb):
+        on_road = tsof(b['g']) < 40
+        b['fl'] = 8 if on_road else 6
+        if i in tower_ids: b['fl'] = 15 if (i % 2 == 0) else 12
+        b['shop'] = bool(b['shop'] or b['g'].distance(shop_axis) < 12 or on_road)
+    G['corner_blocks'] = cb; G['shop_axis'] = shop_axis.intersection(Q)
+    for b in G['infill']: b['fl'] = b['fl'] + 2                                       # 4–5 floors on the empty plots of Los Llanos
+    N['corner_gfa'] = round(sum(b['g'].area * b['fl'] for b in cb), -2)
+    N['corner_homes'] = round((N['corner_gfa'] - sum(b['g'].area for b in cb if b['shop'])) / 100 / 10) * 10
+    N['infill_homes'] = round(sum(b['g'].area * b['fl'] for b in G['infill']) / 110 / 10) * 10
+    N['max_fl'] = max(b['fl'] for b in cb)
+
 
 def rand_in(g, n, seed, margin=1.5):
     rg = random.Random(seed); out = []; q = g.buffer(-margin)
@@ -193,6 +242,13 @@ def corner_quarter(ax, detail=True, fade=0.0, later=True):
     sq = G['corner_square']; ax.fill(sq, mix(PUB, PAPER, fade), mix(KHAKI if not REDPAL else ROSE, PAPER, 0.3), 0.8)
     if detail: ax.hatch(sq, WHITE, 3.0, 0.5, math.radians(14.6), 0.03, 150); ax.hatch(sq, WHITE, 3.0, 0.5, math.radians(104.6), 0.03, 150)
     for b in G['corner_blocks']: ax.solid(b['g'], 0, b['fl'] * 3.0 + (0.6 if b['shop'] else 0), 'home', fade=fade, detail=detail, shop=b['shop'])
+    if G.get('pitch_x') is not None:
+        ax.fill(G['pitch_x'], mix(LAWN_D, PAPER, 0.15 + fade), WHITE, 1.2)
+        if detail: ax.stroke(G['pitch_x'].buffer(-3, join_style=2), WHITE, 1.0, 0.04)
+    if G.get('complex_court') is not None and not G['complex_court'].is_empty: ax.fill(G['complex_court'], mix(PUB, PAPER, 0.2 + fade), mix(KHAKI if not REDPAL else ROSE, PAPER, 0.3), 0.6)
+    for p_ in G.get('public_x', []): ax.solid(p_['g'], 0, p_['h'], 'public', fade=fade, detail=detail)
+    if G.get('shop_axis') is not None and detail:
+        for seg in lines(G['shop_axis']): ax.stroke(seg, RED, 2.2, 0.06, (6, 4))
     ax.solid(G['market'], 0, 5.6, 'canopy', fade=fade)
     if detail:
         ax.solid(G['kiosk'], 0, 3.0, 'kiosk', fade=fade)
@@ -275,24 +331,28 @@ if MODE == 'detail':
     c = G['station_sq'].centroid; T((c.x, c.y, 0), 'STATION SQUARE', 'public place on the empty plot at the stop · phase A', 'square', 'top')
     c = G['school'][0]['g'].centroid; T((c.x, c.y, 7.6), 'SCHOOL · 2 FLOORS · 7.6 m', 'classrooms, hall, court · plot %s m² · phase B' % f"{N['school_site_m2']:,.0f}", 'school', 'top', col=BLUE_D if not REDPAL else RDK)
     c = max(G['infill'], key=lambda b: (b['g'].centroid.distance(corner) < 260) * b['g'].area)['g'].centroid
-    T((c.x, c.y, 6.0), 'ROW HOUSES ON THE EMPTY PLOTS OF LOS LLANOS', '%d serviced plots, %.1f ha · ≈ %d homes · 2–3 floors, 6–9 m · phase B' % (N['lots_n'], N['lots_ha'], N['infill_homes']), 'home', 'top')
+    T((c.x, c.y, 12.0), 'HOMES ON THE EMPTY PLOTS · 4–5 FLOORS', '%d plots · ≈ %d homes · phase B' % (N['lots_n'], N['infill_homes']), 'home', 'top')
     aa = max([a for a in G['add'] if infocus(a['g']) and a['g'].centroid.x > 441560], key=lambda a: a['g'].area, default=None)
     if aa: c = aa['g'].centroid; T((c.x, c.y, (aa['lv'] + aa['add']) * 3.0), 'FLOORS ADDED ON LOW HOMES', 'option: +1 or +2 floors (3 m each), up to the street\'s own height · %d buildings, +%s m²' % (N['add_n'], f"{N['add_m2']:,.0f}"), 'up', 'top')
     g_ = G['gate'].centroid; T((g_.x, g_.y, 0), 'GATE TO THE METRO WALK', 'kiosk · bicycles · bus stop · phase A', 'bike', 'bottom')
-    c = G['market'].centroid; T((c.x, c.y, 5.6), 'CORNER SQUARE · MARKET ROOF 5.6 m', 'public place · %s m² · phase C' % f"{N['square_m2']:,.0f}", 'market', 'bottom', col=KHAKI if not REDPAL else RED)
-    sb = max([b for b in G['corner_blocks'] if b['shop']], key=lambda b: b['g'].area); c = sb['g'].centroid
-    T((c.x, c.y, 12.6), 'HOMES · 4 FLOORS · 12.6 m · SHOPS BELOW', 'on the Carretera de Gabia · phase C', 'home', 'bottom')
-    hb = max([b for b in G['corner_blocks'] if not b['shop'] and b['fl'] == 3], key=lambda b: b['g'].area + 40 * b['g'].centroid.x * 0); c = hb['g'].centroid
-    T((c.x, c.y, 9.0), 'HOMES · 3 FLOORS · 9 m · AROUND COURTS', '≈ %d homes in %.1f ha · only if the base opens · phase C' % (N['corner_homes'], N['corner_ha']), 'home', 'bottom')
+    c = G['market'].centroid; T((c.x, c.y, 5.6), 'MARKET SQUARE', '%s m² · phase C' % f"{N['square_m2']:,.0f}", 'market', 'bottom', col=KHAKI if not REDPAL else RED)
+    tw_ = [b for b in G['corner_blocks'] if b['fl'] >= 12]
+    if tw_: tb_ = max(tw_, key=lambda b: (b['fl'], b['g'].area)); c = tb_['g'].centroid; T((c.x, c.y, tb_['fl'] * 3.0), 'TOWERS · 12–15 FLOORS · up to 45 m', 'where the new streets cross', 'home', 'top')
+    mb_ = [b for b in G['corner_blocks'] if b['fl'] == 6 and not b['shop']]
+    if mb_: hb = max(mb_, key=lambda b: b['g'].area); c = hb['g'].centroid; T((c.x, c.y, 18), 'HOMES · 6–8 FLOORS · AROUND COURTS', '≈ %d homes · phase C' % N['corner_homes'], 'home', 'bottom')
+    if G.get('shop_axis') is not None and not G['shop_axis'].is_empty:
+        p_ = max(lines(G['shop_axis']), key=lambda l: l.length).interpolate(0.55, normalized=True); T((p_.x, p_.y, 0), 'SHOP STREET', 'shops on every ground floor', 'market', 'bottom', col=RED)
+    for p_ in G.get('public_x', []):
+        c = p_['g'].centroid
+        if p_['name'] == 'sports': T((c.x, c.y, p_['h']), 'SPORTS CENTRE · HALL 12 m', 'and an outdoor pitch', 'school', 'bottom', col=BLUE_D if not REDPAL else RDK)
+        else: T((c.x, c.y, p_['h']), 'COMMUNITY COMPLEX · 16 m', 'library · health centre · culture', 'school', 'top', col=BLUE_D if not REDPAL else RDK)
     c = G['corner_park'].representative_point(); T((c.x, c.y, 0), 'FENCE PARK', '%.1f ha · the old fence becomes a path' % N['corner_park_ha'], 'tree', 'bottom', col=OLIVE_M if not REDPAL else RED)
     nf = max(lines(G['new_fence']), key=lambda l: l.length); p = nf.interpolate(0.35, normalized=True); T((p.x, p.y, 2.4), 'NEW FENCE LINE', 'the base keeps the rest', 'fence', 'bottom', True)
     ax.draw_tags(top_y=600, bottom_y=1800, size=26)
     # page
-    d.text((70, 120), 'WHERE THE METRO MEETS THE BASE', font=fnt('b', 92), fill=RED, anchor='ls')
+    d.text((70, 120), 'A LITTLE OF EVERYTHING', font=fnt('b', 92), fill=RED, anchor='ls')
     d.text((74, 176), '3D PLAN · THE NORTH-WEST CORNER OF THE ARMILLA AIR BASE · LAS GABIAS (LOS LLANOS) · LOOKING NNE', font=fnt('b', 30), fill=G5, anchor='ls')
-    for i, t in enumerate(['From the corner it is %d m (%d min) to the Los Chopos stop through Parque Periurbano and %d m (%d min) to the Las Gabias terminus.' % (N['walk_chop_m'], N['walk_chop_min'], N['walk_term_m'], N['walk_term_min']),
-                           'First the links and the places at the stop (A), then the empty plots and the low roofs near the stops (B), and only then the corner of the base (C).']):
-        d.text((74, 226 + i * 42), t, font=fnt('r', 29), fill=INK, anchor='ls')
+    d.text((74, 226), 'Homes up to 15 floors, a school, a sports centre, a community complex, a market and a street of shops · %d min walk to the metro.' % N['walk_chop_min'], font=fnt('r', 29), fill=INK, anchor='ls')
     legend(d, 70, H - 84, USE_KEY, 25, 40)
     d.text((70, H - 34), 'Catastro (buildings, floors × 3 m, parcels) · OSM · PNOA (IGN) · Junta de Andalucía (metro) · RD 118/2019: the flight ceiling is %d–%d m here and does not bind · proposals schematic, ours; trees of existing parks schematic'
            % (N['ceil_min'], N['ceil_max']), font=fnt('r', 21), fill=G5, anchor='ls')
@@ -426,7 +486,7 @@ if MODE == 'phases':
     ax.ground_text('TO LA GLORIA · GRANADA', (tr_.interpolate(150).x + 40, tr_.interpolate(150).y), (tr_.interpolate(0).x + 40, tr_.interpolate(0).y), 17, RDK, PAPER)
     ax.tag((chop.x, chop.y, 0), 'LOS CHOPOS', 'stop · position approximate', 'metro', 'top', True); ax.tag((term.x + 6, term.y, 0), 'LAS GABIAS', 'terminus', 'metro', 'bottom', True)
     ax.tag((441990, 4110300, 0), 'THE TWO MARKED AREAS', None, None, 'bottom'); ax.draw_tags(8, ph - 8, **TG)
-    panels.append((ax.img, 'THE METRO ARRIVES', 'Two stops of the Prolongación Sur reach the marked area: Los Chopos and the Las Gabias terminus. %d %% of the marked town side lies within 500 m of a stop; the 500 m line also reaches the base\'s fence corner (%d m from the stop).' % (N['red_in_500_pct'], N['fence_corner_m'])))
+    panels.append((ax.img, 'THE METRO ARRIVES', 'Two stops reach the area: Los Chopos (approx.) and the Las Gabias terminus.'))
     # 2 · reach it
     fit2 = unary_union([wl.buffer(50), G['station_sq'], Point(corner.x, corner.y).buffer(70), substring(pg, 0, 300).buffer(30)])
     ax = new(fit2); context(ax, False, False, bld_fade=0.35); metro(ax, True); reach(ax); ax.flush(0.16)
@@ -439,7 +499,7 @@ if MODE == 'phases':
     ax.tag((chop.x, chop.y, 3), 'LOS CHOPOS STOP', None, 'metro', 'top', True); ax.tag((corner.x, corner.y, 0), 'BUS STOP AT THE CORNER', 'Rotonda Carretera de Gabia', 'bus', 'bottom')
     ax.tag((wl.interpolate(200).x, wl.interpolate(200).y, 0), 'THROUGH PARQUE PERIURBANO', None, 'walk', 'top'); ax.tag((G['crossings'][1][0], G['crossings'][1][1], 0), 'CROSSINGS MADE SAFE', None, 'walk', 'bottom')
     ax.draw_tags(8, ph - 8, **TG)
-    panels.append((ax.img, 'REACH IT', 'A metro walk through Parque Periurbano and over the Dílar bridge: %d m, %d minutes. Along Calle Progreso to the terminus: %d m, %d minutes. Three crossings on the way.' % (N['walk_chop_m'], N['walk_chop_min'], N['walk_term_m'], N['walk_term_min'])))
+    panels.append((ax.img, 'REACH IT', '%d m (%d min) to Los Chopos, %d m (%d min) to the terminus.' % (N['walk_chop_m'], N['walk_chop_min'], N['walk_term_m'], N['walk_term_min'])))
     # 3 · places at the stop
     fit3 = unary_union([G['station_sq'].buffer(26), G['platform'].buffer(24), Point(chop.x, chop.y).buffer(36)])
     ax = new(fit3, pad=60); context(ax, True, False, bld_fade=0.15); metro(ax, True); places(ax, True); ax.flush(0.2); stops(ax); d = fin(ax)
@@ -451,12 +511,12 @@ if MODE == 'phases':
         a_ = math.radians(150 - i * 30); x, y = cxp + R_ * math.cos(a_), cyp - 60 - R_ * math.sin(a_)
         d.ellipse([x - 33, y - 33, x + 33, y + 33], fill=WHITE); axo.icon(d, x, y, 29, ic, RED if ic in ('metro', 'bus', 'bike') else (KHAKI if ic == 'market' and not REDPAL else (OLIVE_M if not REDPAL else RED)))
     ax.tag((c.x, c.y, 0), 'STATION SQUARE', 'on the empty plot at the stop', 'square', 'bottom'); ax.tag((chop.x, chop.y, 3.5), 'TRAM AND SHELTER', None, 'metro', 'bottom', True); ax.draw_tags(8, ph - 8, **TG)
-    panels.append((ax.img, 'PLACES AT THE STOP', 'The empty plot beside the Los Chopos stop becomes a station square: a kiosk, a shade roof, bicycle stands, a bus bay, trees. The same small set at the corner\'s bus stop, as the gate to the metro walk.'))
+    panels.append((ax.img, 'PLACES AT THE STOP', 'A station square: kiosk, shade roof, bicycles, bus bay, trees.'))
     # 4 · fill the gaps
     ax = new(near_lots.buffer(12)); context(ax, False, False, bld_fade=0.3); infill(ax, True); ax.flush(0.2); fin(ax)
-    b_ = max(G['infill'], key=lambda b: (b['g'].centroid.distance(corner) < 260) * b['g'].area); ax.tag((b_['g'].centroid.x, b_['g'].centroid.y, 6), 'ROW HOUSES · 2–3 FLOORS · 6–9 m', 'on plots that already have streets', 'home', 'top')
+    b_ = max(G['infill'], key=lambda b: (b['g'].centroid.distance(corner) < 260) * b['g'].area); ax.tag((b_['g'].centroid.x, b_['g'].centroid.y, 6), 'HOMES · 4–5 FLOORS', None, 'home', 'top')
     ax.ground_text('LOS LLANOS', (441600, 4110560), (441760, 4110602), 24, G6, PAPER, spacing=0.1); ax.draw_tags(8, ph - 8, **TG)
-    panels.append((ax.img, 'FILL THE GAPS', '%d serviced plots of Los Llanos stand empty (Catastro: no building; %.1f ha) within 600 m of the stop. Row houses of 2–3 floors instead of detached villas, to use the land near the metro: ≈ %d homes.' % (N['lots_n'], N['lots_ha'], N['infill_homes'])))
+    panels.append((ax.img, 'FILL THE GAPS', '%d empty plots of Los Llanos: homes of 4–5 floors, ≈ %d homes.' % (N['lots_n'], N['infill_homes'])))
     # 5 · grow upward
     adds = [a for a in G['add']]; best = max(adds, key=lambda a: sum(b['g'].area * b['add'] for b in adds if b['g'].centroid.distance(a['g'].centroid) < 60))
     ax = new(best['g'].centroid.buffer(64), pad=40); context(ax, True, False); upward(ax, True); ax.flush(0.2); d = fin(ax)
@@ -471,7 +531,7 @@ if MODE == 'phases':
             x, y = ax.Pf(c.x, c.y, (b.get('lv') or 1) * 3.0); d.text((x, y), '%d fl' % b['lv'], font=fnt('b', 19), fill=G6, anchor='mm', stroke_width=4, stroke_fill=WHITE)
     tb = min([a for a in adds if V.buffer(-30).contains(a['g'].centroid)] or [best], key=lambda a: ax.Pf(a['g'].centroid.x, a['g'].centroid.y, 9)[1]); c = tb['g'].exterior.coords[0]
     ax.tag((c[0], c[1], (tb['lv'] + tb['add']) * 3.0), 'FLOORS ADDED', 'up to the street\'s own height', 'up', 'top'); ax.draw_tags(8, ph - 8, **TG)
-    panels.append((ax.img, 'GROW UPWARD', 'An option: low homes within 500 m of a stop add floors up to the height their own street already has (at most 4). %d buildings, +%s m², ≈ %d homes. Las Gabias\'s ordinance still to be read.' % (N['add_n'], f"{N['add_m2']:,.0f}", N['add_homes'])))
+    panels.append((ax.img, 'GROW UPWARD', 'Low homes near the stops add 1–2 floors: %d buildings, +%s m².' % (N['add_n'], f"{N['add_m2']:,.0f}")))
     # 6 · a school by the park
     sp = G['school_plot']; ax = new(sp.buffer(34), pad=34); context(ax, True, False, bld_fade=0.2); school(ax, True)
     for g, nm in D['parks']:
@@ -484,17 +544,22 @@ if MODE == 'phases':
     fin(ax); m_ = G['school'][0]['g'].centroid; ax.tag((m_.x, m_.y, 7.6), 'CLASSROOMS · 2 FLOORS · 7.6 m', None, 'school', 'top', col=BLUE_D if not REDPAL else RDK)
     h_ = G['school'][-1]['g'].centroid; ax.tag((h_.x, h_.y, 6.4), 'HALL · 6.4 m', None, 'school', 'top', col=BLUE_D if not REDPAL else RDK)
     ct = G['school_court'].centroid; ax.tag((ct.x, ct.y, 0), 'COURT AND PLAYGROUND', 'the yard looks at the park', 'tree', 'bottom', col=OLIVE_M if not REDPAL else RED); ax.draw_tags(8, ph - 8, **TG)
-    panels.append((ax.img, 'A SCHOOL BY THE PARK', 'The largest empty plot beside Parque Periurbano (%s m²): a two-floor school with a hall, a court and a playground. The nearest school mapped in OSM is about 1 km away (the map may be incomplete).' % f"{N['school_site_m2']:,.0f}"))
+    panels.append((ax.img, 'A SCHOOL BY THE PARK', 'A two-floor school with a hall and a court on the %s m² plot.' % f"{N['school_site_m2']:,.0f}"))
     # 7 · open the corner of the base
     ax = new(unary_union([Q.buffer(24), G['gate']]), pad=30); context(ax, False, False, fence_final=True, bld_fade=0.3); corner_quarter(ax, True); ax.flush(0.2)
     for te in G['axes_te']: ax.arrow([tuple(O + e * te + s * (-44)), tuple(O + e * te + s * 8)], RED, 5, 13, 0.4, 90, 235, 1.3, 20)
-    fin(ax); c = G['market'].centroid; ax.tag((c.x, c.y, 5.6), 'SQUARE · MARKET ROOF', None, 'market', 'bottom', col=KHAKI if not REDPAL else RED)
+    fin(ax); c = G['market'].centroid; ax.tag((c.x, c.y, 5.6), 'MARKET', None, 'market', 'bottom', col=KHAKI if not REDPAL else RED)
     nf = max(lines(G['new_fence']), key=lambda l: l.length); p_ = nf.interpolate(0.3, normalized=True); ax.tag((p_.x, p_.y, 2.4), 'NEW FENCE LINE', None, 'fence', 'bottom', True)
-    hb = max([b for b in G['corner_blocks'] if b['fl'] == 3], key=lambda b: b['g'].area); ax.tag((hb['g'].centroid.x, hb['g'].centroid.y, 9), 'HOMES AROUND COURTS', '3–4 floors, 9–12.6 m · shops on the road', 'home', 'top')
-    ax.tag(tuple(O + e * G['axes_te'][1] + s * (-20)) + (0,), 'LOS LLANOS\'S STREETS GO ON', None, 'walk', 'top'); ax.draw_tags(8, ph - 8, **TG)
-    panels.append((ax.img, 'OPEN THE CORNER OF THE BASE', 'Only if the base gives up its north-west corner (%.1f ha of open ground): the streets of Los Llanos go on, homes around courts (≈ %d), a square with a market roof, a park along the old fence.' % (N['corner_ha'], N['corner_homes'])))
+    tw_ = [b for b in G['corner_blocks'] if b['fl'] >= 12]
+    if tw_: tb_ = max(tw_, key=lambda b: (b['fl'], b['g'].area)); ax.tag((tb_['g'].centroid.x, tb_['g'].centroid.y, tb_['fl'] * 3.0), 'TOWERS · UP TO 15 FLOORS', None, 'home', 'top')
+    for p_ in G.get('public_x', []):
+        c_ = p_['g'].centroid; ax.tag((c_.x, c_.y, p_['h']), 'SPORTS CENTRE' if p_['name'] == 'sports' else 'COMMUNITY COMPLEX', None, 'school', 'top' if p_['name'] == 'sports' else 'bottom', col=BLUE_D if not REDPAL else RDK)
+    if G.get('shop_axis') is not None and not G['shop_axis'].is_empty:
+        p_ = max(lines(G['shop_axis']), key=lambda l: l.length).interpolate(0.5, normalized=True); ax.tag((p_.x, p_.y, 0), 'SHOP STREET', None, 'market', 'top')
+    ax.draw_tags(8, ph - 8, **TG)
+    panels.append((ax.img, 'OPEN THE CORNER OF THE BASE', 'If it opens: towers to 15 floors, sport, complex, market, shops.'))
     # 8 · home, school, public place
-    panels.append((elev_panel(pw, ph), 'HOME · SCHOOL · PUBLIC PLACE', 'At one scale. A home: doors, windows, balconies; shops under the taller ones. A school: long window bands, a hall, a fenced yard. A public place: an open roof, paving and shade.'))
+    panels.append((elev_panel(pw, ph), 'HOME · SCHOOL · PUBLIC PLACE', 'Home, school and public place side by side, at one scale.'))
     # the sheet
     ft, fc = fnt('b', 34), fnt('r', 25)
     PH_ = ['A', 'A', 'A', 'B', 'B', 'B', 'C', '']
@@ -506,10 +571,10 @@ if MODE == 'phases':
         if PH_[i]:
             tw = sd.textlength(t, font=ft); bx = x + 76 + tw + 18
             sd.rounded_rectangle([bx, y + ph + 30, bx + 118, y + ph + 72], radius=8, outline=DARK, width=2); sd.text((bx + 59, y + ph + 52), 'PHASE ' + PH_[i], font=fnt('b', 21), fill=DARK, anchor='mm')
-        for j, ln in enumerate(wrap(sd, cap, fc, pw - 4)[:3]): sd.text((x, y + ph + 112 + j * 33), ln, font=fc, fill=INK, anchor='ls')
-    sd.text((MX, 120), 'WHERE THE METRO MEETS THE BASE', font=fnt('b', 92), fill=RED, anchor='ls')
-    sd.text((MX + 4, 176), 'EIGHT STEPS · THE WEST CORNER: LAS GABIAS, LOS LLANOS AND THE ARMILLA AIR BASE', font=fnt('b', 30), fill=G5, anchor='ls')
-    sd.text((MX + 4, 226), 'A: links and places at the stop.   B: the empty plots, the low roofs and a school near the stops.   C: the corner of the base, only if it opens.', font=fnt('r', 29), fill=INK, anchor='ls')
+        sd.text((x, y + ph + 118), wrap(sd, cap, fc, pw - 4)[0] if sd.textlength(cap, font=fc) > pw - 4 else cap, font=fc, fill=INK, anchor='ls')
+    sd.text((MX, 120), 'A LITTLE OF EVERYTHING', font=fnt('b', 92), fill=RED, anchor='ls')
+    sd.text((MX + 4, 176), 'EIGHT STEPS · THE WEST CORNER, LAS GABIAS', font=fnt('b', 30), fill=G5, anchor='ls')
+    sd.text((MX + 4, 226), 'A: the stop · B: the plots and the school · C: the corner of the base, if it opens', font=fnt('r', 29), fill=INK, anchor='ls')
     legend(sd, MX + 2330, 226, USE_KEY[:4], 24, 34)
     sd.text((MX, H - 26), 'Catastro (buildings, floors × 3 m, parcels) · OSM · PNOA (IGN) · Junta de Andalucía / AOPJA (metro; the Los Chopos stop\'s position is not published: ±100 m) · RD 118/2019 · proposals, sizes and counts schematic, ours',
             font=fnt('r', 21), fill=G5, anchor='ls')
