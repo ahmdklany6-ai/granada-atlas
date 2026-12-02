@@ -176,13 +176,11 @@ def chevrons(l, col, step, size, reverse=False, start=0.0):
         od.polygon(pts, fill=col + (255,), outline=WHITE + (255,)); t += step
 for sv in SERV:
     if sv['k'] == 'R':
-        for off, rev in ((-70, False), (70, True)):                                     # two lanes: one each way round
+        for off, rev in ((-70, False), (70, True)):                                     # two lanes: one each way round (no arrows: owner, 2 Dec)
             lane = ring_loop.offset_curve(off, join_style=2).simplify(10); line(lane, WHITE + (255,), 9); line(lane, RED + (255,), 5)
-            chevrons(lane, RED, 650, 15, reverse=rev, start=200)
     else:
         lane = sv['path'].offset_curve(sv['off'] * (1 if sv['k'] == 'A' else 1), join_style=2).simplify(10)
         line(lane, WHITE + (255,), 9); line(lane, sv['col'] + (255,), 5)
-        chevrons(lane, sv['col'], 900, 15, reverse=False, start=250); chevrons(lane, sv['col'], 900, 15, reverse=True, start=700)
         sv['lane'] = lane
 for p in EXIST: dot(p, 14, RDK, WHITE)
 for p in ST_ring + ST_cross: dot(p, 14, WHITE, RED)
@@ -237,7 +235,6 @@ rows = [('Extension today (Armilla → Las Gabias)', f_(metro.length)), ('New ri
 d.text((RX, y), 'HOW THE TRAINS RUN', font=fnt('b', 32), fill=RED, anchor='ls'); y += 52
 for sv in SERV:
     d.line([(RX, y - 12), (RX + 80, y - 12)], fill=sv['col'], width=8)
-    for i_ in (22, 58): d.polygon([(RX + i_ + 12, y - 12), (RX + i_ - 4, y - 22), (RX + i_, y - 12), (RX + i_ - 4, y - 2)], fill=sv['col'], outline=WHITE)
     L_ = sv['path'].length; d.text((RX + 100, y), sv['name'], font=fnt('b', 27), fill=INK, anchor='ls')
     d.text((RX + 100, y + 34), '%.1f km%s · ≈ %d min at 25 km/h (estimate)' % (L_ / 1000, ' on this map (to its north edge)' if sv['k'] != 'R' else '', round(L_ / 1000 / 25 * 60)), font=fnt('r', 24), fill=GREY, anchor='ls'); y += 82
 y += 10
