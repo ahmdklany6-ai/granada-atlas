@@ -234,48 +234,67 @@ d.text((RX, y), 'NUMBERS (along the drawn lines)', font=fnt('b', 32), fill=RED, 
 for a, b in rows:
     d.text((RX, y), a, font=fnt('r', 28), fill=INK, anchor='ls'); d.text((RX + RW_, y), b, font=fnt('b', 28), fill=INK, anchor='rs'); y += 44
 y += 40
-# section
-d.text((RX, y), 'SECTION · THE BASE-CENTRE STATION', font=fnt('b', 32), fill=RED, anchor='ls'); y += 20
-sx0, sy0, sw, sh = RX, y + 20, RW_, 380
-K = min(sw / 120.0, sh / 34.0)                                   # px per metre: the section is 120 m wide
-gy = sy0 + sh * 0.62
-X = lambda m: sx0 + m * K; Y = lambda m: gy - m * K
+# section: a suspended monorail over the street (owner, 2 Dec 2026, after references of hanging trains on portal frames — inspiration only)
+d.text((RX, y), 'SECTION · A HANGING TRAIN OVER THE STREET', font=fnt('b', 32), fill=RED, anchor='ls'); y += 20
+sx0, sy0, sw, sh = RX, y + 20, RW_, 470
 d.rectangle([sx0, sy0, sx0 + sw, sy0 + sh], fill=PAPER)
-d.rectangle([X(0), gy, X(120), sy0 + sh], fill=(226, 220, 205))                       # ground
-# the cut: platforms 6 m below, open to the sky in the middle (a sunken station), a square on both sides
-d.polygon([(X(42), gy), (X(78), gy), (X(76), Y(-6.5)), (X(44), Y(-6.5))], fill=(244, 243, 238), outline=INK)
-d.rectangle([X(46), Y(-6.5), X(52), Y(-5.4)], fill=WGREY); d.rectangle([X(68), Y(-6.5), X(74), Y(-5.4)], fill=WGREY)   # platforms
-for x0_ in (53.5, 60.5):                                                                 # the two trams
-    d.rounded_rectangle([X(x0_), Y(-2.6), X(x0_ + 6), Y(-6.4)], radius=8, fill=RED, outline=RDK, width=2)
-    for wx in np.arange(x0_ + 0.8, x0_ + 5.4, 1.3): d.rectangle([X(wx), Y(-3.4), X(wx + 0.8), Y(-4.6)], fill=WHITE)
-for xs in (44, 76): d.line([(X(xs), gy), (X(xs), Y(-6.5))], fill=INK, width=3)
-# roof, stairs, square, trees, people, buildings round it
-d.polygon([(X(40), Y(5.2)), (X(80), Y(5.2)), (X(80), Y(4.8)), (X(40), Y(4.8))], fill=(214, 205, 166), outline=OLIVE)
-for xm in (42, 60, 78): d.line([(X(xm), gy), (X(xm), Y(4.8))], fill=OLIVE, width=4)
-for i in range(6): d.line([(X(36 + i), Y(-i * 1.1)), (X(37 + i), Y(-i * 1.1))], fill=INK, width=3)
-d.rectangle([X(4), Y(18), X(26), gy], fill=(226, 172, 170), outline=RED, width=2)                 # homes / mixed use, 6 floors
-d.rectangle([X(94), Y(18), X(116), gy], fill=(226, 172, 170), outline=RED, width=2)
-for bx in (4, 94):
-    for fz in range(6):
-        for wx in np.arange(bx + 1.5, bx + 21, 3.2): d.rectangle([X(wx), Y(fz * 3 + 2.3), X(wx + 1.4), Y(fz * 3 + 1.0)], fill=WHITE)
-    d.rectangle([X(bx), Y(3.4), X(bx + 22), gy], fill=RDK)
-for tx in (30, 34, 86, 90):
-    d.line([(X(tx), gy), (X(tx), Y(3))], fill=INK2, width=4); d.ellipse([X(tx - 2.4), Y(7.5), X(tx + 2.4), Y(2.6)][:1] + [Y(7.5), X(tx + 2.4), Y(2.6)], fill=(176, 186, 140))
+K = sw / 44.0                                                     # the section is 44 m wide
+gy = sy0 + sh - 40
+X = lambda m: sx0 + m * K; Y = lambda m: gy - m * K
+LG = (196, 196, 190); LGD = (150, 150, 144)
+# buildings on both sides: shops below, homes above (5 floors), a balcony line
+for bx0, bx1 in ((0, 7), (37, 44)):
+    d.rectangle([X(bx0), Y(16), X(bx1), gy], fill=(240, 226, 222), outline=RED, width=2)
+    d.rectangle([X(bx0), Y(3.8), X(bx1), gy], fill=RDK)
+    for fz in range(1, 5):
+        for wx in np.arange(bx0 + 0.8, bx1 - 0.8, 2.0): d.rectangle([X(wx), Y(fz * 3 + 2.6), X(wx + 1.0), Y(fz * 3 + 1.1)], fill=WHITE)
+    for wx in np.arange(bx0 + 0.6, bx1 - 0.6, 2.3): d.rectangle([X(wx), Y(3.0), X(wx + 1.6), Y(0.4)], fill=(240, 226, 222))
+# pavements, street with two lanes, a bike lane
+d.rectangle([X(7), Y(0.15), X(12), gy], fill=(214, 205, 166)); d.rectangle([X(32), Y(0.15), X(37), gy], fill=(214, 205, 166))
+d.rectangle([X(12), gy - 2, X(32), gy + 2], fill=INK2)
+for xm in np.arange(13, 31, 2.4): d.line([(X(xm), gy - 1), (X(xm + 1.2), gy - 1)], fill=WHITE, width=3)
+d.rectangle([X(0), gy, X(44), sy0 + sh], fill=(226, 220, 205)); d.line([(X(0), gy), (X(44), gy)], fill=INK, width=3)
+def car(xm, col):
+    d.rounded_rectangle([X(xm), Y(1.45), X(xm + 4.3), Y(0.35)], radius=6, fill=col); d.rounded_rectangle([X(xm + 0.9), Y(2.0), X(xm + 3.2), Y(1.35)], radius=6, fill=col)
+    for wx in (xm + 0.8, xm + 3.4): d.ellipse([X(wx - 0.35), Y(0.7), X(wx + 0.35), gy], fill=INK)
+car(13.5, WGREY); car(26.5, RED)
+# trees on the pavements
+for tx in (9.2, 34.8):
+    d.line([(X(tx), gy), (X(tx), Y(3.2))], fill=INK2, width=5)
+    for dx_, dy_, r_ in ((0, 5.2, 2.2), (-1.3, 4.3, 1.6), (1.4, 4.4, 1.6)): d.ellipse([X(tx + dx_ - r_), Y(dy_ + r_), X(tx + dx_ + r_), Y(dy_ - r_)], fill=(201, 139, 128))
+# the portal frame: two columns with rounded tops, a cross beam with an arch underneath, two guideways
+for cx_ in (10.6, 33.4):
+    d.rectangle([X(cx_ - 0.45), Y(14.2), X(cx_ + 0.45), gy], fill=LG, outline=LGD, width=2)
+    d.ellipse([X(cx_ - 0.45), Y(14.65), X(cx_ + 0.45), Y(13.75)], fill=LG, outline=LGD, width=2)
+d.rectangle([X(10.15), Y(13.0), X(33.85), Y(11.4)], fill=LG, outline=LGD, width=2)
+R_ = 2.6                                                                                 # rounded knee braces under the beam
+for xc, sgn in ((11.05, 1), (32.95, -1)):
+    xa, xb = sorted((xc, xc + sgn * R_))
+    d.rectangle([X(xa), Y(11.4), X(xb), Y(11.4 - R_)], fill=LG)
+    cxk = xc + sgn * R_; r_ = R_ * K
+    d.pieslice([X(cxk) - r_, Y(11.4 - R_) - r_, X(cxk) + r_, Y(11.4 - R_) + r_], 180 if sgn > 0 else 270, 270 if sgn > 0 else 360, fill=PAPER)
+for gx in (17.0, 27.0):                                                                 # guideway boxes (dark), hangers
+    d.rectangle([X(gx - 1.4), Y(11.4), X(gx + 1.4), Y(9.8)], fill=INK2)
+    d.rectangle([X(gx - 0.12), Y(9.8), X(gx + 0.12), Y(9.0)], fill=INK)
+# the hanging trains (seen end-on): body, windows, a red band
+for gx, col in ((17.0, RED), (27.0, (127, 157, 174))):
+    d.rounded_rectangle([X(gx - 1.45), Y(9.0), X(gx + 1.45), Y(5.9)], radius=int(0.5 * K), fill=col, outline=INK, width=2)
+    d.rectangle([X(gx - 1.1), Y(8.5), X(gx + 1.1), Y(7.0)], fill=(230, 236, 238))
+    d.rectangle([X(gx - 1.45), Y(6.5), X(gx + 1.45), Y(6.2)], fill=INK)
+# people
 def person(xm, col=INK):
     x_, h_ = X(xm), 1.75 * K; d.ellipse([x_ - h_ * 0.12, gy - h_, x_ + h_ * 0.12, gy - h_ * 0.76], fill=col); d.rectangle([x_ - h_ * 0.13, gy - h_ * 0.74, x_ + h_ * 0.13, gy], fill=col)
-for xm, c_ in ((29, INK), (32.5, RED), (83, INK), (88, BLUE), (41, RED)): person(xm, c_)
-d.line([(X(0), gy), (X(120), gy)], fill=INK, width=3)
-def dim(xm, z0, z1, t):
+for xm, c_ in ((7.8, INK), (11.6, RED), (31.0, BLUE), (35.9, INK)): person(xm, c_)
+def dim(xm, z0, z1, t, side=1):
     d.line([(X(xm), Y(z0)), (X(xm), Y(z1))], fill=INK, width=2)
     for z in (z0, z1): d.line([(X(xm) - 6, Y(z) - 6), (X(xm) + 6, Y(z) + 6)], fill=INK, width=3)
-    d.text((X(xm) + 10, (Y(z0) + Y(z1)) / 2), t, font=fnt('b', 24), fill=INK, anchor='lm')
-dim(118.5, 0, 18, '18 m'); dim(81.5, 0, -6.5, '6.5 m'); dim(84.5, 0, 5.2, '5.2 m')
-d.text((X(60), Y(9)), 'SUNKEN STATION · OPEN TO THE SKY', font=fnt('b', 24), fill=RDK, anchor='ms')
-d.text((X(15), Y(20)), 'HOMES + SHOPS · 6 FLOORS', font=fnt('b', 22), fill=RED, anchor='ms')
-d.text((X(105), Y(20)), 'HOMES + SHOPS · 6 FLOORS', font=fnt('b', 22), fill=RED, anchor='ms')
-d.text((X(22), gy + 40), 'SQUARE', font=fnt('b', 22), fill=INK2, anchor='ms'); d.text((X(100), gy + 40), 'SQUARE', font=fnt('b', 22), fill=INK2, anchor='ms')
-d.text((sx0, sy0 + sh + 40), 'Schematic, ours · 0–120 m across the line', font=fnt('r', 24), fill=GREY, anchor='ls')
-y = sy0 + sh + 110
+    d.text((X(xm) + 10 * side, (Y(z0) + Y(z1)) / 2), t, font=fnt('b', 22), fill=INK, anchor='lm' if side > 0 else 'rm')
+dim(20.0, 0, 5.9, '5.9 m clear', -1); dim(43.4, 0, 16, '16 m', -1)
+d.text((X(22), Y(14.2)), 'PORTAL FRAME EVERY ≈ 25 m · TWO HANGING TRACKS', font=fnt('b', 21), fill=INK2, anchor='ms')
+d.text((X(3.5), Y(17)), 'SHOPS + HOMES', font=fnt('b', 19), fill=RED, anchor='ms'); d.text((X(40.5), Y(17)), 'SHOPS + HOMES', font=fnt('b', 19), fill=RED, anchor='ms')
+d.text((X(22), gy + 28), 'THE STREET STAYS: cars, bikes, trees', font=fnt('b', 20), fill=INK2, anchor='ms')
+d.text((sx0, sy0 + sh + 40), 'Schematic, ours · 0–44 m across · the lines hang over the roads they follow', font=fnt('r', 24), fill=GREY, anchor='ls')
+y = sy0 + sh + 100
 for t in ['Needs: Defence\'s prior agreement for anything near the base (RD 118/2019);',
           'the corner and the base released for building (POTAUG 4.27 plans homes and services there).']:
     d.text((RX, y), t, font=fnt('r', 27), fill=INK, anchor='ls'); y += 40
