@@ -20,8 +20,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import west_design as wd
 
 FRAME, SOL, OUTD = sys.argv[1:4]; NAME = sys.argv[4] if len(sys.argv) > 4 else 'mix'
-SCALE = float(os.environ.get('SCALE', 2500)); SLAB = 3.0
+SCALE = float(os.environ.get('SCALE', 2500)); SLAB = float(os.environ.get('SLAB', 3.0)); VEX = float(os.environ.get('VEXAG', 1.0))
 D = wd.load(FRAME); X0, Y0, X1, Y1 = D['FR'].bounds
+if os.environ.get('MODEL'):                          # the printed model's own frame: MODEL=x0,y0,x1,y1 (metres), as print_model_2500.py SIZE_MM/CX/CY
+    X0, Y0, X1, Y1 = map(float, os.environ['MODEL'].split(','))
+MODEL_BOX = box(X0, Y0, X1, Y1)
 Wmm, Hmm = (X1 - X0) * 1000 / SCALE, (Y1 - Y0) * 1000 / SCALE
 GAP = float(os.environ.get('GAP', 10)); EYE_D = float(os.environ.get('EYE_D', 350)); EYE_H = float(os.environ.get('EYE_H', 230))
 # the panel can stand inside the model (a slot across the empty land of the base, just in front of the corner): PANEL_Y northing,
@@ -30,7 +33,7 @@ PY = (float(os.environ['PANEL_Y']) - Y0) * 1000 / SCALE if os.environ.get('PANEL
 PX0 = (float(os.environ.get('PANEL_X0', X0)) - X0) * 1000 / SCALE; PX1 = (float(os.environ.get('PANEL_X1', X1)) - X0) * 1000 / SCALE
 EX = float(os.environ.get('EX', (PX0 + PX1) / 2)); EYE = np.array([EX, PY - EYE_D, EYE_H])
 mm = lambda x, y: ((x - X0) * 1000 / SCALE, (y - Y0) * 1000 / SCALE)
-hz = lambda h: SLAB + h * 1000 / SCALE
+hz = lambda h: SLAB + h * 1000 / SCALE * VEX
 
 def proj(p):
     """a model point (mm) onto the panel plane y = -GAP → (X along the panel from its left end, Z up from the table)"""
@@ -58,11 +61,16 @@ def prism(ring, z0, z1):
 # volumes: the new ones (engraved) and the existing buildings of the printed base (occluders only)
 items = []
 for s in json.load(open(SOL)):
+    if not MODEL_BOX.contains(Polygon(s['r']).centroid): continue
     r = [mm(x, y) for x, y in s['r']]; items.append(dict(r=r, z0=SLAB, z1=hz(s['z1']), new=True, k=s.get('k')))
-for g, b in D['blds']:
+OCC = [(g, (b.get('lv') or 1) * 3.0) for g, b in D['blds']]
+if os.environ.get('OCCLUDERS'):
+    OCC += [(Polygon(o['r']), o['z1']) for o in json.load(open(os.environ['OCCLUDERS']))]
+for g, hh in OCC:
+    if not MODEL_BOX.intersects(g): continue
     for q in (g.geoms if hasattr(g, 'geoms') else [g]):
         if q.geom_type == 'Polygon' and q.area > 15:
-            items.append(dict(r=[mm(x, y) for x, y in q.simplify(0.5).exterior.coords], z0=SLAB, z1=hz((b.get('lv') or 1) * 3.0), new=False))
+            items.append(dict(r=[mm(x, y) for x, y in q.simplify(0.5).exterior.coords], z0=SLAB, z1=hz(hh), new=False))
 items = [it for it in items if min(c[1] for c in it['r']) > PY + 1]          # only what stands behind the panel
 for it in items:
     c = np.mean(np.array(it['r']), 0); it['d'] = math.hypot(c[0] - EYE[0], c[1] - EYE[1])
