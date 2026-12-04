@@ -56,6 +56,9 @@ class Axo:
         a, e = math.radians(az), math.radians(el)
         self.ca, self.sa, self.ce, self.se = math.cos(a), math.sin(a), math.cos(e), math.sin(e)
         hull = fit.convex_hull; self.cx, self.cy = hull.centroid.x, hull.centroid.y
+        # owner, 4 Dec 2026: the group sheets in PERSPECTIVE — env AXO_PERSP = the eye's distance (metres) from the centre of the fit,
+        # along the same view direction (az, el); unset → the parallel (axonometric) projection as before
+        self.dist = float(os.environ.get('AXO_PERSP', 0) or 0)
         pts = [self._raw(x, y, z) for x, y in hull.exterior.coords for z in (0.0, zfit)]
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]; x0, y0, x1, y1 = box_px
         self.s = min((x1 - x0) / (max(xs) - min(xs)), (y1 - y0) / (max(ys) - min(ys)))
@@ -68,8 +71,19 @@ class Axo:
 
     # ---- projection
     def rot(self, x, y): return x * self.ca - y * self.sa, x * self.sa + y * self.ca
+    def _k(self, yr, z):
+        """the perspective factor at a point (1 in the axonometric)"""
+        if not self.dist: return 1.0
+        return self.dist / max(self.dist * 0.05, yr * self.ce - z * self.se + self.dist)
     def _raw(self, x, y, z):
-        xr, yr = self.rot(x - self.cx, y - self.cy); return xr, -(yr * self.se + z * self.ce)
+        xr, yr = self.rot(x - self.cx, y - self.cy); k = self._k(yr, z); return xr * k, -(yr * self.se + z * self.ce) * k
+    def scale_at(self, x, y, z=0.0):
+        xr, yr = self.rot(x - self.cx, y - self.cy); return self._k(yr, z)
+    def faces_away(self, nx, ny, mx, my):
+        """a wall with outward normal (nx, ny) at (mx, my) turns its back to the eye"""
+        if not self.dist: return self.rot(nx, ny)[1] >= 0
+        ex = self.cx + (-self.dist * self.ce) * self.sa; ey = self.cy + (-self.dist * self.ce) * self.ca     # the eye, in plan
+        return nx * (ex - mx) + ny * (ey - my) <= 0
     def P(self, x, y, z=0.0):
         a, b = self._raw(x, y, z); return ((a * self.s + self.ox) * self.ss, (b * self.s + self.oy) * self.ss)
     def Pf(self, x, y, z=0.0):
@@ -78,7 +92,12 @@ class Axo:
     def px(self, v): return max(1, int(round(v * self.ss)))            # a width given in final pixels
     def ground_at(self, X, Y):
         """the ground point (z = 0) under a final pixel"""
-        xr, yr = (X - self.ox) / self.s, -((Y - self.oy) / self.s) / self.se
+        if self.dist:
+            a, b = (X - self.ox) / self.s, (Y - self.oy) / self.s
+            den = b * self.ce + self.se * self.dist
+            if den < 1e-6: den = 1e-6                                            # above the horizon: as far as it goes
+            yr = min(-b * self.dist / den, self.dist * 6); xr = a * (yr * self.ce + self.dist) / self.dist
+        else: xr, yr = (X - self.ox) / self.s, -((Y - self.oy) / self.s) / self.se
         return (self.cx + xr * self.ca + yr * self.sa, self.cy - xr * self.sa + yr * self.ca)
     def view(self, pad=40.0):
         """the ground region the picture shows"""
@@ -292,7 +311,7 @@ class Axo:
                 dx, dy = b[0] - a[0], b[1] - a[1]; ln = math.hypot(dx, dy)
                 if ln < 0.05: continue
                 nx, ny = -dy / ln, dx / ln
-                if self.rot(nx, ny)[1] >= 0: continue
+                if self.faces_away(nx, ny, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2): continue
                 lit = max(0.0, min(1.0, 0.15 + 0.85 * (nx * self.L[0] + ny * self.L[1])))
                 faces.append((self.depth((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (o['z0'] + o['z1']) / 2), 'wall', o, (a, b), lit))
             c = Polygon(ring).centroid; faces.append((self.depth(c.x, c.y, o['z1']) - 0.05, 'roof', o, ring, 1))
@@ -303,7 +322,7 @@ class Axo:
             elif typ == 'roof': self._roof(geo, o)
             elif typ == 'tree':
                 x, y, r, tone, fade = o; bx, by = self.P(x, y, 0)
-                hp = max(8, int(round(3.1 * r * self.ce * self.s * self.ss / 4.0)) * 4)
+                hp = max(8, int(round(3.1 * r * self.ce * self.s * self.scale_at(x, y) * self.ss / 4.0)) * 4)
                 seed = int(abs(x * 7.13 + y * 3.71)) % 12; shape = tree_sprite.SHAPES[seed % 3]; key = (seed, shape, hp, round(fade, 2), tone)
                 if key not in self._trees: self._trees[key] = tree_sprite.make_tree(hp, seed, tone=tone, fade=fade, shape=shape)
                 spr, (ax, ay) = self._trees[key]; self.big.paste(spr, (int(round(bx - ax)), int(round(by - ay))), spr); self.d = ImageDraw.Draw(self.big, 'RGBA')

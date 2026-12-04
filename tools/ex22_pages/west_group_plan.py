@@ -143,6 +143,15 @@ if 'add' in keep:
 for s in R['solids']:
     ax.solid(s['g'], s['z0'], s['z1'], s['kind'], shop=s.get('shop', False), gable=(2.6 if s['kind'] == 'villa' else 2.2) if s.get('gable') else 0.0,
              fade=0.15 if s['kind'] == 'ghost' else 0.0, cast=s['kind'] != 'ghost')
+# owner, 4 Dec 2026: "first change their current state" — the town around as the plan in force leaves it by 2040 (BAU=<json> from
+# west_plan.py full BASELINE=1 DUMP_BAU: houses on the real parcels, blocks in the sectors), drawn like the existing buildings, except
+# where this group's plan puts something of its own
+if os.environ.get('BAU'):
+    _used = unary_union([g for g, k in R['grounds'] if not g.is_empty] + [s['g'] for s in R['solids']]
+                        + ([G['school_plot']] if 'school' in keep else []) + ([G['station_sq']] if 'station' in keep else []) + [Q]).buffer(1.5)
+    for o in json.load(open(os.environ['BAU'])):
+        g = Polygon(o['r']).buffer(0)
+        if g.intersects(V) and not g.intersects(_used): ax.solid(g, 0, o['z1'], 'ex', fade=0.15, detail=False)
 
 # ---------------------------------------------------------------- access: a door on every new building, passages between buildings,
 # entries / exits where the plan's streets, paths and tracks meet the roads (door positions schematic: the side facing the nearest way)
@@ -365,7 +374,7 @@ if ACCESS:
     key_item(kx, 'door', 'entrance (%d)' % len(doors)); ky += 52; key_item(kx, 'pass', 'passage (%d)' % len(passes)); ky += 52
     key_item(kx, 'car', 'entry / exit, cars'); ky += 52; key_item(kx, 'walk', 'entry / exit, on foot'); ky += 52
 key_item(kx, 'route', 'walk to the metro'); ky += 52; key_item(kx, 'cross', 'crossing')
-d.text((70, H - 24), 'Catastro · OSM · PNOA · Diputación de Granada · schematic, ours', font=fnt('r', 20), fill=G5, anchor='ls')
+d.text((70, H - 24), 'Catastro · OSM · PNOA · Diputación de Granada · schematic, ours' + (' · white buildings: today + what the plan in force builds by 2040 (projection)' if os.environ.get('BAU') else ''), font=fnt('r', 20), fill=G5, anchor='ls')
 img.save(OUT, optimize=True)
 json.dump(dict(group=GROUP, rows=rows, mv=mv, homes=homes, green=green, farm=farm, gfa_homes=gfa_h + add_gfa, pub_gfa=pub_gfa, crossings=len(M['crossings']),
                new_streets_m=new_st, walks={k: v[1] for k, v in routes.items()}, stats=st), open(OUT[:-4] + '.json', 'w'))
