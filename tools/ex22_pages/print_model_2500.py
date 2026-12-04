@@ -29,6 +29,9 @@ BASE = float(os.environ.get('BASE', 6.0)); PANEL_T = float(os.environ.get('PANEL
 PY, PX0, PX1 = (float(os.environ.get(v, d)) for v, d in (('PANEL_Y', 4110060), ('PANEL_X0', 441280), ('PANEL_X1', 442030)))
 TILES = int(os.environ.get('TILES', 3))
 D = wd.load(FRAME); X0, Y0, X1, Y1 = D['FR'].bounds
+if os.environ.get('SIZE_MM'):                       # owner, 4 Dec 2026: a 50 cm square model for a Bambu A1 (256 mm bed → 2 × 2 tiles)
+    side = float(os.environ['SIZE_MM']) * SCALE / 1000.0; cxm, cym = float(os.environ.get('CX', (X0 + X1) / 2)), float(os.environ.get('CY', (Y0 + Y1) / 2))
+    X0, Y0, X1, Y1 = cxm - side / 2, cym - side / 2, cxm + side / 2, cym + side / 2
 W, H = (X1 - X0) * k, (Y1 - Y0) * k
 M = lambda g: shapely.affinity.affine_transform(g, [k, 0, 0, k, -X0 * k, -Y0 * k])
 def polys(g): return [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if q.geom_type == 'Polygon' and not q.is_empty and q.area > 0.02]
@@ -125,7 +128,7 @@ def write_stl(path, T):
     print('written', os.path.basename(path), len(T), 'triangles')
 
 os.makedirs(OUTD, exist_ok=True)
-tag = 'bau2040' if EXTRA else 'today'
+tag = ('bau2040' if EXTRA else 'today') + ('_%dmm' % round(W) if os.environ.get('SIZE_MM') else '')
 write_stl(os.path.join(OUTD, 'west_corner_1-2500_%s_%dx%dmm.stl' % (tag, round(W), round(H))), build(FRm))
 for i in range(TILES):
     for j in range(TILES):
