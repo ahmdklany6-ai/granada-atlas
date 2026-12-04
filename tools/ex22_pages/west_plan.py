@@ -411,6 +411,63 @@ if MODE == 'today':
     d.text((70, H - 34), 'Catastro (buildings, floors × 3 m, parcels) · OSM · PNOA (IGN) · Junta de Andalucía (metro) · trees of existing parks schematic', font=fnt('r', 21), fill=G5, anchor='ls')
     img.save(OUT, optimize=True); print('written', OUT)
 
+# ================================================================== full (owner, 4 Dec 2026: "today, with every building the plan will build — no gaps left")
+if MODE == 'full':
+    import west_groups as wg
+    from shapely.geometry import shape as _shape
+    DIP = os.environ['DIP']
+    UNITS = []
+    for _n in ('CLASIFICACION_DEL_SUELO_6', 'CLASIFICACION_DEL_SUELO_7'):
+        for f in json.load(open(os.path.join(DIP, _n + '.geojson')))['features']:
+            p_ = f['properties']; nm = (p_.get('NOMBRE') or '').strip()
+            if f['geometry'] and p_.get('codigo_ine') == '18905' and nm in ('UE-3', 'UE-4', 'UE-8', 'PP-6'): UNITS.append((nm, _shape(f['geometry']).buffer(0)))
+    ax = Axo(W, H, FIT, az=30, el=36, box_px=(110, 470, 3730, 1770), ss=2, zfit=12)
+    context(ax, True, False, fence_final=False)
+    tr = D['track']; ax.fill(tr.buffer(2.6, cap_style=2), G3)
+    # 1 · the empty plots: one detached 2-floor house each (Residencial A: 7 m, 0.40 m²/m², 3 m setbacks)
+    houses = wg.villas_on(G['lots'], D)
+    for h in houses: ax.solid(h['g'], 0, 7.0, 'villa', gable=2.6)
+    # 2 · the units not yet developed: blocks of 3 floors at the plan's density (1.8 m²/m² net), PP-6: houses
+    blds_u = unary_union([g for g, b in D['blds']])
+    unit_blocks = []
+    for nm, g in UNITS:
+        gi = g.intersection(D['FR'])
+        if gi.is_empty: continue
+        free = gi.difference(blds_u.buffer(4)).buffer(-3, join_style=2)
+        for q in polys(free):
+            if q.area < 600: continue
+            if nm == 'PP-6':
+                for h in wg.villas_on([q], D): ax.solid(h['g'], 0, 7.0, 'villa', gable=2.6); unit_blocks.append(h['g'])
+            else:
+                for b_ in wd.bars_in(q, wd.main_angle(q), depth=12.0, gap=16.0, inset=4.0, maxlen=45.0, cut=8.0): ax.solid(b_, 0, 9.0, 'home'); unit_blocks.append(b_)
+    for g, nm in D['parks']:
+        if nm in ('Parque Periurbano', 'Parque Río Dílar') or (g.area > 15000 and g.centroid.distance(corner) < 300):
+            for x, y in rand_in(g, int(g.area / 170), 21, 3): ax.tree(x, y, rng.uniform(2.4, 3.3), TREE_TONE)
+    ax.flush()
+    img = ax.finish(); d = ax.df
+    veil(d, 0, 300, 90, True); veil(d, H - 150, H, 70, False)
+    O = np.array([441481.0, 4110337.0]); e = np.array([0.968, 0.252]); s = np.array([0.252, -0.968])
+    ax.ground_text('ARMILLA AIR BASE', tuple(O + e * 380 + s * 150), tuple(O + e * 380 + s * 20), 44, G5, None, spacing=0.12)
+    ax.ground_text('LAS GABIAS', (441180, 4110470), (441250, 4110560), 40, G5, None, spacing=0.12)
+    T = ax.tag
+    c = houses[len(houses) // 2]['g'].centroid; T((c.x, c.y, 7), '%d NEW HOUSES · 2 FLOORS' % len(houses), 'every empty plot built as the rules allow', 'home', 'top')
+    for nm, g in UNITS:
+        gi = g.intersection(D['FR'])
+        if gi.is_empty or gi.area < 3000: continue
+        c = gi.representative_point(); _x, _y = ax.Pf(c.x, c.y, 0)
+        if not (300 < _x < W - 300 and 500 < _y < H - 300): continue
+        T((c.x, c.y, 9), nm, {'PP-6': '99 homes (approved 2015)', 'UE-3': '209 homes', 'UE-4': '248 homes', 'UE-8': '215 homes'}[nm], 'home', 'top' if nm != 'UE-8' else 'bottom')
+    c = Q.representative_point(); T((c.x, c.y, 0), 'BASE CORNER · STILL CLOSED', 'Defence land', 'fence', 'bottom', True)
+    c = G['station_sq'].centroid; T((c.x, c.y, 0), 'STATION PLOT · STILL EMPTY', 'rural land', 'square', 'bottom')
+    ax.draw_tags(top_y=600, bottom_y=1800, size=26)
+    d.text((70, 120), 'FULL · ≈ 2040', font=fnt('b', 92), fill=RED, anchor='ls')
+    d.text((74, 176), '3D PLAN · LOS LLANOS WHEN EVERY PLOT IS BUILT AS THE PLAN IN FORCE ALLOWS', font=fnt('b', 30), fill=G5, anchor='ls')
+    d.text((74, 226), 'No gaps left at the metro stop: about 100 detached houses of 2 floors, and the base corner still closed.', font=fnt('r', 29), fill=INK, anchor='ls')
+    legend(d, 70, H - 84, [('box', axo.USE['villa'][0], 'new house (plan in force)'), ('box', axo.USE['home'][0], 'new block, unit UE (3 floors, our reading)'), ('box', WHITE, 'existing (Catastro)'), ('line', RDK, 'metro')], 25, 40)
+    d.text((70, H - 34), 'Catastro · OSM · Las Gabias PGOU-AP 2009 (Residencial A; UE-3/4/8, PP-6) · Diputación GIS · the year (≈ 2040) is our estimate from the building pace 2020–2025 · shapes schematic, ours',
+           font=fnt('r', 21), fill=G5, anchor='ls')
+    img.save(OUT, optimize=True); print('written', OUT, len(houses), len(unit_blocks))
+
 # ================================================================== phases
 def wrap(d, text, font, width):
     out, ln = [], ''
