@@ -425,8 +425,30 @@ if MODE == 'full':
     context(ax, True, False, fence_final=False)
     tr = D['track']; ax.fill(tr.buffer(2.6, cap_style=2), G3)
     # 1 · the empty plots: one detached 2-floor house each (Residencial A: 7 m, 0.40 m²/m², 3 m setbacks)
-    houses = wg.villas_on(G['lots'], D)
-    for h in houses: ax.solid(h['g'], 0, 7.0, 'villa', gable=2.6)
+    BASELINE = os.environ.get('BASELINE') == '1'          # white, like the neighbours: a projection that does not stand out
+    def house_on(lot):
+        # Residencial A: 3 m from every edge, ground floor ≤ 40 % of the plot, upper floor ≤ 20 % → one 2-floor house (6 m, flat roof
+        # like most Catastro houses here) of ≈ 30 % of the plot, set to the street side of the buildable area
+        core = lot.buffer(-3.0, join_style=2)
+        if core.is_empty: return []
+        core = max(polys(core), key=lambda q: q.area)
+        ang = wd.main_angle(lot); r = affinity.rotate(core, -math.degrees(ang), origin=core.centroid); bx0, by0, bx1, by1 = r.bounds
+        L, Wd = bx1 - bx0, by1 - by0; target = 0.30 * lot.area
+        n = max(1, int(lot.area // 900))                              # large plots: several houses, as Residencial A groups allow
+        out = []
+        for k in range(n):
+            cx0 = bx0 + L * k / n; cx1 = bx0 + L * (k + 1) / n; w_ = min(cx1 - cx0 - 2, max(7.0, math.sqrt(target / n)))
+            d_ = min(Wd, max(7.0, target / n / max(w_, 1)))
+            hb = box((cx0 + cx1) / 2 - w_ / 2, by1 - d_, (cx0 + cx1) / 2 + w_ / 2, by1)
+            q = affinity.rotate(hb, math.degrees(ang), origin=core.centroid).intersection(core)
+            if not q.is_empty and q.area > 40: out.append(q)
+        return out
+    if BASELINE:
+        houses = [dict(g=q) for lot in G['lots'] for q in house_on(lot)]
+        for h in houses: ax.solid(h['g'], 0, 6.0, 'ex')
+    else:
+        houses = wg.villas_on(G['lots'], D)
+        for h in houses: ax.solid(h['g'], 0, 7.0, 'villa', gable=2.6)
     # 2 · the units not yet developed: blocks of 3 floors at the plan's density (1.8 m²/m² net), PP-6: houses
     blds_u = unary_union([g for g, b in D['blds']])
     unit_blocks = []
@@ -437,9 +459,10 @@ if MODE == 'full':
         for q in polys(free):
             if q.area < 600: continue
             if nm == 'PP-6':
-                for h in wg.villas_on([q], D): ax.solid(h['g'], 0, 7.0, 'villa', gable=2.6); unit_blocks.append(h['g'])
+                for h in (house_on(q) if BASELINE else [x['g'] for x in wg.villas_on([q], D)]):
+                    ax.solid(h, 0, 6.0 if BASELINE else 7.0, 'ex' if BASELINE else 'villa', gable=0 if BASELINE else 2.6); unit_blocks.append(h)
             else:
-                for b_ in wd.bars_in(q, wd.main_angle(q), depth=12.0, gap=16.0, inset=4.0, maxlen=45.0, cut=8.0): ax.solid(b_, 0, 9.0, 'home'); unit_blocks.append(b_)
+                for b_ in wd.bars_in(q, wd.main_angle(q), depth=12.0, gap=16.0, inset=4.0, maxlen=45.0, cut=8.0): ax.solid(b_, 0, 9.0, 'ex' if BASELINE else 'home'); unit_blocks.append(b_)
     for g, nm in D['parks']:
         if nm in ('Parque Periurbano', 'Parque Río Dílar') or (g.area > 15000 and g.centroid.distance(corner) < 300):
             for x, y in rand_in(g, int(g.area / 170), 21, 3): ax.tree(x, y, rng.uniform(2.4, 3.3), TREE_TONE)
@@ -449,7 +472,7 @@ if MODE == 'full':
     O = np.array([441481.0, 4110337.0]); e = np.array([0.968, 0.252]); s = np.array([0.252, -0.968])
     ax.ground_text('ARMILLA AIR BASE', tuple(O + e * 380 + s * 150), tuple(O + e * 380 + s * 20), 44, G5, None, spacing=0.12)
     ax.ground_text('LAS GABIAS', (441180, 4110470), (441250, 4110560), 40, G5, None, spacing=0.12)
-    T = ax.tag
+    T = ax.tag if not BASELINE else (lambda *a, **k: None)
     c = houses[len(houses) // 2]['g'].centroid; T((c.x, c.y, 7), '%d NEW HOUSES · 2 FLOORS' % len(houses), 'every empty plot built as the rules allow', 'home', 'top')
     for nm, g in UNITS:
         gi = g.intersection(D['FR'])
@@ -460,6 +483,12 @@ if MODE == 'full':
     c = Q.representative_point(); T((c.x, c.y, 0), 'BASE CORNER · STILL CLOSED', 'Defence land', 'fence', 'bottom', True)
     c = G['station_sq'].centroid; T((c.x, c.y, 0), 'STATION PLOT · STILL EMPTY', 'rural land', 'square', 'bottom')
     ax.draw_tags(top_y=600, bottom_y=1800, size=26)
+    if BASELINE:
+        d.text((70, 120), 'BUSINESS AS USUAL · 2040', font=fnt('b', 92), fill=RED, anchor='ls')
+        d.text((74, 176), 'IF NOTHING CHANGES: EVERY PLOT BUILT AS THE PLAN IN FORCE ALLOWS', font=fnt('b', 30), fill=G5, anchor='ls')
+        d.text((70, H - 34), 'Projection, ours: Catastro parcels built per Las Gabias PGOU-AP 2009 (Residencial A) · year from the building pace 2020–2025 · new houses drawn like their neighbours',
+               font=fnt('r', 21), fill=G5, anchor='ls')
+        img.save(OUT, optimize=True); print('written', OUT, len(houses), len(unit_blocks)); sys.exit(0)
     d.text((70, 120), 'FULL · ≈ 2040', font=fnt('b', 92), fill=RED, anchor='ls')
     d.text((74, 176), '3D PLAN · LOS LLANOS WHEN EVERY PLOT IS BUILT AS THE PLAN IN FORCE ALLOWS', font=fnt('b', 30), fill=G5, anchor='ls')
     d.text((74, 226), 'No gaps left at the metro stop: about 100 detached houses of 2 floors, and the base corner still closed.', font=fnt('r', 29), fill=INK, anchor='ls')
