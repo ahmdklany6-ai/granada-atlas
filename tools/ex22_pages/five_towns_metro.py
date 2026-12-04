@@ -311,3 +311,6 @@ d.text((W - 60, H - 30), 'Plan: OSM, IGN MDT25 · metro: OSM (line 1, relation 7
 im.save(OUT, optimize=True)
 print('written', OUT, json.dumps(dict(today=round(metro.length), ring=round(ring_len), ring_parts={n: round(l.length) for n, l in ring_new}, cross=round(cross.length),
                                       in_base=round(in_base), stations=len(ST_ring) + len(ST_cross))))
+if os.environ.get('GEOM_OUT'):                       # the network as GeoJSON-like lists (EPSG:25830), for the model mock-up
+    json.dump(dict(metro=list(metro.coords), ring=[list(l.coords) for _, l in ring_new], cross=list(cross.coords), L1=[list(l.coords) for l in (L1v.geoms if hasattr(L1v, 'geoms') else [L1v])],
+                   stations=[(p.x, p.y) for p in ST_ring + ST_cross], exist=[(p.x, p.y) for p in EXIST], mid=(mid.x, mid.y)), open(os.environ['GEOM_OUT'], 'w'))
