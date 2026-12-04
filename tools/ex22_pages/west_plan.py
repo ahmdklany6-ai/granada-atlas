@@ -88,6 +88,12 @@ if MIX:
     N['corner_homes'] = round((N['corner_gfa'] - sum(b['g'].area for b in cb if b['shop'])) / 100 / 10) * 10
     N['infill_homes'] = round(sum(b['g'].area * b['fl'] for b in G['infill']) / 110 / 10) * 10
     N['max_fl'] = max(b['fl'] for b in cb)
+if os.environ.get('DUMP_SOLIDS'):                    # the new volumes (EPSG:25830, metres) for the laser-engraved panel
+    _sol = [dict(r=list(b['g'].exterior.coords), z0=0.0, z1=b['fl'] * 3.0 + (0.6 if b.get('shop') else 0), k='home') for b in G['corner_blocks']]
+    _sol += [dict(r=list(q.exterior.coords), z0=0.0, z1=p_['h'], k='public') for p_ in G.get('public_x', []) for q in polys(p_['g'])]
+    _sol += [dict(r=list(b['g'].exterior.coords), z0=0.0, z1=b['fl'] * 3.0, k='home') for b in G['infill']]
+    _sol += [dict(r=list(q.exterior.coords), z0=0.0, z1=s_['h'], k='school') for s_ in G['school'] for q in polys(s_['g'])]
+    json.dump(_sol, open(os.environ['DUMP_SOLIDS'], 'w')); print('dumped', len(_sol)); sys.exit(0)
 
 
 def rand_in(g, n, seed, margin=1.5):

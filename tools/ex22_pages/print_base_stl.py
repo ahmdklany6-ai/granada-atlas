@@ -16,7 +16,7 @@ import west_design as wd
 
 FRAME, OUTD = sys.argv[1:3]
 SCALE = float(os.environ.get('SCALE', 5000)); TILES = int(os.environ.get('TILES', 2))
-SLAB, RECESS, MIN_H, FENCE_H, FENCE_W, RAIL_H, RAIL_W = 3.0, 0.6, 0.6, 1.2, 0.8, 0.5, 1.0     # mm
+SLAB, RECESS, MIN_H, FENCE_H, FENCE_W, RAIL_H, RAIL_W = float(os.environ.get('SLAB', 3.0)), 0.6, 0.6, 1.2, 0.8, 0.5, 1.0     # mm
 D = wd.load(FRAME); G = wd.design(D)
 X0, Y0, X1, Y1 = D['FR'].bounds
 mm = lambda v: v * 1000.0 / SCALE
@@ -54,11 +54,21 @@ PIECES = unary_union([G['station_sq'], G['school_plot'], G['quarter']] + list(G[
 pieces_mm = mmpoly(PIECES.buffer(0)).simplify(0.05)
 W, H = mm(X1 - X0), mm(Y1 - Y0)
 slab_top = box(0, 0, W, H).difference(pieces_mm)
+# optional slot for the engraved panel (panel_engrave.py): SLOT=northing,easting0,easting1 (metres) — a groove 3.4 mm wide
+SLOT = None
+if os.environ.get('SLOT'):
+    sy, sx0, sx1 = map(float, os.environ['SLOT'].split(','))
+    (ax_, ay_), (bx_, _) = to_mm(sx0, sy), to_mm(sx1, sy); SLOT = box(ax_ - 2, ay_ - 1.7, bx_ + 2, ay_ + 1.7)
+    slab_top = slab_top.difference(SLOT)
 
 def build(clip):
     """triangles for the part of the model inside clip (mm box)"""
     T = []
-    for q in polys(box(0, 0, W, H).intersection(clip)): T += prism(q, 0, SLAB - RECESS)
+    if SLOT is None:
+        for q in polys(box(0, 0, W, H).intersection(clip)): T += prism(q, 0, SLAB - RECESS)
+    else:
+        for q in polys(box(0, 0, W, H).intersection(clip)): T += prism(q, 0, 1.0)
+        for q in polys(box(0, 0, W, H).difference(SLOT).intersection(clip)): T += prism(q, 1.0, SLAB - RECESS)
     for q in polys(slab_top.intersection(clip)): T += prism(q, SLAB - RECESS, SLAB)
     for g, b in D['blds']:
         q0 = mmpoly(g).buffer(0).simplify(0.08)
@@ -85,5 +95,5 @@ if TILES > 1:
     for i in range(TILES):
         for j in range(TILES):
             clip = box(W * i / TILES, H * j / TILES, W * (i + 1) / TILES, H * (j + 1) / TILES)
-            write_stl(os.path.join(OUTD, 'tile_%s%d.stl' % ('AB'[i] if TILES == 2 else str(i), j + 1)), build(clip))
+            write_stl(os.path.join(OUTD, 'tile_%s%d.stl' % ('ABCD'[i], j + 1)), build(clip))
 print('size %.0f x %.0f mm, slab %.1f mm, buildings up to %.1f mm' % (W, H, SLAB, SLAB + max(mm((b.get('lv') or 1) * 3) for _, b in D['blds'])))
