@@ -28,6 +28,7 @@ SCALE = 2500.0; k = 1000.0 / SCALE
 BASE = float(os.environ.get('BASE', 6.0)); PANEL_T = float(os.environ.get('PANEL_T', 3.0)); SLOT_D = float(os.environ.get('SLOT_D', 3.0))
 PY, PX0, PX1 = (float(os.environ.get(v, d)) for v, d in (('PANEL_Y', 4110060), ('PANEL_X0', 441280), ('PANEL_X1', 442030)))
 TILES = int(os.environ.get('TILES', 3))
+VEX = float(os.environ.get('VEXAG', 1.0))           # vertical exaggeration of buildings (same for old and new), e.g. 1.5
 D = wd.load(FRAME); X0, Y0, X1, Y1 = D['FR'].bounds
 if os.environ.get('SIZE_MM'):                       # owner, 4 Dec 2026: a 50 cm square model for a Bambu A1 (256 mm bed → 2 × 2 tiles)
     side = float(os.environ['SIZE_MM']) * SCALE / 1000.0; cxm, cym = float(os.environ.get('CX', (X0 + X1) / 2)), float(os.environ.get('CY', (Y0 + Y1) / 2))
@@ -86,11 +87,11 @@ def build(clip):
     # buildings (Catastro) and the projected houses
     for g, b in D['blds']:
         for q in polys(cl(M(g).buffer(0).simplify(0.1)).difference(KEEP_OUT)):
-            if q.area > 0.3: T += prism(q, BASE - 0.01, BASE + max(0.8, (b.get('lv') or 1) * 3.0 * k))
+            if q.area > 0.3: T += prism(q, BASE - 0.01, BASE + max(0.8, (b.get('lv') or 1) * 3.0 * k * VEX))
     if EXTRA:
         for s in json.load(open(EXTRA)):
             for q in polys(cl(M(Polygon(s['r'])).buffer(0)).difference(KEEP_OUT)):
-                if q.area > 0.3: T += prism(q, BASE - 0.01, BASE + s['z1'] * k)
+                if q.area > 0.3: T += prism(q, BASE - 0.01, BASE + s['z1'] * k * VEX)
     # trees: parks, orchards, and every 12 m along secondary / tertiary roads (schematic)
     for x, y in ([] if NO_TREES else TREES):
         if clip.contains(Point(x, y)):
@@ -128,7 +129,7 @@ def write_stl(path, T):
     print('written', os.path.basename(path), len(T), 'triangles')
 
 os.makedirs(OUTD, exist_ok=True)
-tag = ('bau2040' if EXTRA else 'today') + ('_%dmm' % round(W) if os.environ.get('SIZE_MM') else '')
+tag = ('bau2040' if EXTRA else 'today') + ('_%dmm' % round(W) if os.environ.get('SIZE_MM') else '') + ('_h%.1fx' % VEX if VEX != 1 else '')
 write_stl(os.path.join(OUTD, 'west_corner_1-2500_%s_%dx%dmm.stl' % (tag, round(W), round(H))), build(FRm))
 for i in range(TILES):
     for j in range(TILES):
