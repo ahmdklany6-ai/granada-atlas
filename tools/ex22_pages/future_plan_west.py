@@ -12,7 +12,9 @@ from shapely.geometry import shape, box, Point
 from shapely.ops import unary_union
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import west_design as wd
-from axo import fnt, mix, polys, lines, PAPER, RED, RDK, ROSE, BLUSH, INK, DARK, WHITE, G1, G2, G3, G4, G5, G6, OLIVE_M, BLUE_D, KHAKI
+from axo import fnt, mix, polys, lines, PAPER, RED, RDK, ROSE, BLUSH, INK, DARK, WHITE, G1, G2, G3, G4, G5, G6, OLIVE_M, BLUE_D, BLUE_M, BLUE_P, BLUE_K, KHAKI
+# owner, 4 Dec 2026: no pinks — one family per kind of piece, red kept for what has been built since 2020
+C_PP, C_UE, C_LOT, C_BASE, C_ST = BLUE_D, OLIVE_M, (127, 157, 174), (95, 95, 95), (191, 176, 101)
 FRAME, DIP, OUT = sys.argv[1:4]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 BM = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for k, v in json.loads(subprocess.check_output(['node', '-e', "console.log(JSON.stringify(require('./js/palette.js').basemap))"], cwd=ROOT)).items() if v.startswith('#')}
@@ -48,13 +50,13 @@ for g, sd_ in D['streets']:
     if g.intersects(FR):
         for q in lines(g.intersection(FR)): d.line([P(*c) for c in q.coords], fill=BM['road'] + (255,), width=int(wd.WID.get(sd_.get('hw'), 6) * s * SS))
 # plan pieces
-fill(G['quarter'], ROSE, 70, RED, 2); hatch(G['quarter'], ROSE, 14)
-fill(G['station_sq'], (214, 205, 166), 255, KHAKI, 2)
-for p in G['lots']: fill(p, BLUSH, 255, ROSE, 1)
+fill(G['quarter'], G2, 255, C_BASE, 3); hatch(G['quarter'], C_BASE, 14)
+fill(G['station_sq'], C_ST, 255, KHAKI, 2)
+for p in G['lots']: fill(p, BLUE_P, 255, C_LOT, 1)
 for g, p in UNITS:
     nm = (p.get('NOMBRE') or '').strip()
-    if nm == 'PP-6': fill(g, RED, 60, RED, 3)
-    else: fill(g, RDK, 40, RDK, 3); hatch(g, RDK, 9)
+    if nm == 'PP-6': fill(g, C_PP, 70, C_PP, 4)
+    else: fill(g, (214, 205, 166), 140, C_UE, 4); hatch(g, C_UE, 9)
 # buildings: grey, new ones (built 2020 or later, Catastro) in red
 for g, b in D['blds']:
     if not g.intersects(FR): continue
@@ -74,12 +76,12 @@ def tag(pt, t1, t2, col, dx, dy):
 offs = {'PP-6': (-40, -170), 'UE-3': (140, -120), 'UE-4': (160, 90), 'UE-8': (260, -60)}
 for g, p in UNITS:
     nm = (p.get('NOMBRE') or '').strip()
-    if nm in FACT: c = g.intersection(FR).representative_point(); tag((c.x, c.y), *FACT[nm], RED if nm == 'PP-6' else RDK, *offs.get(nm, (100, 100)))
-    elif g.intersection(FR).area > 10000: c = g.intersection(FR).representative_point(); tag((c.x, c.y), 'Urban unit · not developed', '%s m² · no name in the data' % f"{round(g.intersection(FR).area, -2):,.0f}", RDK, 260, 40)
+    if nm in FACT: c = g.intersection(FR).representative_point(); tag((c.x, c.y), *FACT[nm], C_PP if nm == 'PP-6' else C_UE, *offs.get(nm, (100, 100)))
+    elif g.intersection(FR).area > 10000: c = g.intersection(FR).representative_point(); tag((c.x, c.y), 'Urban unit · not developed', '%s m² · no name in the data' % f"{round(g.intersection(FR).area, -2):,.0f}", C_UE, 260, 40)
 _pp6 = unary_union([g for g, p in UNITS if (p.get('NOMBRE') or '').strip() == 'PP-6'])
-c = max([q for q in G['lots'] if not q.intersects(_pp6)], key=lambda q: q.area * (q.centroid.y > 4110700)).representative_point(); tag((c.x, c.y), '122 EMPTY PLOTS · already divided', 'Residencial A: detached, 2 floors, 7 m', RDK, 200, -40)
-c = G['quarter'].representative_point(); tag((c.x, c.y), 'BASE CORNER · Defence land', 'POTAUG 4.27: homes + services if released', RED, 150, 60)
-c = G['station_sq'].representative_point(); tag((c.x, c.y), 'STATION PLOT · rural land', 'nothing planned', KHAKI, -60, -130)
+c = max([q for q in G['lots'] if not q.intersects(_pp6)], key=lambda q: q.area * (q.centroid.y > 4110700)).representative_point(); tag((c.x, c.y), '122 EMPTY PLOTS · already divided', 'Residencial A: detached, 2 floors, 7 m', BLUE_K, 200, -40)
+c = G['quarter'].representative_point(); tag((c.x, c.y), 'BASE CORNER · Defence land', 'POTAUG 4.27: homes + services if released', INK, 150, 60)
+c = G['station_sq'].representative_point(); tag((c.x, c.y), 'STATION PLOT · rural land', 'nothing planned', KHAKI, 40, -130)
 # right column
 RX = MX0 + MW + 70; y = MY0 + 20
 d.text((RX, y), 'WHAT THE PLAN WILL BUILD', font=fnt('b', 32), fill=RED, anchor='ls'); y += 52
@@ -92,7 +94,7 @@ for t in ['Divided: yes. The 122 plots are separate Catastro', 'parcels (median 
           'Sold: unknown — owners are not public', '(Catastro protects them; Registro de la Propiedad).']:
     d.text((RX, y), t, font=fnt('r', 26), fill=INK, anchor='ls'); y += 38
 y += 30; d.text((RX, y), 'KEY', font=fnt('b', 30), fill=RED, anchor='ls'); y += 46
-for col, t, a in [(RED, 'building from 2020 on (Catastro)', 255), (G3, 'building 2000–2019', 255), (G4, 'building before 2000', 255), (RED, 'approved sector (PP-6)', 60), (RDK, 'unit not developed (hatched)', 60), (BLUSH, 'empty plot', 255), (ROSE, 'base corner', 90)]:
+for col, t, a in [(RED, 'building from 2020 on (Catastro)', 255), (G3, 'building 2000–2019', 255), (G4, 'building before 2000', 255), (C_PP, 'approved sector (PP-6)', 90), (C_UE, 'unit not developed (hatched)', 140), (BLUE_P, 'empty plot', 255), (C_ST, 'station plot', 255), (C_BASE, 'base corner (hatched)', 120)]:
     d.rectangle([RX, y - 26, RX + 50, y + 4], fill=tuple(col) + (a,), outline=G4); d.text((RX + 70, y), t, font=fnt('r', 26), fill=INK, anchor='ls'); y += 44
 d.text((60, 110), 'WHAT THE PLANS WILL BUILD', font=fnt('b', 84), fill=RED, anchor='ls')
 d.text((62, 168), 'The west corner, Las Gabias (Los Llanos): sectors and units of the plan in force, and what has been built since 2020', font=fnt('r', 32), fill=G6, anchor='ls')
