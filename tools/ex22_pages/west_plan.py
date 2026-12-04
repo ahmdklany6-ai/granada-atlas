@@ -466,6 +466,8 @@ if MODE == 'full':
     for g, nm in D['parks']:
         if nm in ('Parque Periurbano', 'Parque Río Dílar') or (g.area > 15000 and g.centroid.distance(corner) < 300):
             for x, y in rand_in(g, int(g.area / 170), 21, 3): ax.tree(x, y, rng.uniform(2.4, 3.3), TREE_TONE)
+    if os.environ.get('DUMP_BAU'):          # the projected houses and blocks (EPSG:25830) for the printed model
+        json.dump([dict(r=list(polys(h['g'])[0].exterior.coords), z1=6.0) for h in houses if polys(h['g'])] + [dict(r=list(q.exterior.coords), z1=9.0 if q.area > 300 else 6.0) for b_ in unit_blocks for q in polys(b_)], open(os.environ['DUMP_BAU'], 'w')); print('dumped bau'); sys.exit(0)
     ax.flush()
     img = ax.finish(); d = ax.df
     veil(d, 0, 300, 90, True); veil(d, H - 150, H, 70, False)
