@@ -69,7 +69,8 @@ FIT = unary_union([G['station_sq'], G['school_plot'], Q, unary_union([p for p in
 CLEAN = os.environ.get('CLEAN') == '1'
 if CLEAN:
     PAPER = WHITE; axo.PAPER = WHITE
-ax = Axo(W, H, FIT, az=float(os.environ.get('AZ', 30)), el=float(os.environ.get('EL', 36)), box_px=(140, 470, 3700, 1980), ss=2, zfit=12, bg=PAPER)
+PLAN = float(os.environ.get('EL', 36)) >= 89                 # a plan (top view, north up): the whole frame, scale bar and north arrow
+ax = Axo(W, H, FIT, az=float(os.environ.get('AZ', 30)), el=float(os.environ.get('EL', 36)), box_px=(140, 330, 3700, 2060) if PLAN else (140, 470, 3700, 1980), ss=2, zfit=0 if PLAN else 12, bg=PAPER)
 V = ax.view(); FR = D['FR'].intersection(V)
 
 # ---------------------------------------------------------------- the city as it is, pale grey (nothing cut: the edges fade at the end)
@@ -249,7 +250,11 @@ for on, (pth, L_, sn) in routes_draw.items():
 for c in ([] if CLEAN else M['crossings']): ax.ring(c, 11, BLUE_M, 0.1, None, 120); ax.ring(c, 4.0, BLUE_K, 0.1, None, 255)
 for p in (() if CLEAN else (chop, term)): ax.ring((p.x, p.y), 16, BLUE_M, 0.1, None, 90)
 ax.flush()
-img = ax.finish(); ax.vignette(*((260, 170) if CLEAN else (60, 40))); img = ax.img; d = ax.df
+img = ax.finish(); ax.vignette(*((260, 170) if CLEAN else (60, 40)))
+if PLAN:                                                       # the data stops at the frame: fade it out softly there
+    from PIL import Image as _I, ImageFilter as _F
+    _m = _I.new('L', ax.img.size, 0); ImageDraw.Draw(_m).polygon([ax.Pf(x, y) for x, y in D['FR'].buffer(-40, join_style=2).exterior.coords], fill=255)
+    ax.img = _I.composite(ax.img, _I.new('RGB', ax.img.size, PAPER), _m.filter(_F.GaussianBlur(60))); ax.df = ImageDraw.Draw(ax.img, 'RGBA'); img = ax.img; d = ax.df
 
 # words on the ground
 O, E_, S_ = np.array([441481.0, 4110337.0]), wg.E, wg.S
@@ -393,6 +398,11 @@ if ACCESS:
     key_item(kx, 'door', 'entrance (%d)' % len(doors)); ky += 52; key_item(kx, 'pass', 'passage (%d)' % len(passes)); ky += 52
     key_item(kx, 'car', 'entry / exit, cars'); ky += 52; key_item(kx, 'walk', 'entry / exit, on foot'); ky += 52
 if not CLEAN: key_item(kx, 'route', 'walk to the metro'); ky += 52; key_item(kx, 'cross', 'crossing')
+if PLAN:                                                       # scale bar (metres measured on the ground) and north arrow
+    sx, sy = W - 820, H - 120; mpx = 1 / ax.s; seg = 50 / mpx
+    for i in range(4): d.rectangle([sx + i * seg, sy - 16, sx + (i + 1) * seg, sy], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=2)
+    for i, t in enumerate(['0', '50', '100', '150', '200 m']): d.text((sx + i * seg, sy + 40), t, font=fnt('r', 28), fill=INK, anchor='ms')
+    nx_, ny_ = W - 130, H - 140; d.polygon([(nx_, ny_ - 110), (nx_ - 32, ny_), (nx_, ny_ - 26), (nx_ + 32, ny_)], fill=INK); d.text((nx_, ny_ - 128), 'N', font=fnt('b', 40), fill=INK, anchor='ms')
 d.text((70, H - 24), 'Catastro · OSM · PNOA · Diputación de Granada · schematic, ours' + (' · white buildings: today + what the plan in force builds by 2040 (projection)' if os.environ.get('BAU') else ''), font=fnt('r', 20), fill=G5, anchor='ls')
 img.save(OUT, optimize=True)
 json.dump(dict(group=GROUP, rows=rows, mv=mv, homes=homes, green=green, farm=farm, gfa_homes=gfa_h + add_gfa, pub_gfa=pub_gfa, crossings=len(M['crossings']),
