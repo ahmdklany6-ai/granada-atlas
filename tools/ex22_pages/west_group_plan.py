@@ -127,7 +127,7 @@ for g, k in R['lines']:
         elif k == 'fence_inner':
             ax.stroke(l, INK, 1.2, 2.4, (5, 3))
             for t in np.arange(0, l.length, 6.0): p = l.interpolate(t); ax.post(p.x, p.y, 2.4, INK, 0.8)
-keep = R['keep']
+keep = R['keep']; keep.discard('add')                 # Los Llanos is shown as built (see LL below)
 if 'station' in keep:
     ax.fill(G['station_sq'], SAND, KHAKI, 0.6); ax.hatch(G['station_sq'], WHITE, 3.0, 0.5, math.radians(15), 0.03, 140)
     c = G['station_sq'].centroid; ax.solid(box(c.x + 2, c.y - 2, c.x + 22, c.y + 6), 0, 4.2, 'canopy')
@@ -140,6 +140,10 @@ if 'walk' in keep:
     for x, y, r in G['trees']['walk']: ax.tree(x, y, r, 'green')
 if 'add' in keep:
     for a in G['add']: ax.solid(a['g'].buffer(-0.25, join_style=2), a['lv'] * 3.0, (a['lv'] + a['add']) * 3.0, 'add', cast=False)
+# owner, 4 Dec 2026: "the area is built" — Los Llanos (the empty plots and the low homes round them) is shown as built, the same in
+# all five plans: no group builds there; the plots carry the town as it will be (BAU), not a group's houses or added floors
+LL = unary_union(list(G['lots']) + [b['g'] for b in G['infill']] + [a['g'] for a in G['add']]).buffer(2)
+R['solids'] = [s_ for s_ in R['solids'] if not (s_['kind'] in ('villa', 'home') and s_['g'].centroid.within(LL))]
 for s in R['solids']:
     ax.solid(s['g'], s['z0'], s['z1'], s['kind'], shop=s.get('shop', False), gable=(2.6 if s['kind'] == 'villa' else 2.2) if s.get('gable') else 0.0,
              fade=0.15 if s['kind'] == 'ghost' else 0.0, cast=s['kind'] != 'ghost')
@@ -265,7 +269,6 @@ if GROUP == 'residents':
     T(at(Q, 0), 'PARK', m2(Q), 'tree', 'bottom', col=OLIVE_M)
     pt = [g for g, k in R['grounds'] if k == 'pitch'][0]; T(at(pt), 'PITCH + COURTS', None, 'square', 'top')
     pl = [g for g, k in R['grounds'] if k == 'play'][0]; T(at(pl), 'PLAYGROUND', None, 'walk', 'bottom')
-    v = sols('villa'); T(at(v[len(v) // 2]['g'], 8.6), 'HOUSES · 2 FLOORS', '%d houses' % len(v), 'home', 'top')
     T(at(G['school'][0]['g'], 7.6), 'SCHOOL · 2 FLOORS', m2(G['school_plot']), 'school', 'top', col=BLUE_D)
     T(at(G['station_sq']), 'STATION SQUARE', m2(G['station_sq']), 'square', 'bottom')
 if GROUP == 'municipality':
@@ -275,14 +278,12 @@ if GROUP == 'municipality':
     sh = [s for s in R['solids'] if s.get('shop')]
     if sh: T(at(sh[0]['g'], sh[0]['z1']), 'HOMES + SHOPS · 4 FLOORS', None, 'home', 'bottom')
     pk = [g for g, k in R['grounds'] if k == 'lawn'][0]; T(at(pk), 'PARK', m2(pk), 'tree', 'bottom', col=OLIVE_M)
-    v = sols('villa'); T(at(v[len(v) // 2]['g'], 8.6), 'HOUSES AS ZONED · 2 FLOORS', '%d detached houses' % len(v), 'home', 'top')
     T(at(G['school'][0]['g'], 7.6), 'SCHOOL · 2 FLOORS', m2(G['school_plot']), 'school', 'top', col=BLUE_D)
 if GROUP == 'investor':
     st_ = [s for s in R['solids'] if s.get('shop') and s['g'].distance(G['station_sq']) < 1]
     if st_: T(at(st_[0]['g'], 15.6), '5 FLOORS + SHOPS', 'needs a plan change', 'home', 'top', dark=True)
     sb = [s for s in R['solids'] if s['g'].within(G['school_plot'].buffer(1))]
     if sb: T(at(sb[0]['g'], 12), 'FLATS · 4 FLOORS', 'no school', 'home', 'top', dark=True)
-    T(at(G['infill'][len(G['infill']) // 2]['g'], 9), 'ROWS · +1 FLOOR', None, 'home', 'top')
     cb = [s for s in R['solids'] if s['g'].within(Q.buffer(1)) and s['kind'] == 'home']
     if cb: T(at(cb[0]['g'], cb[0]['z1']), 'NEW QUARTER · 4–5 FLOORS', None, 'home', 'bottom')
     gh = sols('ghost')
@@ -338,17 +339,14 @@ SHORT = {   # checked against the sources (research of 2 Dec 2026, every quote o
                 'One farm shed: ≤ 0.5 % of the farm, 20 m from the edges, ≤ 7 m (NNSS)',
                 'Station plot is rural land: market stalls only, no building',
                 'BREAKS: POTAUG 4.27 plans homes and services on the corner'],
-    'residents': ['Detached houses: 2 floors, 7 m, 0.40 m²/m² (NNSS 55.4)',
-                  'School on urban land (8,860 m²)',
+    'residents': ['School on urban land (8,860 m²)',
                   'No car park at the stop: park-and-ride is at La Gloria',
                   'BREAKS: POTAUG 4.27 plans homes and services on the corner'],
-    'municipality': ['Empty plots as zoned: detached houses, 2 floors, 7 m (NNSS 55.4)',
-                     '30 % protected housing; 10 % green and 5 % facilities ceded',
+    'municipality': ['30 % protected housing; 10 % green and 5 % facilities ceded',
                      'Public buildings: ≤ 3 floors, 12 m (NNSS)',
                      'Corner, if released: homes, services, facilities (POTAUG 4.27)'],
     'investor': ['BREAKS: 5 floors on rural land — needs a new general plan (LISTA)',
                  'BREAKS: flats on the school plot — no school',
-                 'BREAKS: 0.40 → ≈ 1.30 m²/m² near the stop — a plan change, 10 % ceded (LISTA 27–28)',
                  'Corner as a new quarter: fits POTAUG 4.27, if released'],
     'defence': ['Nothing built near the base without Defence\'s prior OK (RD 118/2019)',
                 'Close security zone 300 m; on the north it ends at the road (Orden 169/1981)',
