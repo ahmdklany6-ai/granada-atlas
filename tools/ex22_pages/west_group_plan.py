@@ -58,7 +58,7 @@ RULES = {   # from the planning data already checked (Diputación GIS, Catastro,
                 'Security band inside the fence: 6 m clear + a patrol road — schematic: the width of the near security zone (Ley 8/1975, RD 689/1978) is not published for Armilla',
                 'Flight easements (RD 118/2019) already cap heights around: 74–98 m here',
                 'Outside the fence nothing changes: plots, school plot and station plot stay empty']}
-ACCENT = {'farmers': OLIVE_M, 'residents': RED, 'municipality': BLUE_D, 'investor': RDK, 'defence': (83, 70, 28)}[GROUP]
+ACCENT = {'farmers': OLIVE_M, 'residents': RED, 'municipality': BLUE_D, 'investor': RDK, 'defence': (83, 70, 28), 'today': INK}[GROUP]
 GROUND = {'fields': (229, 226, 196), 'fields_alt': (214, 216, 180), 'orchard_ground': (223, 222, 199), 'sand': (232, 226, 198),
           'square': SAND, 'lawn': LAWN, 'path': (250, 249, 246), 'pitch': LAWN_D, 'court': BLUE_P, 'play': SAND,
           'clear': G2, 'road': G3, 'buffer': mix(LAWN, PAPER, 0.3), 'allot': (214, 216, 180), 'grove': LAWN}
@@ -81,6 +81,7 @@ if pdf_base.enabled():                     # the owner's 1:25,000 sheet as the g
     ax.big.paste(pdf_base.warp(ax.big.size, lambda x, y: ax.P(x, y, 0), lighten=0.38)); ax.d = ImageDraw.Draw(ax.big, 'RGBA')
 elif CLEAN:
     _w = lambda c, t: mix(c, WHITE, t)
+    if GROUP == 'today': ax.fill(base.intersection(V), _w(BM['block'], 0.55))     # the base's land, faint, so the zones drawn on it read
     for g, lu in D['landuse']:
         if lu in ('farmland', 'orchard', 'meadow', 'grass') and g.intersects(V): ax.fill(g, _w(BM['agri'] if lu != 'grass' else BM['green'], 0.55))
     for g, nm in D['parks']:
@@ -104,7 +105,7 @@ else:
             hw = s_.get('hw'); ax.fill(g.buffer(wd.WID.get(hw, 6) / 2, cap_style=2).intersection(FR), BM['road'], BM['casingMajor'] if hw in wg.CAR else BM['casing'], 0.7)
 for g, b in D['blds']:
     if g.intersects(V): ax.solid(g, 0, (b.get('lv') or 1) * 3.0, 'ex', fade=0.15, detail=False)
-fence_keep = D['fence'] if GROUP == 'defence' else D['fence'].difference(Q.buffer(4))
+fence_keep = D['fence'] if GROUP in ('defence', 'today') else D['fence'].difference(Q.buffer(4))
 for seg in lines(fence_keep.intersection(V)):
     ax.stroke(seg, INK, 1.3, 2.4)
     for t in np.arange(0, seg.length, 6.0): p = seg.interpolate(t); ax.post(p.x, p.y, 2.4, INK, 0.8)
@@ -351,7 +352,7 @@ st = M['stats']
 if st.get('n'): mv.append(('New buildings within 500 m walk of a stop', '%d %% (median %d min)' % (st['within_500_pct'], st['median_min'])))
 
 # ---------------------------------------------------------------- page: the group's name, its building rules, nothing else
-NAME = {'farmers': 'FARMERS', 'residents': 'RESIDENTS', 'municipality': 'MUNICIPALITY', 'investor': 'INVESTORS', 'defence': 'MINISTRY OF DEFENCE'}
+NAME = {'farmers': 'FARMERS', 'residents': 'RESIDENTS', 'municipality': 'MUNICIPALITY', 'investor': 'INVESTORS', 'defence': 'MINISTRY OF DEFENCE', 'today': 'TODAY'}   # 'today': the corner as it is, no plan (a base to draw zones on)
 SHORT = {   # checked against the sources (research of 2 Dec 2026, every quote opened at its page); "BREAKS" = against a plan in force
     'farmers': ['The Vega stays farmland: build on urban land first (POTAUG 3.39)',
                 'One farm shed: ≤ 0.5 % of the farm, 20 m from the edges, ≤ 7 m (NNSS)',
@@ -368,7 +369,8 @@ SHORT = {   # checked against the sources (research of 2 Dec 2026, every quote o
                  'Corner as a new quarter: fits POTAUG 4.27, if released'],
     'defence': ['Nothing built near the base without Defence\'s prior OK (RD 118/2019)',
                 'Close security zone 300 m; on the north it ends at the road (Orden 169/1981)',
-                'Until planned, the corner allows only farming (POTAUG 4.30)']}
+                'Until planned, the corner allows only farming (POTAUG 4.30)'],
+    'today': ['The corner of the base, the station plot, the school plot · as they are']}
 d.rectangle([0, 0, W, 420], fill=PAPER + (235,))
 for i in range(60): d.line([(0, 420 + i), (W, 420 + i)], fill=PAPER + (int(235 * (1 - i / 60)),))
 d.text((70, 130), NAME[GROUP], font=fnt('b', 110), fill=ACCENT, anchor='ls')
