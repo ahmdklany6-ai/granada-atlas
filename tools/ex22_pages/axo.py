@@ -368,12 +368,13 @@ class Axo:
         """fade the finished picture into the paper at its edges (a diagram floating on the sheet)"""
         m = Image.new('L', self.img.size, 0); ImageDraw.Draw(m).rounded_rectangle([margin, margin, self.W - margin, self.H - margin], radius=margin, fill=255)
         m = m.filter(ImageFilter.GaussianBlur(blur)); self.img = Image.composite(self.img, Image.new('RGB', self.img.size, PAPER), m); self.df = ImageDraw.Draw(self.img, 'RGBA')
-    def draw_tags(self, top_y, bottom_y, size=27, xmin=40, xmax=None, row=None, inward=False):
+    def draw_tags(self, top_y, bottom_y, size=27, xmin=40, xmax=None, row=None, inward=False, plain=False):
         """tag boxes in rows on straight leaders. top rows end at top_y and stack upward, bottom rows start at bottom_y and stack
         downward; inward=True (small panels): top rows start at top_y and stack downward, bottom rows end at bottom_y and stack upward"""
         xmax = xmax or self.W - 40; d = self.df; f, f2 = fnt('b', size), fnt('r', size * 0.8); placed = []
         for side in ('top', 'bottom'):
             for (x, y), title, sub, ic, sd, dark, col in sorted([t for t in self.tags if t[4] == side], key=lambda t: t[0][0]):
+                if plain: ic = None                                                 # plain labels: no box, no icon
                 tw = max(d.textlength(title, font=f), d.textlength(sub, font=f2) if sub else 0) + 30 + ((size * 1.7) if ic else 0)
                 th = size * (1.9 if not sub else 2.95); x0 = min(max(xmin, x - tw / 2), xmax - tw); step = row or (th + 10)
                 for k in range(16):
@@ -382,6 +383,12 @@ class Axo:
                     r = (x0, ty, x0 + tw, ty + th)
                     if all(r[2] < p[0] - 14 or r[0] > p[2] + 14 or r[3] < p[1] - 8 or r[1] > p[3] + 8 for p in placed): break
                 placed.append(r); lx = min(max(x, r[0] + 12), r[2] - 12)
+                if plain:
+                    d.line([(x, y), (lx, r[3] if side == 'top' else r[1])], fill=G5, width=2); d.ellipse([x - 4, y - 4, x + 4, y + 4], fill=G6)
+                    tc = RED if dark else DARK; cx_ = (r[0] + r[2]) / 2
+                    d.text((cx_, r[1] + size * 0.95), title, font=f, fill=tc, anchor='mm', stroke_width=5, stroke_fill=WHITE)
+                    if sub: d.text((cx_, r[1] + size * 2.05), sub, font=f2, fill=G6, anchor='mm', stroke_width=5, stroke_fill=WHITE)
+                    continue
                 d.line([(x, y), (lx, r[3] if side == 'top' else r[1])], fill=DARK, width=2); d.ellipse([x - 6, y - 6, x + 6, y + 6], fill=DARK)
                 d.rounded_rectangle(r, radius=7, fill=DARK if dark else WHITE, outline=DARK, width=2); tx = r[0] + 15
                 if ic: icon(d, r[0] + 10 + size * 0.75, r[1] + th / 2, size * 0.72, ic, col); tx += size * 1.7

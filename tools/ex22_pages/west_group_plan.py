@@ -64,7 +64,12 @@ GROUND = {'fields': (229, 226, 196), 'fields_alt': (214, 216, 180), 'orchard_gro
           'clear': G2, 'road': G3, 'buffer': mix(LAWN, PAPER, 0.3), 'allot': (214, 216, 180), 'grove': LAWN}
 FIT = unary_union([G['station_sq'], G['school_plot'], Q, unary_union([p for p in G['lots'] if p.distance(D['corner']) < 420])])
 
-ax = Axo(W, H, FIT, az=30, el=36, box_px=(140, 470, 3700, 1980), ss=2, zfit=12)
+# owner, 4 Dec 2026 (reference: a climate-resilient quarter diagram — for its clarity only): CLEAN=1 → white ground, the town in white
+# volumes fading into the paper, the plan in colour, no symbols (no icons, pins, routes, crossings, key), plain labels, a lower eye (EL)
+CLEAN = os.environ.get('CLEAN') == '1'
+if CLEAN:
+    PAPER = WHITE; axo.PAPER = WHITE
+ax = Axo(W, H, FIT, az=float(os.environ.get('AZ', 30)), el=float(os.environ.get('EL', 36)), box_px=(140, 470, 3700, 1980), ss=2, zfit=12, bg=PAPER)
 V = ax.view(); FR = D['FR'].intersection(V)
 
 # ---------------------------------------------------------------- the city as it is, pale grey (nothing cut: the edges fade at the end)
@@ -74,6 +79,17 @@ BM = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) for k, v in _BM.items() i
 import pdf_base
 if pdf_base.enabled():                     # the owner's 1:25,000 sheet as the ground (BASE_PDF), warped onto the axonometric ground plane
     ax.big.paste(pdf_base.warp(ax.big.size, lambda x, y: ax.P(x, y, 0), lighten=0.38)); ax.d = ImageDraw.Draw(ax.big, 'RGBA')
+elif CLEAN:
+    _w = lambda c, t: mix(c, WHITE, t)
+    for g, lu in D['landuse']:
+        if lu in ('farmland', 'orchard', 'meadow', 'grass') and g.intersects(V): ax.fill(g, _w(BM['agri'] if lu != 'grass' else BM['green'], 0.55))
+    for g, nm in D['parks']:
+        if g.intersects(V): ax.fill(g, _w(BM['green'], 0.45))
+    for g, w in D['water']:
+        if g.intersects(V): ax.fill(g.buffer({'river': 3.2, 'stream': 1.4}.get(w.get('ww'), 0.8), cap_style=2).intersection(FR), _w(BM['water'], 0.2))
+    for g, s_ in D['streets']:
+        if g.intersects(V):
+            hw = s_.get('hw'); ax.fill(g.buffer(wd.WID.get(hw, 6) / 2, cap_style=2).intersection(FR), _w(BM['road'], 0.0) if hw in wg.CAR else WHITE, G2, 0.5)
 else:
     ax.fill(FR, BM['land'])
     for g, lu in D['landuse']:
@@ -223,14 +239,16 @@ for on, op in ORIG.items():
         except nx.NetworkXNoPath: pass
     if best: routes[on] = best
 car = [g for g, s_ in D['streets'] if s_.get('hw') in wg.CAR and g.intersects(V)]
+if CLEAN: car, routes_draw = [], {}
+else: routes_draw = routes
 for g in car: ax.stroke(g.intersection(V), RTINT, 9.0, 0.08, alpha=170); ax.stroke(g.intersection(V), ROSE, 3.0, 0.09)
-for on, (pth, L_, sn) in routes.items():
+for on, (pth, L_, sn) in routes_draw.items():
     if len(pth) > 1:
         l = LineString(pth); ax.stroke(l, BLUSH, 16.0, 0.1, alpha=200); ax.stroke(l, RED, 5.5, 0.12)
-for c in M['crossings']: ax.ring(c, 11, BLUE_M, 0.1, None, 120); ax.ring(c, 4.0, BLUE_K, 0.1, None, 255)
-for p in (chop, term): ax.ring((p.x, p.y), 16, BLUE_M, 0.1, None, 90)
+for c in ([] if CLEAN else M['crossings']): ax.ring(c, 11, BLUE_M, 0.1, None, 120); ax.ring(c, 4.0, BLUE_K, 0.1, None, 255)
+for p in (() if CLEAN else (chop, term)): ax.ring((p.x, p.y), 16, BLUE_M, 0.1, None, 90)
 ax.flush()
-img = ax.finish(); ax.vignette(60, 40); img = ax.img; d = ax.df
+img = ax.finish(); ax.vignette(*((260, 170) if CLEAN else (60, 40))); img = ax.img; d = ax.df
 
 # words on the ground
 O, E_, S_ = np.array([441481.0, 4110337.0]), wg.E, wg.S
@@ -245,7 +263,7 @@ for x_, y_, k in gates:
     d.line([(x - 9, y - 4), (x + 9, y - 4)], fill=WHITE, width=3); d.polygon([(x + 11, y - 4), (x + 5, y - 9), (x + 5, y + 1)], fill=WHITE)
     d.line([(x - 9, y + 5), (x + 9, y + 5)], fill=WHITE, width=3); d.polygon([(x - 11, y + 5), (x - 5, y), (x - 5, y + 10)], fill=WHITE)
 # metro pins
-for nm, p in (('LOS CHOPOS STOP (position approx.)', chop), ('LAS GABIAS TERMINUS', term)):
+for nm, p in (() if CLEAN else (('LOS CHOPOS STOP (position approx.)', chop), ('LAS GABIAS TERMINUS', term))):
     x, y = ax.Pf(p.x, p.y, 0)
     if not (60 < x < W - 300 and 420 < y < 2060): continue
     d.ellipse([x - 17, y - 58, x + 17, y - 24], fill=RDK); d.polygon([(x - 11, y - 32), (x + 11, y - 32), (x, y - 6)], fill=RDK)
@@ -276,8 +294,8 @@ if GROUP == 'municipality':
     T(at(pb[1]['g'], 7.6), 'HEALTH CENTRE', m2(pb[1]['g']), 'plus', 'top', col=BLUE_D)
     T(at(G['market'], 5.6), 'MARKET SQUARE', m2(G['corner_square']), 'market', 'bottom')
     sh = [s for s in R['solids'] if s.get('shop')]
-    if sh: T(at(sh[0]['g'], sh[0]['z1']), 'HOMES + SHOPS · 4 FLOORS', None, 'home', 'bottom')
-    pk = [g for g, k in R['grounds'] if k == 'lawn'][0]; T(at(pk), 'PARK', m2(pk), 'tree', 'bottom', col=OLIVE_M)
+    if sh: T(at(sh[0]['g'], sh[0]['z1']), 'HOMES + SHOPS · 4 FLOORS', None, 'home', 'bottom' if CLEAN else 'top')
+    pk = [g for g, k in R['grounds'] if k == 'lawn'][0]; T(at(pk.intersection(Q).buffer(-60) if CLEAN and not pk.intersection(Q).buffer(-60).is_empty else pk), 'PARK', m2(pk), 'tree', 'bottom', col=OLIVE_M)
     T(at(G['school'][0]['g'], 7.6), 'SCHOOL · 2 FLOORS', m2(G['school_plot']), 'school', 'top', col=BLUE_D)
 if GROUP == 'investor':
     st_ = [s for s in R['solids'] if s.get('shop') and s['g'].distance(G['station_sq']) < 1]
@@ -293,7 +311,7 @@ if GROUP == 'defence':
     T((*W_(250, 9), 0), 'PATROL ROAD · 4 m', None, 'fence', 'bottom')
     T((*W_(9, 22), 3.2), 'GUARD POST', None, 'home', 'top')
     bf = [g for g, k in R['grounds'] if k == 'buffer'][0]; T(at(bf), 'CORNER KEPT EMPTY', m2(bf), 'tree', 'bottom', col=OLIVE_M)
-ax.draw_tags(top_y=640, bottom_y=1830, size=26)
+ax.draw_tags(top_y=640, bottom_y=1830, size=26, plain=CLEAN)
 
 # ---------------------------------------------------------------- numbers (all from the geometry above), m²
 def area(kinds, minus=('path',)):
@@ -357,7 +375,8 @@ d.text((70, 130), NAME[GROUP], font=fnt('b', 110), fill=ACCENT, anchor='ls')
 y = 200
 for t in SHORT[GROUP]:
     brk = t.startswith('BREAKS')
-    if brk: d.line([(78, y - 26), (98, y - 6)], fill=RED, width=5); d.line([(78, y - 6), (98, y - 26)], fill=RED, width=5)
+    if brk and CLEAN: d.ellipse([82, y - 21, 94, y - 9], fill=RED)
+    elif brk: d.line([(78, y - 26), (98, y - 6)], fill=RED, width=5); d.line([(78, y - 6), (98, y - 26)], fill=RED, width=5)
     else: d.ellipse([82, y - 21, 94, y - 9], fill=INK)
     d.text((116, y), t.replace('BREAKS: ', ''), font=fnt('b' if brk else 'r', 34), fill=RED if brk else INK, anchor='ls'); y += 48
 kx = W - 560; ky = 90; fk = fnt('r', 28)
@@ -371,7 +390,7 @@ def key_item(x, sym, t):
 if ACCESS:
     key_item(kx, 'door', 'entrance (%d)' % len(doors)); ky += 52; key_item(kx, 'pass', 'passage (%d)' % len(passes)); ky += 52
     key_item(kx, 'car', 'entry / exit, cars'); ky += 52; key_item(kx, 'walk', 'entry / exit, on foot'); ky += 52
-key_item(kx, 'route', 'walk to the metro'); ky += 52; key_item(kx, 'cross', 'crossing')
+if not CLEAN: key_item(kx, 'route', 'walk to the metro'); ky += 52; key_item(kx, 'cross', 'crossing')
 d.text((70, H - 24), 'Catastro · OSM · PNOA · Diputación de Granada · schematic, ours' + (' · white buildings: today + what the plan in force builds by 2040 (projection)' if os.environ.get('BAU') else ''), font=fnt('r', 20), fill=G5, anchor='ls')
 img.save(OUT, optimize=True)
 json.dump(dict(group=GROUP, rows=rows, mv=mv, homes=homes, green=green, farm=farm, gfa_homes=gfa_h + add_gfa, pub_gfa=pub_gfa, crossings=len(M['crossings']),
