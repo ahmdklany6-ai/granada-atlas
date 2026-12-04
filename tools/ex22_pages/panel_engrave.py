@@ -60,9 +60,23 @@ def prism(ring, z0, z1):
 
 # volumes: the new ones (engraved) and the existing buildings of the printed base (occluders only)
 items = []
+FLAT = []                                   # ground drawings (fields, squares, tracks, trees, posts): engraved, hidden behind volumes
 for s in json.load(open(SOL)):
-    if not MODEL_BOX.contains(Polygon(s['r']).centroid): continue
-    r = [mm(x, y) for x, y in s['r']]; items.append(dict(r=r, z0=SLAB, z1=hz(s['z1']), new=True, k=s.get('k')))
+    if 'r' in s and 'tree' not in s:
+        if not MODEL_BOX.contains(Polygon(s['r']).centroid): continue
+        r = [mm(x, y) for x, y in s['r']]
+        if s.get('flat'): FLAT.append(('ring', r, SLAB))
+        else: items.append(dict(r=r, z0=SLAB + s.get('z0', 0) * 1000 / SCALE * VEX, z1=hz(s['z1']), new=True, k=s.get('k')))
+    elif 'l' in s:
+        _l = LineString(s['l']).intersection(MODEL_BOX.buffer(-2))
+        for _q in (getattr(_l, 'geoms', [_l])):
+            if _q.geom_type == 'LineString' and _q.length > 3: FLAT.append(('line', [mm(x, y) for x, y in _q.coords], hz(s.get('z', 0))))
+    elif 'tree' in s:
+        x, y = s['tree']
+        if MODEL_BOX.contains(Point(x, y)): FLAT.append(('tree', mm(x, y), s['r'] * 1000 / SCALE, hz(s['h'])))
+    elif 'post' in s:
+        x, y = s['post']
+        if MODEL_BOX.contains(Point(x, y)): FLAT.append(('post', mm(x, y), 0, hz(s['h'])))
 OCC = [(g, (b.get('lv') or 1) * 3.0) for g, b in D['blds']]
 if os.environ.get('OCCLUDERS'):
     OCC += [(Polygon(o['r']), o['z1']) for o in json.load(open(os.environ['OCCLUDERS']))]
@@ -90,6 +104,19 @@ for i, it in enumerate(items):
     occ_list.append(sil)
     if len(occ_list) % 40 == 0: occ = unary_union([occ] + occ_list[-40:]).buffer(0)
     else: occ = unary_union([occ, sil]).buffer(0) if it['new'] or it['d'] < 400 else occ
+occ = unary_union([occ] + occ_list).buffer(0) if occ_list else occ
+for f in FLAT:
+    if f[0] in ('ring', 'line'):
+        pts = f[1] + ([f[1][0]] if f[0] == 'ring' else [])
+        g = LineString([proj((x, y, f[2])) for x, y in pts])
+    elif f[0] == 'tree':
+        (x, y), r, h = f[1], f[2], f[3]
+        g = unary_union([LineString([proj((x, y, SLAB)), proj((x, y, h - r))]), Point(proj((x, y, h - r * 0.8))).buffer(max(0.4, r * 0.8 * (PY - EYE[1]) / max(1, y - EYE[1])), 8).exterior])
+    else:
+        (x, y), h = f[1], f[3]; g = LineString([proj((x, y, SLAB)), proj((x, y, h))])
+    if f[0] != 'ring' and f[1] is not None and (f[0] in ('tree', 'post') and f[1][1] <= PY + 1): continue
+    v = g.difference(occ) if not occ.is_empty else g
+    if not v.is_empty and v.length > 0.05: ENG.append(v)
 # the panel: as wide as the model, as high as the drawing needs (+ 15 mm), two tabs into the slot strip
 lines_all = [l for g in ENG for l in (g.geoms if hasattr(g, 'geoms') else [g]) if l.geom_type == 'LineString']
 zmax = max(max(c[1] for c in l.coords) for l in lines_all)
