@@ -129,11 +129,11 @@ def finish_3d(ax, img, D, L, ZONE, STATS, G, story):
         d.line([(x0, y0), (x, ty + (14 if up else -14))], fill=(70, 70, 70, 255), width=3)
         d.ellipse([x0 - 6, y0 - 6, x0 + 6, y0 + 6], fill=(70, 70, 70, 255))
         if up:
-            d.text((x, ty - 40), lb['title'], font=fnt('b', 36), fill=(40, 40, 40, 255), anchor='ms')
-            if lb.get('sub'): d.text((x, ty - 4), lb['sub'], font=fnt('r', 28), fill=(110, 110, 108, 255), anchor='ms')
+            d.text((x, ty - 40), lb['title'], font=fnt('b', 36), fill=(40, 40, 40, 255), anchor='ms', stroke_width=7, stroke_fill=(255, 255, 255, 235))
+            if lb.get('sub'): d.text((x, ty - 4), lb['sub'], font=fnt('r', 28), fill=(110, 110, 108, 255), anchor='ms', stroke_width=6, stroke_fill=(255, 255, 255, 235))
         else:
-            d.text((x, ty + 14), lb['title'], font=fnt('b', 36), fill=(40, 40, 40, 255), anchor='mt')
-            if lb.get('sub'): d.text((x, ty + 58), lb['sub'], font=fnt('r', 28), fill=(110, 110, 108, 255), anchor='mt')
+            d.text((x, ty + 14), lb['title'], font=fnt('b', 36), fill=(40, 40, 40, 255), anchor='mt', stroke_width=7, stroke_fill=(255, 255, 255, 235))
+            if lb.get('sub'): d.text((x, ty + 58), lb['sub'], font=fnt('r', 28), fill=(110, 110, 108, 255), anchor='mt', stroke_width=6, stroke_fill=(255, 255, 255, 235))
     # callouts
     try:
         import triangle_pictos as tp

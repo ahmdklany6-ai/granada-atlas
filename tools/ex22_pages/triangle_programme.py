@@ -22,7 +22,7 @@ from triangle_lay import *
 from shapely.geometry import Polygon, LineString, Point, box, MultiPolygon
 from shapely.ops import unary_union, substring, nearest_points
 from shapely import affinity
-from triangle_owner3 import ROAD, ROUNDABOUT, TIP, SCHOOL_LINE
+from triangle_owner3 import ROAD, ROUNDABOUT, TIP, SCHOOL_LINE, SCHOOL_SHAPE, GABIA_LINK
 
 OUT = sys.argv[1]
 STRIP, RES, PARK, SCHOOL = ZONE['strip'], ZONE['res'], ZONE['park'], ZONE['school']
@@ -30,6 +30,9 @@ STRIP, RES, PARK, SCHOOL = ZONE['strip'], ZONE['res'], ZONE['park'], ZONE['schoo
 TIPG = Polygon(TIP).buffer(4)
 STRIP = MultiPolygon([q for q in polys(STRIP.difference(TIPG.buffer(2))) if q.area > 2000])
 PARK = unary_union([PARK, TIPG.difference(RES.buffer(2)).difference(STRIP.buffer(1))]).buffer(0)
+# owner's note (second round): "cut the park here and let the street through" — the Carretera de Gabia crosses the park to the roundabout
+GABIA_CUT = LineString(GABIA_LINK).buffer(12, cap_style=2)
+PARK = MultiPolygon([q for q in polys(PARK.difference(GABIA_CUT)) if q.area > 500]).buffer(0)
 ZONE['strip'], ZONE['park'] = STRIP, PARK
 L = Layout('Blocks on the edges, courts inside',
            'A string of compact blocks with shops and cafés lines the road and the park; inside, courtyard blocks between streets that '
@@ -72,6 +75,7 @@ _rd = max(lines(substring(RIVER_NS, _s0, _s1).parallel_offset(24, 'right', join_
 L.d['moved_roads'] = [dict(line=[[round(x, 1), round(y, 1)] for x, y in _rd.coords], width=14, name='Riverside road, moved to the west bank (proposal)')]
 _rb = nearest_points(_rd, Point(ROUNDABOUT[:2]))[0]; RB = [round(_rb.x, 1), round(_rb.y, 1)]     # the owner's circle, on the road
 L.d['roundabouts'] = [dict(at=RB, r=ROUNDABOUT[2])]
+L.d['moved_roads'].append(dict(line=GABIA_LINK, width=16, name='Carretera de Gabia carried across the park to the roundabout (proposal)'))
 _keep_names = ('Carretera de Gabia', 'Carretera de Granada a Alhama de Granada', 'Circunvalación Las Gabias - Alhendín', 'Circunvalación Norte',
                'Calle Las Estanquillas', 'Camino Río Dílar')
 L.d['removed_streets'] = [s_['line'] for s_ in SITE['streets'] if s_['car'] and s_.get('nm') not in _keep_names
@@ -93,23 +97,50 @@ for nm, kind, w in CROSS:
     L.street(ln, kind, w, ('Main avenue — ' if kind == 'main' else '') + short + ' (continued)')
     L.entrance(j, 'car' if kind == 'main' else 'ped', short)
     cross_lines.append((nm, kind, w, ln, (hp.x, hp.y)))
-# cross streets inside the triangle, parallel to the road, every ~135 m
+# lanes across the triangle (direction D_, like Los Llanos's streets) where the streets are more than ~130 m apart
+_ax = lambda p: p[0] * UP_[0] + p[1] * UP_[1]
+UP_ = (D_[1], -D_[0]) if D_[1] * 1 - D_[0] * 0 else (1, 0)
+_xs = sorted([_ax(hp) for nm, kind, w, ln, hp in cross_lines])
+_lo, _hi = min(_ax(c) for c in RES.exterior.coords), max(_ax(c) for c in RES.exterior.coords)
+_cuts = [_lo] + _xs + [_hi]; lanes_x = []
+for a_, b_ in zip(_cuts, _cuts[1:]):
+    n_ = int((b_ - a_) // 115)
+    for k_ in range(1, n_ + 1): lanes_x.append(a_ + (b_ - a_) * k_ / (n_ + 1))
+for xx in lanes_x:
+    p0 = (UP_[0] * xx + D_[0] * 0, UP_[1] * xx); base = Point(RES.centroid)
+    t = _ax((base.x, base.y)); c0 = (base.x + UP_[0] * (xx - t), base.y + UP_[1] * (xx - t))
+    l = LineString([(c0[0] - D_[0] * 900, c0[1] - D_[1] * 900), (c0[0] + D_[0] * 900, c0[1] + D_[1] * 900)])
+    hN = l.intersection(loopN)
+    if hN.is_empty: hN = l.intersection(LineString([(442452, 4109000), (442452, 4111000)]))     # runs out at the east edge (the triangle continues)
+    hits = [h for h in [hN, l.intersection(loopS.union(loopW))] if not h.is_empty]
+    if len(hits) < 2: continue
+    hp = [h if h.geom_type == 'Point' else list(h.geoms)[0] for h in hits]
+    ln_ = LineString([(hp[0].x, hp[0].y), (hp[1].x, hp[1].y)])
+    if ln_.length < 60: continue
+    L.street(ln_, 'shared', 11, 'Garden lane'); cross_lines.append(('Garden lane', 'shared', 11, ln_, (hp[1].x, hp[1].y)))
+# streets inside the triangle parallel to the PARK edge, every ~115 m (owner, 5 Dec: "the shape of the buildings in the triangle is
+# stupid" — with Los Llanos's streets running across to the river, these make a square grid and rectangular blocks, as in the owner's
+# examples; the pieces left along the road at the north become gardens)
 par = []
-for k in range(1, 8):
-    l = off(north_edge, -(135.0 * k)); l = ext(l, 400)
-    c = clipl(l, RES.buffer(-4))
-    if c is None or c.length < 120: continue
-    c = LineString([(c.coords[0][0], c.coords[0][1]), (442452, c.coords[0][1] + (442452 - c.coords[0][0]) * 0.222)]).intersection(RES.buffer(0.5).union(box(442400, 4109000, 442460, 4111000)))
+_sd = 1.0 if RES.contains(off(sw_edge, 60).interpolate(0.5, normalized=True)) else -1.0
+_loopNW = unary_union([loopN, loopW])
+for k in range(1, 9):
+    l = ext(off(sw_edge, _sd * 115.0 * k), 700)
+    c = l.intersection(RES.buffer(-4).union(box(442380, 4109000, 442452, 4111000)))
     c = max(lines(c), key=lambda q: q.length) if lines(c) else None
-    if c is None or c.length < 120: continue
-    # start it on the loop (west end on the park street)
-    a = ext(c, 60).intersection(loopS)
-    if not a.is_empty and a.geom_type == 'Point': c = LineString([(a.x, a.y), c.coords[-1]])
-    L.street(c, 'local', 12, 'Cross street %d' % k); par.append(c)
+    if c is None or c.length < 80: continue
+    if c.coords[0][0] > c.coords[-1][0]: c = LineString(c.coords[::-1])          # west end first
+    hit = ext(c, 40).intersection(_loopNW)
+    if not hit.is_empty:
+        h = min([hit] if hit.geom_type == 'Point' else [g for g in hit.geoms if g.geom_type == 'Point'], key=lambda q: q.distance(Point(c.coords[0])))
+        c = LineString([(h.x, h.y), c.coords[-1]])
+    if c.coords[-1][0] > 442452: c = c.intersection(box(0, 0, 442452, 1e8)); c = max(lines(c), key=lambda q: q.length)
+    if c.length < 80: continue
+    L.street(c, 'local', 12, 'Garden street %d' % k); par.append(c)
 # the cross streets carried on to the east edge (the triangle continues)
 ALL_ST = [LineString(s['line']) for s in L.d['streets']]
 for p in par:
-    L.entrance(p.coords[-1], 'car', 'the rest of the triangle (east)')
+    if p.coords[-1][0] > 442420: L.entrance(p.coords[-1], 'car', 'the rest of the triangle (east)')
 
 # ------------------------------------------------------------------------------------------------ the band: compact blocks
 road_arm = STRIP.intersection(box(441400, 4110200, 442460, 4110600)).difference(LineString(sw_edge.coords).buffer(1))
@@ -124,7 +155,7 @@ def cuts_along(arm, keys, step, width):
 # Paseo de los Pinos: a walk through the band to the north street
 _pj = JUNCTIONS['Paseo de los Pinos']; _pn = nearest_points(loopN, Point(_pj))[0]
 pinos = LineString([_pj, (_pn.x, _pn.y)]); L.street(pinos, 'ped', 10, 'Paseo de los Pinos (continued, on foot)'); L.entrance(_pj, 'ped', 'Paseo de los Pinos')
-corr = [ext(ln, 220).buffer(w / 2 + 5, cap_style=2) for nm, kind, w, ln, hp in cross_lines] + [ext(pinos, 30).buffer(10, cap_style=2)]
+corr = [ext(ln, 220).buffer(w / 2 + 5, cap_style=2) for nm, kind, w, ln, hp in cross_lines if nm != 'Garden lane'] + [ext(pinos, 30).buffer(10, cap_style=2)]
 def axis_of(arm):
     r = arm.minimum_rotated_rectangle; c = list(r.exterior.coords); e = max(((c[i], c[i + 1]) for i in range(4)), key=lambda e: math.dist(*e))
     return LineString(e)
@@ -202,10 +233,22 @@ OUTER = {'road': LineString([(441493.5, 4110345.5), (442444.4, 4110556.8)]),
 _gaps = unary_union(corr + pas_road + pas_park)
 for nm_, arm, fl in (('road', road_arm, 5), ('park', park_arm, 4)):
     top = FL0_ + (fl - 1) * FL_
-    band = arm.buffer(-3, join_style=2).intersection(OUTER[nm_].buffer(16, cap_style=2))
+    ring_ = arm.buffer(-3, join_style=2).difference(arm.buffer(-19, join_style=2))        # owner: "a complete building from above" —
+    band = arm.buffer(-3, join_style=2).intersection(OUTER[nm_].buffer(16, cap_style=2))   # the upper floors run along both long sides
     band = max(polys(band), key=lambda q: q.area)
     blk = unary_union([Polygon(b_['poly']) for b_ in L.d['buildings'] if b_['zone'] == 'strip' and Polygon(b_['poly']).intersects(arm)])
-    for gpc in polys(band.difference(blk.buffer(0.01)).buffer(0)):
+    blk = unary_union([Polygon(q.exterior) for q in polys(blk.buffer(0.5, join_style=2).buffer(-0.5, join_style=2))])   # with their courts
+    _ax_ = axis_of(arm); _u = ((_ax_.coords[1][0] - _ax_.coords[0][0]) / _ax_.length, (_ax_.coords[1][1] - _ax_.coords[0][1]) / _ax_.length)
+    def _no_holes(g):                                       # a building is stored by its outline: cut pieces with holes across each hole
+        out, todo = [], polys(g)
+        while todo:
+            q = todo.pop()
+            if not q.interiors: out.append(q); continue
+            hc = Polygon(q.interiors[0]).representative_point()
+            cut = LineString([(hc.x - _u[1] * 80, hc.y + _u[0] * 80), (hc.x + _u[1] * 80, hc.y - _u[0] * 80)]).buffer(0.05, cap_style=2)
+            todo += polys(q.difference(cut))
+        return out
+    for gpc in _no_holes(ring_.difference(blk.buffer(0.01)).buffer(0)):
         if gpc.area < 80 or thick(gpc) < 6 or gpc.intersection(_gaps).area < 0.5 * gpc.area: continue     # only over a street or a passage
         L.building(gpc, 'strip', 'mixed', fl); L.d['buildings'][-1].update(z0=7.2, z1=top, upper='bridge')
     for piece in polys(band.simplify(0.5)):
@@ -217,26 +260,110 @@ for q in []:
 # ------------------------------------------------------------------------------------------------ the triangle: courtyard blocks
 res_st = [(ln, w) for nm, kind, w, ln, hp in cross_lines] + [(p, 12) for p in par]
 res_blocks = blocks_between(RES.buffer(-3, join_style=2), [(l, w + 6) for l, w in res_st], min_area=1500)
-garden_done = 0
-for i, q in enumerate(sorted(res_blocks, key=lambda q: (round(q.centroid.y / 50), q.centroid.x))):
-    near_park = q.distance(loopS) < 30
-    # every fourth block (from the west): a public garden / play ground instead of buildings (≥ 10 % of the zone open to all)
-    if (i % 4 == 2 and q.area > 6000) or q.area < 2500:
-        L.open(q.buffer(-2, join_style=2), 'garden' if q.area >= 2500 else 'play', 'Neighbourhood garden'); garden_done += q.area
-        L.trees(scatter_trees(q.buffer(-6), 55, (3.0, 4.4), seed=i))
-        continue
-    # big blocks are split in two by a lane so that no block is longer than about 130 m
-    a = axis_of(q)
-    parts = [q]
-    if a.length > 150:
-        m = a.interpolate(0.5, normalized=True); ux = ((a.coords[1][0] - a.coords[0][0]) / a.length, (a.coords[1][1] - a.coords[0][1]) / a.length)
-        lane = LineString([(m.x - ux[1] * 300, m.y + ux[0] * 300), (m.x + ux[1] * 300, m.y - ux[0] * 300)])
-        parts = [g for g in polys(q.difference(lane.buffer(5, cap_style=2))) if g.area > 1200]
-        lc = clipl(lane, q)
-        if lc is not None: L.street(ext(LineString(lc.coords), 12), 'ped', 8, 'Lane')
-    for g in parts:
-        c = g.centroid; tgt = nearest_points(loopS, c)[0]
-        add_block(g, 3 if near_park else 5 if g.distance(loopN) < 40 else 4, (tgt.x, tgt.y), 'res', 'homes', 'courtyard')
+UP = (sw_edge.coords[1][0] - sw_edge.coords[0][0], sw_edge.coords[1][1] - sw_edge.coords[0][1]); _n = math.hypot(*UP); UP = (UP[0] / _n, UP[1] / _n)
+
+def chaikin_ring(pts, n=3):
+    for _ in range(n):
+        q = []
+        for a, b in zip(pts, pts[1:] + pts[:1]): q += [(0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]), (0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1])]
+        pts = q
+    return pts
+
+def edge_bars(q, depth=13.0, corner=14.0, split=85.0, gap=14.0, avoid=None):
+    """rectangular bars along the block's edges (longest first), ends square, corners left open; a long side is split in two
+    with a gap that leads into the garden; a bar that would leave the block or touch another one is shortened or dropped"""
+    inn = q.buffer(-1.0, join_style=2); cs = list(q.exterior.coords)
+    edges = sorted([(cs[k], cs[k + 1]) for k in range(len(cs) - 1)], key=lambda e: -math.dist(*e))
+    placed = []
+    for a, b in edges:
+        ln = math.dist(a, b)
+        if ln < 34: continue
+        u = ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln); nrm = (-u[1], u[0])
+        mid = ((a[0] + b[0]) / 2 + nrm[0], (a[1] + b[1]) / 2 + nrm[1])
+        if not q.contains(Point(mid)): nrm = (u[1], -u[0])
+        span = ln - 2 * corner; nb = max(1, math.ceil((span + gap) / (78 + gap))); lb = (span - (nb - 1) * gap) / nb
+        segs = [(corner + k * (lb + gap), corner + k * (lb + gap) + lb) for k in range(nb)]     # bars of at most ~78 m, 14 m gaps into the garden
+        for s0, s1 in segs:
+            for _ in range(12):
+                if s1 - s0 < 24: break
+                P0 = (a[0] + u[0] * s0 + nrm[0] * 1.5, a[1] + u[1] * s0 + nrm[1] * 1.5); P1 = (a[0] + u[0] * s1 + nrm[0] * 1.5, a[1] + u[1] * s1 + nrm[1] * 1.5)
+                r = Polygon([P0, P1, (P1[0] + nrm[0] * depth, P1[1] + nrm[1] * depth), (P0[0] + nrm[0] * depth, P0[1] + nrm[1] * depth)])
+                bad0 = not inn.contains(Point(P0[0] + nrm[0] * depth, P0[1] + nrm[1] * depth)) or not inn.buffer(0.5).contains(Point(P0))
+                bad1 = not inn.contains(Point(P1[0] + nrm[0] * depth, P1[1] + nrm[1] * depth)) or not inn.buffer(0.5).contains(Point(P1))
+                clash = [g for g in placed if g.distance(r) < 12]
+                if not bad0 and not bad1 and not clash and inn.buffer(0.5).contains(r): placed.append(r); break
+                if clash:                                        # shorten the end that is near the other bar
+                    c0 = min(g.distance(Point(P0)) for g in clash); c1 = min(g.distance(Point(P1)) for g in clash)
+                    bad0, bad1 = (True, False) if c0 < c1 else (False, True)
+                if bad0: s0 += 5
+                if bad1 or not bad0: s1 -= 5
+    return placed
+
+def garden(g, seed, public=False, bars=()):
+    """the garden inside a block, after the owner's examples: lawn, a winding walk with paths from the gaps between the buildings,
+    a playground, an oval meadow, private gardens along the flats, tree groups"""
+    rg = __import__('random').Random(seed)
+    if g.is_empty or g.area < 400: return
+    L.open(g, 'lawn', 'Public garden' if public else 'Shared garden')
+    priv = []
+    if not public:
+        for b in bars:                                      # private gardens: a 5 m strip in front of each block's garden side
+            strip = b.buffer(5.5, cap_style=2, join_style=2).difference(b.buffer(0.3)).intersection(g)
+            for q in polys(strip):
+                if q.area > 120: priv.append(q); L.open(q, 'allotment', 'Private gardens')
+    inner = g.difference(unary_union(priv).buffer(1) if priv else Point(0, 0)).buffer(-7, join_style=2)
+    if inner.is_empty: return
+    inner = max(polys(inner), key=lambda q: q.area)
+    loop = None
+    if inner.area > 700:
+        pts = chaikin_ring(list(inner.simplify(2).exterior.coords)[:-1], 3); loop = LineString(pts + pts[:1])
+        L.path(loop, 'walk', 2.6)
+    c = inner.representative_point()
+    # paths from the gaps of the block to the loop
+    if loop is not None:
+        for b in polys(g.exterior.buffer(0.1)):
+            pass
+        cs = list(g.exterior.coords)
+        for k in range(len(cs) - 1):
+            mpt = Point((cs[k][0] + cs[k + 1][0]) / 2, (cs[k][1] + cs[k + 1][1]) / 2)
+            if bars and min(bb.distance(mpt) for bb in bars) < 4: continue
+            t = nearest_points(loop, mpt)[0]
+            if mpt.distance(t) > 4: L.path(LineString([(mpt.x, mpt.y), (t.x, t.y)]), 'walk', 2.4)
+    # playground: a rounded place; meadow: an oval
+    play = c.buffer(min(11, math.sqrt(inner.area) * 0.16)).intersection(inner.buffer(-3))
+    if not play.is_empty and play.area > 60: L.open(play, 'play', 'Playground')
+    rest = inner.buffer(-3).difference(play.buffer(6) if not play.is_empty else Point(0, 0))
+    if not rest.is_empty and rest.area > 600:
+        r2 = max(polys(rest), key=lambda q: q.area); c2 = r2.representative_point(); a = math.sqrt(r2.area) * 0.22
+        ov = affinity.rotate(affinity.scale(c2.buffer(a), 1.6, 0.8), math.degrees(math.atan2(UP[1], UP[0])) + rg.uniform(-15, 15)).intersection(r2.buffer(-2))
+        if not ov.is_empty and ov.area > 80: L.open(ov, 'meadow', 'Meadow')
+    avoid = unary_union(([loop.buffer(3)] if loop is not None else []) + ([play.buffer(2)] if not play.is_empty else []) + [b.buffer(4) for b in bars])
+    L.trees(scatter_trees(g.buffer(-2).difference(avoid), 70 if public else 45, (2.8, 4.6), seed=seed, min_d=6))
+
+garden_done = 0; order = sorted(res_blocks, key=lambda q: (round(q.centroid.y / 50), q.centroid.x))
+for i, q in enumerate(order):
+    rr = q.minimum_rotated_rectangle; fill = q.area / rr.area
+    public = (q.area < 2600) or (fill < 0.62 and q.area < 7000) or (i % 5 == 3 and q.area > 6000)
+    if public:                                               # the left-over triangles along the road and one block in five: public gardens
+        garden(q.buffer(-2, join_style=2), 100 + i, public=True); garden_done += q.area; continue
+    fl = 3 if q.distance(loopS) < 30 else 5 if q.distance(loopN) < 40 else 4
+    bars = edge_bars(q.buffer(-3, join_style=2))
+    if len(bars) == 2 and fill > 0.85:                       # a U: a head building on the north-east side joins the two, the court opens
+        qq = q.buffer(-3, join_style=2); cs = list(qq.exterior.coords)   # to the south-west (the sun, the park)
+        e = max(((cs[k], cs[k + 1]) for k in range(len(cs) - 1)), key=lambda e: -((e[0][0] + e[1][0]) * D_[0] + (e[0][1] + e[1][1]) * D_[1]))
+        a_, b_ = e; ln = math.dist(a_, b_); u = ((b_[0] - a_[0]) / ln, (b_[1] - a_[1]) / ln); nrm = (-u[1], u[0])
+        if not qq.contains(Point((a_[0] + b_[0]) / 2 + nrm[0] * 3, (a_[1] + b_[1]) / 2 + nrm[1] * 3)): nrm = (u[1], -u[0])
+        pr = [((x - a_[0]) * u[0] + (y - a_[1]) * u[1]) for bb in bars for x, y in bb.exterior.coords]
+        s0, s1 = min(pr), max(pr)
+        P = lambda s_, d_: (a_[0] + u[0] * s_ + nrm[0] * d_, a_[1] + u[1] * s_ + nrm[1] * d_)
+        head = Polygon([P(s0, 1.5), P(s1, 1.5), P(s1, 15.0), P(s0, 15.0)])
+        if qq.buffer(0.5).contains(head) and all(head.distance(bb) < 1.0 for bb in bars):
+            u_ = unary_union([head] + [bb.buffer(0.01) for bb in bars]).buffer(0.3, join_style=2).buffer(-0.3, join_style=2)
+            if u_.geom_type == 'Polygon' and not u_.interiors: bars = [u_]
+    if not bars:
+        garden(q.buffer(-2, join_style=2), 100 + i, public=True); garden_done += q.area; continue
+    for k, b in enumerate(bars): L.building(b, 'res', 'homes', fl if k % 3 else max(3, fl - 1) if fl > 3 else fl)
+    garden(q.buffer(-3, join_style=2).difference(unary_union(bars).buffer(2, join_style=2)), 100 + i, bars=bars)
 
 # ------------------------------------------------------------------------------------------------ the park
 def bankpiece(d, s0=0, s1=None):
@@ -279,7 +406,7 @@ for ln in passes:
     b = min([b] if b.geom_type == 'Point' else list(b.geoms), key=lambda q: q.distance(a))
     if a.distance(b) < 5 or a.distance(b) > 170: continue
     seg = LineString([(a.x, a.y), (b.x, b.y)]); L.street(ext(seg, 3), 'ped', 10, 'Passage to the park')
-    e = seg.intersection(PARK.exterior); e = e if e.geom_type == 'Point' else (list(e.geoms)[0] if not e.is_empty else b)
+    e = seg.intersection(PARK.boundary); e = e if e.geom_type == 'Point' else (list(e.geoms)[0] if not e.is_empty else b)
     L.entrance((e.x, e.y), 'ped', 'the river park (promenade)')
 # the café in the park's new west tip (owner: "with a small café"), a terrace beside it
 _tp = PARK.intersection(TIPG).difference(RIVER.buffer(30)).difference(unary_union(run + cyc + prom).buffer(5))
@@ -294,7 +421,7 @@ L.trees(scatter_trees(PARK.buffer(-3).difference(tracks).difference(RIVER.buffer
 sc = SCHOOL
 # owner's green mark: the school building follows the strokes (north side, west side, a short base and a small wing on the yard)
 plot = sc.buffer(-2, join_style=2)
-sch = max(polys(LineString(SCHOOL_LINE).buffer(6.5, cap_style=2, join_style=2).intersection(plot)), key=lambda g: g.area)
+sch = max(polys(Polygon(SCHOOL_SHAPE).buffer(0).intersection(sc.buffer(-0.5, join_style=2))), key=lambda g: g.area)     # the owner's drawing (second round)
 L.building(sch, 'school', 'school', 2)
 rest = max(polys(plot.difference(sch.buffer(3))), key=lambda g: g.area); c = rest.centroid
 r = rest.minimum_rotated_rectangle; cs = list(r.exterior.coords); e = max(((cs[i], cs[i + 1]) for i in range(4)), key=lambda e: math.dist(*e))
@@ -327,7 +454,7 @@ for b_ in L.d['buildings']:
 L.d['buildings'] = _keep
 # keep trees off buildings
 bu = unary_union([Polygon(b['poly']) for b in L.d['buildings']]).buffer(2)
-L.d['trees'] = [t for t in L.d['trees'] if not bu.contains(Point(t[0], t[1]))][:3900]
+L.d['trees'] = [t for t in L.d['trees'] if not bu.contains(Point(t[0], t[1])) and not GABIA_CUT.buffer(2).contains(Point(t[0], t[1]))][:5200]
 _rg = lambda q: [[round(x, 1), round(y, 1)] for x, y in q.exterior.coords]
 L.d['zones'] = {k: (_rg(v) if v.geom_type == 'Polygon' else [_rg(q) for q in polys(v)]) for k, v in ZONE.items()}   # a list of rings when in pieces
 
@@ -344,7 +471,7 @@ def gfa(z, flats=True):
 shops = sum(g.area for b_, g in B_ if b_['use'] == 'mixed' and not b_.get('z0')); fl_s, fl_r = gfa('strip'), gfa('res'); sch = sum(g.area * b_['floors'] for b_, g in B_ if b_['use'] == 'school')
 dw = lambda v: v * 0.85 / 90.0
 runm = sum(LineString(p_['line']).length for p_ in L.d['park']['paths'] if p_['kind'] == 'run'); cycm = sum(LineString(p_['line']).length for p_ in L.d['park']['paths'] if p_['kind'] == 'cycle')
-gard = sum(Polygon(o['poly']).area for o in L.d['open'] if o['kind'] in ('garden', 'play'))
+gard = sum(Polygon(o['poly']).area for o in L.d['open'] if o.get('name') == 'Public garden')
 n100 = lambda v: '{:,}'.format(int(round(v / 100.0)) * 100); n10 = lambda v: '{:,}'.format(int(round(v / 10.0)) * 10)
 km = lambda v: ('%.1f' % (v / 1000.0))
 def pt_on(name):
@@ -356,7 +483,7 @@ br = LineString(L.d['park']['bridges'][-1]['line']).centroid
 runl = max([LineString(p_['line']) for p_ in L.d['park']['paths'] if p_['kind'] == 'run'], key=lambda l: l.length)
 pk_b = min([g for b_, g in B_ if b_['zone'] == 'strip' and g.distance(PARK) < 30], key=lambda g: g.centroid.distance(Point(442000, 4109800))).centroid
 rd_b = min([g for b_, g in B_ if b_['zone'] == 'strip' and g.distance(GABIA) < 40], key=lambda g: g.centroid.distance(Point(442150, 4110470))).centroid
-res_c = [Polygon(o['poly']).centroid for o in L.d['open'] if o['kind'] == 'courtyard' and RES.contains(Polygon(o['poly']).centroid)]
+res_c = [Polygon(o['poly']).centroid for o in L.d['open'] if o['kind'] == 'lawn' and o.get('name') == 'Shared garden' and RES.contains(Polygon(o['poly']).centroid)]
 res_c = min(res_c, key=lambda c: c.distance(Point(442150, 4110150)))
 sch_c = SCHOOL.centroid
 def P(p): return [round(p.x if hasattr(p, 'x') else p[0], 1), round(p.y if hasattr(p, 'y') else p[1], 1)]
@@ -372,9 +499,9 @@ L.d['story'] = dict(
     labels=[dict(anchor=P(sch_c), z=8, title='SCHOOL · 2 FLOORS', sub='plot %s m²' % n100(area_of('school')), lift=430),
             dict(anchor=P(Polygon(L.d['cafes'][0]['poly']).centroid), z=4, title='PARK CAFÉ', sub='the west tip, part of the park', lift=-520),
             dict(anchor=P(rd_b), z=20, title='SHOPS + FLATS · 5 FLOORS', sub='one building over the streets and passages', lift=520),
-            dict(anchor=P(pk_b), z=17, title='SHOPS + FLATS · 4 FLOORS', sub='on the park, passages underneath', lift=-700),
+            dict(anchor=P(pk_b), z=17, title='SHOPS + FLATS · 4 FLOORS', sub='on the park, passages underneath', lift=-640, dx=260),
             dict(anchor=P(res_c), z=14, title='APARTMENT BLOCKS · 3–5 FLOORS', sub='%s m²' % n100(area_of('res')), lift=560),
-            dict(anchor=P(runl.interpolate(0.55, normalized=True)), z=0, title='RIVER PARK', sub='%s m² · run %s km · cycle %s km' % (n100(area_of('park')), km(runm), km(cycm)), lift=-560),
+            dict(anchor=P(runl.interpolate(0.30, normalized=True)), z=0, title='RIVER PARK', sub='%s m² · run %s km · cycle %s km' % (n100(area_of('park')), km(runm), km(cycm)), lift=-560),
             dict(anchor=RB, z=0, title='ROUNDABOUT + ROAD ON THE WEST BANK', sub='moved from the park side (proposal)', lift=-760)],
     key=[('box', 'salmon', 'Shops + flats  %s m²' % n100(area_of('strip'))), ('box', 'beige', 'Homes  %s m²' % n100(area_of('res'))),
          ('box', (217, 223, 199), 'River park  %s m²' % n100(area_of('park'))), ('box', (220, 214, 190), 'School plot  %s m²' % n100(area_of('school')))],
