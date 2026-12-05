@@ -19,8 +19,8 @@ WHITE = (255, 255, 255)
 LINE = R['line']                      # fine lines: outlines, floors, window bays, the ground line
 FIG = R['water_d']                    # people, bicycles, cars, benches: one dark colour
 LW, LF = 1.5, 1.05                    # line weights at final size: outline / fine
-HP = 40.0                             # the height of a standing adult
-FH, GF, ROOF = 33.0, 49.0, 7.0        # a floor of flats, a shop floor, the green roof strip
+HP = 46.0                             # the height of a standing adult
+FH, GF, ROOF = 33.0, 56.0, 7.0        # a floor of flats, a shop floor, the green roof strip
 SOIL = 5.0                            # the flat strip of surface colour under the ground line
 TREE, TREE_B = mix(R['sage'], R['roof'], 0.42), mix(R['sage'], WHITE, 0.30)      # a tree's head: in front / behind
 STEM = mix(R['roof_d'], R['line'], 0.40)
@@ -91,6 +91,20 @@ class Pen:
         while t < L - 0.5:
             e = min(L, t + on); self.line([(a[0] + ux * t, a[1] + uy * t), (a[0] + ux * e, a[1] + uy * e)], col, w); t += on + off
 
+    def dashes(self, pts, col, w=LF, on=4.0, off=3.0):
+        """a dashed line along a curve"""
+        acc = 0.0; draw = True; cur = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            L = math.dist(a, b); t = 0.0
+            while L - t > 1e-9:
+                lim = on if draw else off; step = min(L - t, lim - acc); t += step; acc += step
+                q = (a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L)
+                if draw: cur.append(q)
+                if acc >= lim - 1e-9:
+                    if draw and len(cur) > 1: self.line(cur, col, w)
+                    draw = not draw; acc = 0.0; cur = [q]
+        if draw and len(cur) > 1: self.line(cur, col, w)
+
     def bar(self, a, b, ra, rb, fill):
         """a limb: a round bar from a (radius ra) to b (radius rb)"""
         A, B = self.p(a), self.p(b); ra *= self.s; rb *= self.s; c = self.c(fill)
@@ -134,37 +148,37 @@ def _T(x, y, H, d=1, a=0.0):
 # ------------------------------------------------------------------------------------------------ people
 # joints in body heights: x forward, y up from the sole (seated: from the seat). legs: (knee, ankle, toe) · arms: (elbow, hand)
 POSES = {
-    'walk': dict(hip=(0, .52), neck=(.02, .74), sho=(.02, .76), head=(.04, .915),
-                 legs=[((.105, .29), (.19, .045), (.26, .022)), ((-.075, .29), (-.20, .085), (-.155, .022))],
-                 arms=[((.085, .615), (.165, .50)), ((-.055, .61), (-.125, .485))]),
-    'stand': dict(hip=(0, .52), neck=(.0, .74), sho=(.0, .76), head=(.01, .915),
-                  legs=[((.03, .28), (.035, .04), (.10, .022)), ((-.03, .28), (-.045, .04), (.02, .022))],
-                  arms=[((.03, .61), (.06, .47)), ((-.035, .61), (-.03, .46))]),
-    'run': dict(hip=(0, .50), neck=(.10, .705), sho=(.105, .725), head=(.175, .87),
-                legs=[((.215, .41), (.165, .175), (.245, .14)), ((-.125, .31), (-.275, .10), (-.245, .022))],
-                arms=[((.205, .61), (.305, .695)), ((-.045, .655), (-.125, .535))]),
-    'sit': dict(hip=(0, .055), neck=(-.03, .265), sho=(-.03, .29), head=(-.015, .455),
-                legs=[((.235, .07), (.25, -.21), (.325, -.235)), ((.22, .06), (.285, -.20), (.36, -.235))],
-                arms=[((.045, .16), (.165, .12))]),
+    'walk': dict(hip=(0, .52), neck=(.02, .74), sho=(.02, .765), head=(.04, .912),
+                 legs=[((.105, .29), (.19, .05), (.265, .024)), ((-.07, .29), (-.20, .09), (-.15, .024))],
+                 arms=[((.09, .61), (.175, .50)), ((-.06, .605), (-.135, .48))]),
+    'stand': dict(hip=(0, .52), neck=(.0, .74), sho=(.0, .765), head=(.01, .912),
+                  legs=[((.03, .28), (.035, .045), (.105, .024)), ((-.03, .28), (-.045, .045), (.025, .024))],
+                  arms=[((.035, .61), (.065, .47)), ((-.04, .61), (-.035, .46))]),
+    'run': dict(hip=(0, .52), neck=(.095, .73), sho=(.10, .75), head=(.17, .885),
+                legs=[((.225, .455), (.155, .24), (.225, .20)), ((-.13, .335), (-.275, .125), (-.25, .026))],
+                arms=[((.205, .615), (.30, .71)), ((-.065, .655), (-.165, .555))]),
+    'sit': dict(hip=(0, .055), neck=(-.03, .27), sho=(-.03, .295), head=(-.015, .46),
+                legs=[((.235, .07), (.25, -.20), (.325, -.235)), ((.22, .06), (.285, -.195), (.36, -.235))],
+                arms=[((.045, .165), (.165, .125))]),
     'sit_back': dict(hip=(0, .055), neck=(-.075, .26), sho=(-.075, .285), head=(-.085, .45),
-                     legs=[((.235, .07), (.27, -.20), (.345, -.235)), ((.22, .06), (.31, -.185), (.385, -.225))],
+                     legs=[((.235, .07), (.27, -.195), (.345, -.235)), ((.22, .06), (.31, -.185), (.385, -.228))],
                      arms=[((-.15, .16), (-.17, .02)), ((.03, .165), (.15, .12))]),
     'sit_point': dict(hip=(0, .055), neck=(-.02, .27), sho=(-.02, .295), head=(.0, .46),
-                      legs=[((.235, .07), (.25, -.21), (.325, -.235)), ((.22, .06), (.285, -.20), (.36, -.235))],
+                      legs=[((.235, .07), (.25, -.20), (.325, -.235)), ((.22, .06), (.285, -.195), (.36, -.235))],
                       arms=[((.13, .31), (.275, .375)), ((.04, .165), (.16, .12))]),
     'play': dict(hip=(0, .50), neck=(.04, .715), sho=(.04, .735), head=(.07, .885),
-                 legs=[((.17, .365), (.275, .17), (.35, .20)), ((-.06, .27), (-.135, .05), (-.07, .022))],
+                 legs=[((.17, .365), (.275, .17), (.35, .20)), ((-.06, .27), (-.135, .05), (-.07, .024))],
                  arms=[((.155, .70), (.26, .78)), ((-.085, .66), (-.19, .73))]),
-    'shoot': dict(hip=(0, .51), neck=(.015, .725), sho=(.015, .745), head=(.0, .895),
-                  legs=[((.055, .28), (.02, .05), (.09, .022)), ((-.04, .28), (-.085, .05), (-.015, .022))],
-                  arms=[((.10, .87), (.12, 1.02)), ((.06, .88), (.07, 1.03))]),
+    'shoot': dict(hip=(0, .51), neck=(.015, .725), sho=(.015, .745), head=(-.005, .895),
+                  legs=[((.055, .28), (.02, .05), (.09, .024)), ((-.04, .28), (-.085, .05), (-.015, .024))],
+                  arms=[((.13, .85), (.17, 1.0)), ((.09, .87), (.115, 1.02))]),
     'cheer': dict(hip=(0, .51), neck=(.0, .725), sho=(.0, .745), head=(.0, .895),
-                  legs=[((.06, .27), (.09, .04), (.15, .022)), ((-.05, .27), (-.09, .04), (-.03, .022))],
+                  legs=[((.06, .27), (.09, .04), (.15, .024)), ((-.05, .27), (-.09, .04), (-.03, .024))],
                   arms=[((.12, .83), (.20, .97)), ((-.12, .83), (-.20, .97))]),
 }
 
 
-def person(pen, x, y, pose='walk', H=HP, d=1, a=0.0, hr=.085, k=1.0, col=FIG):
+def person(pen, x, y, pose='walk', H=HP, d=1, a=0.0, hr=.088, k=1.0, col=FIG):
     """a small solid figure; (x, y) = the point on the ground under the hips (seated: on the seat)"""
     J = POSES[pose] if isinstance(pose, str) else pose; T = _T(x, y, H, d, a)
     b = lambda p, q, r0, r1: pen.bar(T(p), T(q), r0 * H * k, r1 * H * k, col)
@@ -180,19 +194,19 @@ def child(pen, x, y, pose='play', d=1, H=HP * .74): return person(pen, x, y, pos
 
 def cyclist(pen, x, y, H=HP, d=1, a=0.0, col=FIG):
     """two wheels, a frame, a rider bent over the bars; (x, y) = the ground between the wheels"""
-    T = _T(x, y, H, d, a); rw = .19; Rr, Fr = (-.285, rw), (.285, rw)
-    BB, S, Ht, Hb = (-.02, .175), (-.115, .50), (.175, .505), (.19, .445)
-    for hub in (Rr, Fr): pen.ring(T(hub), rw * H - 0.8, col, 1.6); pen.disc(T(hub), 1.1, col)
+    T = _T(x, y, H, d, a); rw = .205; Rr, Fr = (-.31, rw), (.31, rw)
+    BB, S, Ht, Hb = (-.03, .185), (-.135, .53), (.20, .535), (.215, .47)
+    for hub in (Rr, Fr): pen.ring(T(hub), rw * H - 0.8, col, 1.6); pen.disc(T(hub), 1.15, col)
     ln = lambda *q, w=1.45: pen.line([T(v) for v in q], col, w)
-    ln(Rr, BB, S, Ht); ln(BB, Hb); ln(Rr, S); ln(Ht, Hb, Fr); ln(Ht, (.17, .565), (.225, .575), w=1.6)
-    pen.bar(T((-.165, .525)), T((-.07, .525)), .017 * H, .017 * H, col)                       # the saddle
-    ln(BB, (-.035, .085)); ln((-.07, .08), (.0, .08), w=1.7)                                    # a crank and a pedal
-    J = dict(hip=(-.105, .565), neck=(.065, .76), sho=(.08, .775), head=(.165, .88),
-             legs=[((.015, .375), (-.04, .125), (.03, .10)), ((.09, .455), (.04, .255), (.105, .24))], arms=[((.165, .67), (.22, .585))])
+    ln(Rr, BB, S, Ht); ln(BB, Hb); ln(Rr, S); ln(Ht, Hb, Fr); ln(Ht, (.195, .605), (.25, .615), w=1.6)
+    pen.bar(T((-.185, .555)), T((-.085, .555)), .017 * H, .017 * H, col)                       # the saddle
+    ln(BB, (-.045, .095)); ln((-.08, .09), (.01, .09), w=1.7)                                   # a crank and a pedal
+    J = dict(hip=(-.125, .60), neck=(.06, .79), sho=(.075, .805), head=(.165, .905),
+             legs=[((.0, .40), (-.05, .135), (.025, .11)), ((.085, .49), (.04, .285), (.11, .27))], arms=[((.17, .705), (.245, .625))])
     person(pen, x, y, J, H, d, a, col=col)
 
 
-def car(pen, x, y, L=80.0, d=1, col=FIG):
+def car(pen, x, y, L=84.0, d=1, col=FIG):
     """a small car from the side; (x, y) = the ground under its middle"""
     T = lambda q: (x + d * (q[0] - .5) * L, y - q[1] * L)
     body = [(.02, .085), (.0, .14), (.0, .235), (.03, .285), (.075, .30), (.15, .405), (.215, .425), (.50, .425), (.565, .41), (.70, .295),
@@ -228,15 +242,15 @@ def parasol(pen, x, y, H=HP, col=None, pole=FIG):
 
 
 # ------------------------------------------------------------------------------------------------ green, sun, water, ground
-def tree(pen, x, y, h=112.0, r=27.0, back=False):
+def tree(pen, x, y, h=116.0, r=31.0, back=False):
     """a round head on a thin stem; the stem forks inside the head"""
     cy = y - h + r; col = TREE_B if back else TREE; st = mix(STEM, WHITE, 0.35) if back else STEM
     pen.disc((x, cy), r, col)
-    pen.line([(x, y), (x, cy + r * .02)], st, 1.6)
-    pen.line([(x, cy + r * .52), (x - r * .36, cy + r * .10)], st, 1.25); pen.line([(x, cy + r * .30), (x + r * .30, cy - r * .08)], st, 1.25)
+    pen.line([(x, y), (x, cy - r * .05)], st, 1.6)
+    pen.line([(x, cy + r * .50), (x - r * .36, cy + r * .08)], st, 1.25); pen.line([(x, cy + r * .24), (x + r * .32, cy - r * .16)], st, 1.25)
 
 
-def sun(pen, x, y, r=9.5):
+def sun(pen, x, y, r=10.0):
     """a small orange disc with thin dashed rays"""
     for i in range(8):
         a = math.radians(22.5 + i * 45); r0 = r + 4.5; r1 = r * (3.3 if i % 2 == 0 else 2.6)
@@ -264,9 +278,13 @@ def ground(pen, x0, x1, y, strips=()):
     pen.line([(x0, y), (x1, y)], LINE, LW)
 
 
-def band(pen, pts, col, shift=(SOIL, SOIL)):
-    """a flat strip of surface colour under a stepped or sloping profile"""
-    pen.poly(list(pts) + [(q[0] + shift[0], q[1] + shift[1]) for q in reversed(pts)], col)
+def bank(pen, xt, xw, y, yw, x_end, col=None):
+    """a river bank in section: the ground line from x_end to the top of the slope xt, down to the water's edge (xw, yw); a strip of grass under it"""
+    col = GRASS if col is None else col; s = 1 if xw > xt else -1
+    k = SOIL * math.hypot(xw - xt, yw - y) / abs(xw - xt)                                        # the strip's thickness measured upright on the slope
+    pen.poly([(x_end, y), (xt, y), (xw, yw), (xw - s * k * abs(xw - xt) / (yw - y) * 0 - s * 0, yw), (xw - s * (k / (yw - y)) * abs(xw - xt), yw),
+              (xt - s * 0, y + min(SOIL, k)), (x_end, y + SOIL)], col)
+    pen.line([(x_end, y), (xt, y), (xw, yw)], LINE, LW)
 
 
 # ------------------------------------------------------------------------------------------------ buildings
@@ -295,12 +313,12 @@ def front(pen, x0, x1, y, floors, shop=False, bays=None, balc=(), door=None, roo
     return top - (ROOF if roof else 0)
 
 
-def shop_window(pen, x0, x1, y, h=34.0, awning=True, door=None):
+def shop_window(pen, x0, x1, y, h=39.0, awning=True, door=None):
     """a shop window in an orange ground floor, an awning over it"""
-    pen.rect(x0, y - h - 5, x1, y - 5 if door is None else y, fill=SHOPW)
-    if door is not None: pen.line([(door, y - h - 5), (door, y)], LINE, LF, cap=False)
+    pen.rect(x0, y - h - 6, x1, y - 6 if door is None else y, fill=SHOPW)
+    if door is not None: pen.line([(door, y - h - 6), (door, y)], LINE, LF, cap=False)
     if awning:
-        a0, a1, ty, by = x0 - 3, x1 + 3, y - h - 9, y - h + 2; n = max(3, int(round((a1 - a0) / 7.5)))
+        a0, a1, ty, by = x0 - 3, x1 + 3, y - h - 10, y - h + 2; n = max(3, int(round((a1 - a0) / 7.5)))
         pts = [(a0 + 2.5, ty), (a1 - 2.5, ty)]
         for i in range(n * 6 + 1):
             t = i / (n * 6); pts.append((a1 - (a1 - a0) * t, by + 2.6 * abs(math.sin(math.pi * n * t))))
@@ -309,75 +327,72 @@ def shop_window(pen, x0, x1, y, h=34.0, awning=True, door=None):
 
 # ------------------------------------------------------------------------------------------------ the eight pictures
 def _tracks(p):
-    yg, yw = 180.0, 197.0
+    yg, yw = 167.0, 186.0
     # the river, low, at the left
-    p.poly([(12, yw)] + _smooth([(118, yw), (112, 207), (92, 215), (58, 220), (12, 221)], 2, closed=False)[0:] + [(12, 221)], R['water'])
-    waves(p, 24, 62, 204); waves(p, 54, 98, 211, wl=17)
+    p.poly([(12, yw)] + _smooth([(114, yw), (104, 195), (86, 205), (56, 211), (12, 213)], 2, closed=False) + [(12, 213)], R['water'])
+    waves(p, 22, 60, 194); waves(p, 48, 92, 201, wl=17)
     # the bank and the strips of surface: grass · the running track · the row of trees · the cycle track
-    band(p, [(119, yw), (140, yg), (144, yg)], GRASS, (2.5, SOIL))
-    ground(p, 140, 388, yg, [(140, 146, GRASS), (146, 216, RUN), (216, 272, GRASS), (272, 378, CYCLE), (378, 388, GRASS)])
-    p.line([(119, yw), (140, yg), (388, yg)], LINE, LW)
-    reeds(p, 111, yw + 1, 5, 25, 15, seed=3, lean=-.12)
-    tree(p, 232, yg, 98, 23, back=True); tree(p, 252, yg, 120, 28)
-    person(p, 180, yg - .8, 'run', d=1)
-    cyclist(p, 326, yg - .8, d=-1)
+    ground(p, 136, 390, yg, [(136, 142, GRASS), (142, 214, RUN), (214, 272, GRASS), (272, 382, CYCLE), (382, 390, GRASS)])
+    bank(p, 136, 114, yg, yw, 390)
+    reeds(p, 106, yw + 1, 5, 26, 15, seed=3, lean=-.12)
+    tree(p, 221, yg, 106, 27, back=True); tree(p, 248, yg, 132, 34)
+    person(p, 176, yg - .8, 'run', d=1)
+    cyclist(p, 328, yg - .8, d=-1)
 
 
 def _seats(p):
-    yw = 195.0
+    yw, yb = 192.0, 184.0
     # the far bank: fields in stripes of crops, a low sun over them
-    x0, x1, yb = 14.0, 116.0, 186.0; n = 48
-    hill = [(x0 + (x1 - x0) * i / n, yb - 26 * math.sin(math.pi * i / n) ** .62) for i in range(n + 1)]
-    mask = p.layer(); mask.poly(hill, WHITE); lay = p.layer(); vp = (60, 128)
+    x0, x1 = 14.0, 116.0; n = 48
+    hill = [(x0 + (x1 - x0) * i / n, yb - 21 * math.sin(math.pi * i / n) ** .5) for i in range(n + 1)]
+    mask = p.layer(); mask.poly(hill, WHITE); lay = p.layer(); vp = (78, 70)
     cols = [R['sage'], R['beige_d'], R['sage_l'], mix(R['khaki'], R['beige'], .45), R['sage'], R['beige_d'], R['sage_l'], R['beige_d'], R['sage']]
     for i, c in enumerate(cols):
-        a = x0 - 30 + (x1 - x0 + 60) * i / len(cols); b = x0 - 30 + (x1 - x0 + 60) * (i + 1) / len(cols)
+        a = x0 - 22 + (x1 - x0 + 40) * i / len(cols); b = x0 - 22 + (x1 - x0 + 40) * (i + 1) / len(cols)
         lay.poly([(a, yb + 3), (b, yb + 3), vp], c)
     p.paste(lay, mask)
-    sun(p, 60, 112)
-    p.poly([(112, yb), (122, yw), (232, yw)] + _smooth([(232, yw), (226, 204), (204, 215), (166, 221), (136, 214), (122, yw)], 2, closed=False), R['water'])
-    p.poly(_smooth([(122, yw), (232, yw), (226, 204), (204, 215), (166, 221), (136, 214)], 2), R['water'])
-    p.rect(122, yw, 232, yw + 4, fill=R['water'])
-    waves(p, 140, 180, 203); waves(p, 168, 214, 209, wl=17)
-    p.line([(12, yb), (112, yb), (122, yw)], LINE, LW)
-    reeds(p, 121, yw, 4, 19, 10, seed=5, lean=.1)
+    sun(p, 58, 100)
+    p.poly([(124, yw)] + _smooth([(226, yw), (222, 201), (200, 212), (166, 217), (138, 211), (124, yw)], 2, closed=False), R['water'])
+    waves(p, 140, 180, 200); waves(p, 166, 212, 206, wl=17)
+    bank(p, 114, 124, yb, yw, 12, col=WHITE)
+    reeds(p, 123, yw, 4, 20, 10, seed=5, lean=.1)
     # the timber terrace stepping down to the water
-    st = [(204, 189), (238, 189), (238, 178.5), (274, 178.5), (274, 168), (310, 168), (310, 157.5), (390, 157.5)]
-    p.line([(209, 189), (209, 206)], LINE, LF); p.line([(231, 189), (231, 203)], LINE, LF)
-    band(p, st, RUN); p.line(st, LINE, LW)
-    tree(p, 356, 157.5, 112, 27)
-    s = bench(p, 338, 156.8, d=-1); person(p, s[0], s[1], 'sit_back', d=-1)
-    person(p, 290, 167.2, 'sit_point', d=-1)
-    person(p, 253, 177.7, 'sit', d=-1)
+    st = [(198, 186), (232, 186), (232, 174), (272, 174), (272, 162), (312, 162), (312, 150), (390, 150)]
+    p.line([(204, 186), (204, 203)], LINE, LF); p.line([(226, 186), (226, 200)], LINE, LF)
+    p.poly(st + [(q[0] + SOIL, q[1] + SOIL) for q in reversed(st)], RUN); p.line(st, LINE, LW)
+    tree(p, 356, 150, 114, 31)
+    s = bench(p, 334, 149.2, d=-1); person(p, s[0], s[1], 'sit_back', d=-1)
+    person(p, 292, 161.2, 'sit_point', d=-1)
+    person(p, 252, 173.2, 'sit', d=-1)
 
 
 def _shops(p):
-    yg = 210.0; x0, x1 = 96.0, 296.0
-    tree(p, 52, yg, 112, 27)
+    yg = 212.0; x0, x1 = 92.0, 292.0
+    tree(p, 50, yg, 114, 31)
     front(p, x0, x1, yg, 5, shop=True, bays=8, balc={(1, 1), (2, 1), (3, 1), (4, 1), (1, 6), (2, 6), (3, 6), (4, 6)})
-    shop_window(p, 106, 166, yg); shop_window(p, 178, 198, yg, awning=False, door=188); shop_window(p, 210, 286, yg)
-    ground(p, 14, 388, yg, [(14, 388, PAVE)])
-    person(p, 136, yg - .8, 'walk', d=1)
-    cx = 343.0; parasol(p, cx, yg - .8); table(p, cx, yg - .8)
+    shop_window(p, 102, 164, yg); shop_window(p, 176, 198, yg, awning=False, door=187); shop_window(p, 210, 282, yg)
+    ground(p, 12, 390, yg, [(12, 390, PAVE)])
+    person(p, 133, yg - .8, 'walk', d=1)
+    cx = 342.0; parasol(p, cx, yg - .8); table(p, cx, yg - .8)
     for d in (1, -1):
-        s = bench(p, cx - d * 23, yg - .8, d=d, light=True); person(p, s[0], s[1], 'sit', d=d)
+        s = bench(p, cx - d * .58 * HP, yg - .8, d=d, light=True); person(p, s[0], s[1], 'sit', d=d)
 
 
 def _homes(p):
     yg = 208.0
-    tree(p, 200, yg, 92, 21, back=True)
-    for x0, x1, b in ((14, 102, 2), (298, 386, 0)):
+    tree(p, 200, yg, 98, 25, back=True)
+    for x0, x1, b in ((12, 98, 2), (302, 388, 0)):
         front(p, x0, x1, yg, 4, bays=3, balc={(1, b), (2, b), (3, b)}, door=1)
-    ground(p, 10, 390, yg, [(102, 298, GRASS)])
-    tree(p, 136, yg, 118, 28); tree(p, 268, yg, 104, 25)
-    s = bench(p, 172, yg - .8, d=1); person(p, s[0], s[1], 'sit', d=1)
-    child(p, 240, yg - .8, 'play', d=-1); p.disc((218, yg - 4.6), 3.6, R['red'])
+    ground(p, 8, 392, yg, [(98, 302, GRASS)])
+    tree(p, 140, yg, 124, 33); tree(p, 264, yg, 112, 30)
+    s = bench(p, 178, yg - .8, d=1); person(p, s[0], s[1], 'sit', d=1)
+    child(p, 246, yg - .8, 'play', d=-1); p.disc((222, yg - 4.8), 3.8, R['red'])
 
 
 def _school(p):
-    yb = 170.0
+    yb = 152.0
     # the court: a flat ground seen from above, its lines in white
-    q = [(126, 181), (372, 181), (390, 221), (106, 221)]
+    q = [(112, 168), (364, 168), (390, 221), (84, 221)]
     M = lambda u, v: ((1 - u) * (1 - v) * q[0][0] + u * (1 - v) * q[1][0] + u * v * q[2][0] + (1 - u) * v * q[3][0],
                       (1 - u) * (1 - v) * q[0][1] + u * (1 - v) * q[1][1] + u * v * q[2][1] + (1 - u) * v * q[3][1])
     p.poly(q, RUN)
@@ -387,91 +402,95 @@ def _school(p):
     wl([(.74 - .075 * math.sin(math.radians(t)), .5 - .20 * math.cos(math.radians(t))) for t in range(0, 181, 10)])
     wl([(.96 - .46 * math.sin(math.radians(t)), .5 - .38 * math.cos(math.radians(t))) for t in range(0, 181, 6)])
     # the school: deep red, two floors, ribbon windows, a small flag
-    x0, x1, top = 24.0, 236.0, yb - 2 * 37
+    x0, x1, fh = 22.0, 226.0, 40.0; top = yb - 2 * fh; glass = mix(WHITE, R['salmon'], .35)
     p.rect(x0, top, x1, yb, fill=R['red'])
     for f in range(2):
-        y1 = yb - f * 37 - 9; p.rect(x0 + 9, y1 - 17, x1 - 9, y1, fill=mix(WHITE, R['salmon'], .35))
-        for i in range(1, 12): xx = x0 + 9 + (x1 - x0 - 18) * i / 12; p.line([(xx, y1 - 17), (xx, y1)], R['red'], LF, cap=False)
-    p.rect(118, yb - 28, 142, yb, fill=R['red']); p.rect(121, yb - 25, 139, yb, fill=mix(WHITE, R['salmon'], .35)); p.line([(130, yb - 25), (130, yb)], R['red'], LF, cap=False)
+        y1 = yb - f * fh - 10; p.rect(x0 + 9, y1 - 18, x1 - 9, y1, fill=glass)
+        for i in range(1, 12): xx = x0 + 9 + (x1 - x0 - 18) * i / 12; p.line([(xx, y1 - 18), (xx, y1)], R['red'], LF, cap=False)
+    xm = (x0 + x1) / 2
+    p.rect(xm - 13, yb - 31, xm + 13, yb, fill=R['red']); p.rect(xm - 10, yb - 28, xm + 10, yb, fill=glass); p.line([(xm, yb - 28), (xm, yb)], R['red'], LF, cap=False)
     p.rect(x0, top, x1, yb, line=LINE, w=LW)
-    p.line([(54, top), (54, top - 38)], LINE, 1.3); p.poly([(55, top - 38), (74, top - 32.5), (55, top - 27)], R['orange'])
-    ground(p, 12, 330, yb)
-    tree(p, 286, yb, 108, 26)
+    p.line([(50, top), (50, top - 42)], LINE, 1.3); p.poly([(51, top - 42), (72, top - 36), (51, top - 30)], R['orange'])
+    ground(p, 12, 336, yb)
+    tree(p, 290, yb, 112, 31)
     # the hoop
-    hx, hy = 362.0, 199.0
-    p.line([(hx, hy), (hx, hy - 62), (hx - 7, hy - 70)], FIG, 2.0); p.line([(hx - 8, hy - 60), (hx - 8, hy - 82)], FIG, 2.6)
-    p.line([(hx - 9, hy - 66), (hx - 21, hy - 66)], R['orange'], 1.6)
-    for t in (0, .5, 1): p.line([(hx - 10 - 10 * t, hy - 66), (hx - 12 - 6 * t, hy - 57)], FIG, 0.8)
+    hx, hy = 368.0, 197.0
+    p.line([(hx, hy), (hx, hy - 68), (hx - 8, hy - 77)], FIG, 2.1); p.line([(hx - 9, hy - 66), (hx - 9, hy - 90)], FIG, 2.8)
+    p.line([(hx - 10, hy - 72), (hx - 23, hy - 72)], R['orange'], 1.7)
+    for t in (0, .5, 1): p.line([(hx - 11 - 11 * t, hy - 72), (hx - 13.5 - 6.5 * t, hy - 62)], FIG, 0.85)
     # children in the yard
-    child(p, 262, 204, 'shoot', d=1); p.disc((300, 122), 4.2, R['orange'])
-    arc = [(271 + (341 - 271) * t, 173 - 62 * t + 0 - 150 * t * (1 - t) * .9 + 14 * t) for t in [i / 20 for i in range(21)]]
-    for a, b in zip(arc[1:-1:2], arc[2::2]): pass
-    child(p, 196, 210, 'play', d=1); child(p, 150, 201, 'cheer', d=1)
+    T = child(p, 284, 205, 'shoot', d=1)
+    bx, by = T((.19, 1.12)); ex, ey = hx - 16.5, hy - 74
+    arc = [(bx + (ex - bx) * t, by + (ey - by) * t - 46 * 4 * t * (1 - t) * .5) for t in [i / 30 for i in range(31)]]
+    p.dashes(arc[2:-1], R['orange'], 1.1, 3.6, 3.0); p.disc(arc[13], 4.3, R['orange'])
+    child(p, 212, 212, 'play', d=1); child(p, 150, 203, 'cheer', d=1)
 
 
 def _entrances(p):
-    grey = mix(LINE, WHITE, .45)
-    ys0, ys1 = 96.0, 138.0; xr0, xr1 = 176.0, 228.0
+    grey = mix(LINE, WHITE, .42); land = R['sage_l']
+    ys0, ys1 = 88.0, 142.0; xr0, xr1 = 174.0, 226.0; flip = lambda y: 230 - y
     p.rect(12, ys0, 388, ys1, fill=R['beige'])
     p.rect(xr0, 8, xr1, 222, fill=ROAD)
-    for a, b in ((12, ys0 - 6), (ys1 + 6, 218)): p.dash(((xr0 + xr1) / 2, a), ((xr0 + xr1) / 2, b), WHITE, 1.6, 8, 6)
-    for i in range(5): xx = xr0 + 4.7 + i * 9.4; p.rect(xx, ys0 + 3, xx + 5, ys1 - 3, fill=WHITE)
-    # the low white houses of Los Llanos
-    hs = [(30, 58, 62, 88), (68, 62, 96, 88), (102, 56, 134, 88), (140, 64, 166, 88), (44, 26, 72, 50), (80, 30, 112, 54), (120, 28, 150, 50)]
-    for x0, y0, x1, y1 in hs + [(a, 234 - d, c, 234 - b) for a, b, c, d in hs]:
-        p.rect(x0, y0, x1, y1, fill=WHITE, line=grey, w=LF)
-        if x1 - x0 > y1 - y0: p.line([(x0 + 5, (y0 + y1) / 2), (x1 - 5, (y0 + y1) / 2)], grey, LF);
-        else: p.line([((x0 + x1) / 2, y0 + 5), ((x0 + x1) / 2, y1 - 5)], grey, LF)
+    for a, b in ((13, ys0 - 7), (ys1 + 7, 217)): p.dash(((xr0 + xr1) / 2, a), ((xr0 + xr1) / 2, b), WHITE, 1.6, 8, 6)
+    for i in range(5): xx = xr0 + 4.7 + i * 9.4; p.rect(xx, ys0 + 4, xx + 5, ys1 - 4, fill=WHITE)
+    # the low white houses of Los Llanos, on their plots
+    hs = [(30, 50, 60, 74), (68, 54, 94, 74), (102, 48, 132, 74), (138, 56, 158, 74), (36, 26, 64, 43), (74, 28, 106, 46), (114, 26, 146, 41)]
+    for f in (lambda y: y, flip):
+        p.rect(22, f(20), 164, f(80), fill=land)
+        for x0, ya, x1, yb_ in hs:
+            y0, y1 = sorted((f(ya), f(yb_))); p.rect(x0, y0, x1, y1, fill=WHITE, line=grey, w=LF); k = min(x1 - x0, y1 - y0) / 2
+            if x1 - x0 >= y1 - y0: rg = [(x0 + k, (y0 + y1) / 2), (x1 - k, (y0 + y1) / 2)]
+            else: rg = [((x0 + x1) / 2, y0 + k), ((x0 + x1) / 2, y1 - k)]
+            p.line(rg, grey, LF * .9)
+            for cx_, cy_ in ((x0, y0), (x0, y1)): p.line([(cx_, cy_), rg[0]], grey, LF * .9)
+            for cx_, cy_ in ((x1, y0), (x1, y1)): p.line([(cx_, cy_), rg[1]], grey, LF * .9)
     # the new blocks: green roofs, shared gardens between them
-    for m in (0, 1):
-        f = (lambda y: y) if m == 0 else (lambda y: 234 - y)
-        p.rect(248, f(44), 360, f(66), fill=R['sage_l'])
-        for tx in (270, 304, 338): p.disc((tx, f(55)), 6.5, TREE)
-        for x0, y0, x1, y1 in ((246, 26, 362, 44), (240, 66, 372, 88)):
-            ya, yb_ = sorted((f(y0), f(y1))); p.rect(x0, ya, x1, yb_, fill=WHITE); p.rect(x0 + 3, ya + 3, x1 - 3, yb_ - 3, fill=R['roof']); p.rect(x0, ya, x1, yb_, line=LINE, w=LF)
+    for f in (lambda y: y, flip):
+        p.rect(236, f(20), 378, f(80), fill=land)
+        for tx in (268, 307, 346): p.disc((tx, f(49)), 6.5, TREE)
+        for x0, ya, x1, yb_ in ((248, 24, 366, 40), (242, 58, 372, 76)):
+            y0, y1 = sorted((f(ya), f(yb_))); p.rect(x0, y0, x1, y1, fill=WHITE); p.rect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, fill=R['roof']); p.rect(x0, y0, x1, y1, line=LINE, w=LF)
     # soft arrows in and out along the street
     ar = mix(R['teal'], R['water'], .22)
-    def arrow(xa, xb, y, w=8.0, hl=13.0, hw=8.5):
+    def arrow(xa, xb, y, w=9.0, hl=14.0, hw=9.5):
         s = 1 if xb > xa else -1
         p.poly([(xa, y - w / 2), (xb - s * hl, y - w / 2), (xb - s * hl, y - hw), (xb, y), (xb - s * hl, y + hw), (xb - s * hl, y + w / 2), (xa, y + w / 2)], ar)
-    arrow(20, 168, 108); arrow(236, 382, 108); arrow(382, 236, 127); arrow(168, 20, 127)
-    person(p, 92, 135, 'walk', d=1); cyclist(p, 306, 135, d=-1)
+    arrow(22, 166, 104); arrow(234, 380, 104); arrow(380, 234, 127); arrow(166, 22, 127)
+    person(p, 96, 138, 'walk', d=1); cyclist(p, 306, 138, d=-1)
 
 
 def _bridges(p):
-    yg, yw = 172.0, 191.0
-    tree(p, 70, yg, 96, 22, back=True); tree(p, 330, yg, 100, 23, back=True)
-    p.poly(_smooth([(106, yw), (294, yw), (286, 203), (250, 216), (200, 220), (150, 216), (114, 203)], 2), R['water'])
-    p.rect(110, yw, 290, yw + 5, fill=R['water'])
-    waves(p, 134, 186, 201); waves(p, 196, 262, 208, wl=17)
-    for s, xs in ((1, (12, 92, 112)), (-1, (388, 308, 288))):
-        band(p, [(xs[0], yg), (xs[1], yg), (xs[2], yw)], GRASS, (0, SOIL)); p.line([(xs[0], yg), (xs[1], yg), (xs[2], yw)], LINE, LW)
-    reeds(p, 114, yw + 1, 4, 20, 11, seed=7, lean=.1); reeds(p, 287, yw + 1, 5, 23, 13, seed=11, lean=-.12)
+    yg, yw = 166.0, 186.0
+    tree(p, 74, yg, 100, 25, back=True); tree(p, 326, yg, 104, 26, back=True)
+    p.poly(_smooth([(104, yw), (296, yw), (289, 198), (252, 211), (200, 215), (148, 211), (111, 198)], 2), R['water']); p.rect(108, yw, 292, yw + 5, fill=R['water'])
+    waves(p, 132, 184, 196); waves(p, 194, 262, 203, wl=17)
+    bank(p, 84, 104, yg, yw, 12); bank(p, 316, 296, yg, yw, 388)
+    reeds(p, 109, yw + 1, 4, 21, 11, seed=7, lean=.1); reeds(p, 290, yw + 1, 5, 24, 13, seed=11, lean=-.12)
     # the footbridge: a light deck arching from bank to bank, a thin railing
-    xa, xb, rise = 78.0, 322.0, 25.0
-    yd = lambda x: yg - 1 - rise * (1 - ((x - (xa + xb) / 2) / ((xb - xa) / 2)) ** 2)
-    sl = lambda x: math.atan(rise * 2 * (x - (xa + xb) / 2) / ((xb - xa) / 2) ** 2 * -1) * -1
-    xs = [xa + (xb - xa) * i / 60 for i in range(61)]
+    xa, xb, rise = 58.0, 342.0, 31.0; xm, hf = (xa + xb) / 2, (xb - xa) / 2
+    yd = lambda x: yg - .8 - rise * (1 - ((x - xm) / hf) ** 2)
+    sl = lambda x: -math.atan(2 * rise * (x - xm) / hf ** 2)
+    xs = [xa + (xb - xa) * i / 72 for i in range(73)]
     p.poly([(x, yd(x)) for x in xs] + [(x, yd(x) + 4.6) for x in reversed(xs)], WHITE)
     p.line([(x, yd(x)) for x in xs], LINE, LW); p.line([(x, yd(x) + 4.6) for x in xs], LINE, LF)
     person(p, 158, yd(158) - .8, 'walk', d=1)
-    cyclist(p, 238, yd(238) - .8, d=1, a=-math.atan(2 * rise * (238 - (xa + xb) / 2) / ((xb - xa) / 2) ** 2))
-    p.line([(x, yd(x) - 12.5) for x in xs], LINE, LF)
-    for i in range(0, 61, 4): p.line([(xs[i], yd(xs[i]) - 12.5), (xs[i], yd(xs[i]))], LINE, 0.8, cap=False)
-    tree(p, 40, yg, 114, 27); tree(p, 358, yg, 112, 26)
+    cyclist(p, 246, yd(246) - .8, d=1, a=sl(246))
+    p.line([(x, yd(x) - 14) for x in xs], LINE, LF)
+    for i in range(0, 73, 4): p.line([(xs[i], yd(xs[i]) - 14), (xs[i], yd(xs[i]))], LINE, 0.8, cap=False)
+    tree(p, 42, yg, 126, 32); tree(p, 358, yg, 120, 31)
 
 
 def _avenue(p):
-    yg = 208.0
-    tree(p, 104, yg, 112, 26); tree(p, 300, yg, 112, 26)
-    front(p, 12, 60, yg, 4, shop=True, bays=2, balc={(2, 1)})
-    shop_window(p, 19, 53, yg)
-    front(p, 340, 388, yg, 4, bays=2, balc={(1, 0), (3, 0)}, door=1)
-    ground(p, 8, 392, yg, [(60, 124, PAVE), (124, 174, CYCLE), (174, 280, ROAD), (280, 340, PAVE)])
-    person(p, 80, yg - .8, 'walk', d=1)
-    cyclist(p, 149, yg - .8, d=1)
-    car(p, 228, yg - .8, d=-1)
-    person(p, 322, yg - .8, 'walk', d=-1)
+    yg = 206.0
+    tree(p, 104, yg, 118, 31); tree(p, 306, yg, 118, 31)
+    front(p, 12, 58, yg, 4, shop=True, bays=2, balc={(2, 1)})
+    shop_window(p, 19, 51, yg)
+    front(p, 342, 388, yg, 4, bays=2, balc={(1, 0), (3, 0)}, door=1)
+    ground(p, 8, 392, yg, [(58, 126, PAVE), (126, 184, CYCLE), (184, 292, ROAD), (292, 342, PAVE)])
+    person(p, 78, yg - .8, 'walk', d=1)
+    cyclist(p, 155, yg - .8, d=1)
+    car(p, 238, yg - .8, d=-1)
+    person(p, 324, yg - .8, 'walk', d=-1)
 
 
 _DRAW = {'tracks': _tracks, 'seats': _seats, 'shops': _shops, 'homes': _homes, 'school': _school, 'entrances': _entrances,
