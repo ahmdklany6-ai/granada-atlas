@@ -102,11 +102,20 @@ def tiles(kind):                                        # OSM tiles in data/vec 
 import shapely
 def shapely_tf(g): return shapely.transform(g, lambda a: __import__('numpy').column_stack(T4.transform(a[:, 0], a[:, 1])))
 
-LAYERS = []
+Image.MAX_IMAGE_PIXELS = None
+from psd_tools import PSDImage
+from psd_tools.api.layers import PixelLayer
+from psd_tools.constants import Compression
+PSD = PSDImage.new('RGB', (W, H), color=(255, 255, 255))
+FLAT = Image.new('RGBA', (W, H), (255, 255, 255, 255))
+def add_layer(name, im, visible=True):                 # into the PSD at once (compressed), then the image can go
+    bb = im.getbbox(); print('layer', name, bb, flush=True)
+    im.save(os.path.join(OUTD, 'layers_png', name.split(' (')[0].replace(' ', '_').replace('+', 'and') + '.png'), compress_level=6)
+    if not bb: return
+    FLAT.alpha_composite(im)
+    lay = PixelLayer.frompil(im.crop(bb), PSD, name, bb[1], bb[0], Compression.RLE); lay.visible = visible; PSD.append(lay)
 def done(name, lay, visible=True):
-    im = lay.image(); bb = im.getbbox()
-    im.save(os.path.join(OUTD, 'layers_png', name.replace(' ', '_').replace('+', 'and') + '.png'), optimize=False, compress_level=6)
-    LAYERS.append((name, im, bb, visible)); print('layer', name, bb)
+    add_layer(name, lay.image(), visible); lay.parts = []
 
 # ---- 00 fields
 lu = tiles('landuse')
@@ -242,20 +251,11 @@ for nm, p in names:
     if not FR.contains(p): continue
     x, y = P(p.x, p.y); t = ' '.join(nm.upper()) if nm != 'ARMILLA AIR BASE' else ' '.join(nm)
     d.text((x, y), t, font=f, fill=(90, 90, 88, 255), anchor='mm', stroke_width=int(5 * K), stroke_fill=(255, 255, 255, 220))
-LAYERS.append(('11 Town names', L11, L11.getbbox(), True)); L11.save(os.path.join(OUTD, 'layers_png', '11_Town_names.png'))
+add_layer('11 Town names', L11); del L11
 
 # ---- the PSD (bottom first) and a flat preview
-from psd_tools import PSDImage
-from psd_tools.api.layers import PixelLayer
-from psd_tools.constants import Compression
-psd = PSDImage.new('RGB', (W, H), color=(255, 255, 255))
-flat = Image.new('RGBA', (W, H), (255, 255, 255, 255))
-for name, im, bb, vis in LAYERS:
-    if not bb: continue
-    crop = im.crop(bb); flat.alpha_composite(im)
-    lay = PixelLayer.frompil(crop, psd, name, bb[1], bb[0], Compression.RLE); lay.visible = vis; psd.append(lay)
-psd.save(os.path.join(OUTD, 'armilla_base_and_towns_1-2500_layers.psd'))
-flat = flat.convert('RGB'); flat.info['dpi'] = (DPI, DPI)
+PSD.save(os.path.join(OUTD, 'armilla_base_and_towns_1-2500_layers.psd')); print('psd saved', flush=True)
+flat = FLAT.convert('RGB'); del FLAT
 flat.save(os.path.join(OUTD, 'armilla_base_and_towns_1-2500_flat.jpg'), quality=90, dpi=(DPI, DPI))
 flat.resize((W // 6, H // 6), Image.LANCZOS).save(os.path.join(OUTD, 'preview_small.jpg'), quality=88)
 open(os.path.join(OUTD, 'README.txt'), 'w').write(
