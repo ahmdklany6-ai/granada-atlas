@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from scipy import ndimage
 from shapely.geometry import shape, LineString, Point, Polygon, MultiPolygon, box
-from shapely.ops import unary_union, linemerge
+from shapely.ops import unary_union, linemerge, nearest_points
 from shapely import contains_xy
 from pyproj import Transformer
 
@@ -31,17 +31,18 @@ def F(sz, w='r'):
     return ImageFont.load_default()
 
 # ---------------------------------------------------------------- one colour key for every alternative
-KEY = {  # id: (label, fill rgb)
-    'housing':  ('Housing (incl. affordable homes)', (242, 214, 128)),
-    'mixed':    ('Mixed use: shops on the ground floor, homes above', (214, 118, 102)),
-    'civic':    ('Shared public facilities: education, health, culture, sport', (154, 128, 190)),
-    'square':   ('Civic square', (233, 222, 200)),
-    'work':     ('Employment, offices + municipal services', (120, 160, 188)),
-    'agri':     ('Agriculture + food production', (196, 205, 140)),
-    'park':     ('Parks + green spaces', (156, 190, 120)),
-    'river':    ('Linear river park (common to all alternatives)', (120, 168, 104)),
+KEY = {  # id: (label, fill rgb) — the masterplan sheet (alt_masterplan.py) reads the same colours
+    'housing':  ('Housing (incl. affordable homes)', (244, 216, 180)),
+    'mixed':    ('Mixed use: shops on the ground floor, homes above', (233, 164, 128)),
+    'civic':    ('Shared public facilities: education, health, culture, sport', (240, 190, 197)),
+    'square':   ('Civic square', (214, 124, 136)),
+    'work':     ('Employment, offices + municipal services', (176, 206, 226)),
+    'agri':     ('Agriculture + food production', (206, 204, 160)),
+    'park':     ('Parks + green spaces', (152, 172, 108)),
+    'river':    ('Linear river park (common to all alternatives)', (112, 142, 70)),
     'buffer':   ('Buffer to the base: open, noise-tolerant uses', None),   # hatched
 }
+KEY_HATCH, KEY_STREETS, RIVER_BLUE, NAVY, CIVIC_INK, METRO_C = (140, 164, 100), (206, 206, 206), (52, 132, 204), (30, 60, 150), (132, 46, 66), (172, 84, 82)
 RED, INK, INK2, BLUE = (153, 43, 42), (41, 16, 12), (95, 85, 80), (37, 99, 214)
 ROAD, PATH = (70, 66, 64), (60, 120, 60)
 
@@ -70,11 +71,23 @@ A = ALTS[ALT]
 # ---------------------------------------------------------------- geometry
 g = json.load(open(SCHEME)); P = shape(g['west']).buffer(0); EAST = shape(g['east']); BND = shape(g['boundary'])
 BASE = unary_union([P, EAST]).buffer(0.5).buffer(-0.5)
-NW, NE = np.array([441488.0, 4110347.0]), np.array([443222.17, 4110735.96])   # north edge (fence road) ends
+# The line between the planning area and the base that stays is PARALLEL TO THE RUNWAY (owner, Dec 2026). The line traced
+# from the owner's map (5.5 deg from grid north) is turned about its midpoint onto the runway's direction (2.3 deg):
+# the planning area keeps its size, the north end moves about 54 m west and the south end about 68 m east.
+_T0 = Transformer.from_crs(4326, 25830, always_xy=True)
+RWY_AXIS = [np.array(_T0.transform(-3.635537, 37.139086)), np.array(_T0.transform(-3.636024, 37.127378))]   # thresholds, RD 118/2019 art. 3
+_rd = (RWY_AXIS[1] - RWY_AXIS[0]) / np.linalg.norm(RWY_AXIS[1] - RWY_AXIS[0]); _mid = np.array(BND.interpolate(0.5, normalized=True).coords[0])
+_cut = LineString([tuple(_mid - 5000 * _rd), tuple(_mid + 5000 * _rd)]).intersection(BASE)
+BND_OWNER, BND = BND, max(getattr(_cut, 'geoms', [_cut]), key=lambda l: l.length)
+_n = np.array([_rd[1], -_rd[0]]); _n = _n if (np.array(P.centroid.coords[0]) - _mid) @ _n > 0 else -_n          # towards the planning area
+_west = Polygon([tuple(_mid - 5000 * _rd), tuple(_mid + 5000 * _rd), tuple(_mid + 5000 * _rd + 6000 * _n), tuple(_mid - 5000 * _rd + 6000 * _n)])
+P, EAST = BASE.intersection(_west).buffer(0), BASE.difference(_west).buffer(0)
+RWY_DIST = float(abs((_mid - RWY_AXIS[0]) @ _n))                  # from the runway axis to the new boundary (m), the same all along
+NW, NE = np.array([441488.0, 4110347.0]), np.array([443222.17, 4110735.96])   # north edge (fence road) ends on the owner's map
 eu = (NE - NW) / np.linalg.norm(NE - NW); ev = np.array([eu[1], -eu[0]])        # along the edge / into the site
 uv = lambda q: ((np.array(q) - NW) @ eu, (np.array(q) - NW) @ ev)
 xy = lambda u, v: tuple(NW + u * eu + v * ev)
-north_edge = LineString([NW, NE])
+north_edge = LineString([NW, max(BND.coords, key=lambda c: c[1])])              # up to the corner of the new boundary
 edge = P.exterior
 river_edge = edge.difference(north_edge.buffer(12)).difference(BND.buffer(12))
 river_edge = max(getattr(river_edge, 'geoms', [river_edge]), key=lambda l: l.length)
@@ -115,20 +128,20 @@ ENDS_XY = {441594: 4110395, 441800: 4110428, 441971: 4110481, 442111: 4110508, 4
 AVENUES = {441971, 442590}               # continue the two tertiary roads
 SPINE = 442314                           # this one becomes a green link to the river
 LONG = 2600
-roads, main_lines, main_roads = [], [], []
+roads, main_lines, main_roads, road_axes = [], [], [], []       # road_axes: (axis, width m, kind) for alt_masterplan.py
 for x in ENDS:
     u, _ = uv((x, ENDS_XY[x]))
     ln = LineString([xy(u, -10), xy(u, LONG)])
     if x == SPINE: spine_line = ln; continue
     w = 24 if x in AVENUES else 15
-    roads.append(ln.buffer(w / 2, cap_style=2))
+    roads.append(ln.buffer(w / 2, cap_style=2)); road_axes.append((ln, w, 'avenue' if x in AVENUES else 'local'))
     if x in AVENUES: main_lines.append(ln); main_roads.append(roads[-1])
 CROSS = [A['mixed_v'], 220, 360, 520, 665, 810, 955, 1100, 1245, 1390, 1535, 1680]
 BOULEVARD = 520
 for v in CROSS:
     ln = LineString([xy(-400, v), xy(LONG, v)])
     w = 30 if v == BOULEVARD else 14
-    roads.append(ln.buffer(w / 2, cap_style=2))
+    roads.append(ln.buffer(w / 2, cap_style=2)); road_axes.append((ln, w, 'boulevard' if v == BOULEVARD else 'local'))
     if v == BOULEVARD: main_lines.append(ln); main_roads.append(roads[-1])
 # service road along the inner edge of the buffer: fence road (north) to the Alhendin road (south tip)
 def inside_offset(ln, d):
@@ -140,7 +153,54 @@ def ext(ln, k=400):
     c = list(ln.coords); a, b = np.array(c[0]), np.array(c[-1]); t = (b - a) / np.linalg.norm(b - a)
     return LineString([tuple(a - k * t), tuple(b + k * t)])
 service = ext(inside_offset(BND, BUF_W + 10))
-roads.append(service.buffer(10, cap_style=2)); main_lines.append(service); main_roads.append(roads[-1])
+roads.append(service.buffer(10, cap_style=2)); main_lines.append(service); main_roads.append(roads[-1]); road_axes.append((service, 20, 'service'))
+# Train line (owner's sketch, Dec 2026: "like the dotted blue line"): along the north edge, with a branch that turns south just
+# inside the new base boundary and then follows the river out to the south-east (that part: the owner's traced line, +-15 m).
+# Inside the planning area the street on the north edge is widened by a reserve for the track; west of the river and east of
+# the new boundary the line stays on the existing road (no demolition in Las Gabias, no land of the base that stays).
+# Schematic: no stations are fixed yet.
+RAIL_V, RAIL_T, RAIL_W, ROAD_V = 7.0, 36.0, 12.0, -13.0             # m inside the north edge · m inside the base boundary · reserve width · the road's axis
+rail_strip = LineString([xy(0, RAIL_V), xy(LONG, RAIL_V)]).buffer(RAIL_W / 2, cap_style=2)
+roads.append(rail_strip); main_roads.append(rail_strip)
+def smooth_open(c, n=3):
+    c = [tuple(q) for q in c]
+    for _ in range(n): c = [c[0]] + sum(([(0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]), (0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1])] for a, b in zip(c, c[1:])), []) + [c[-1]]
+    return c
+_uc = float(uv(max(BND.coords, key=lambda c: c[1]))[0])               # the corner of the new boundary on the north edge
+# East of the corner the same road carries the first stretch of the planned southern metro extension (OSM, data/vec/south_metro.json)
+# from today's terminus, Armilla station: the line joins it there instead of ending nowhere.
+_sm = json.load(open(os.path.join(ROOT, 'data/vec/south_metro.json')))['features']
+_tm = [_T0.transform(*q[:2]) for f in _sm if f['properties'].get('k') == 'track' for q in f['geometry']['coordinates']]
+_metro = [q for q in _tm if uv(q)[0] > _uc + 380 and abs(uv(q)[1]) < 30]            # station → the road north of the fence
+METRO_NOW = next(_T0.transform(*f['geometry']['coordinates'][:2]) for f in _sm if f['properties'].get('k') == 'station_now')
+rail_north = LineString(smooth_open([xy(u, v) for u, v in ((-1500, -22), (-420, -21), (-140, -17), (-85, -17), (-30, -9), (30, RAIL_V), (120, RAIL_V),
+    (_uc - 180, RAIL_V), (_uc - 120, RAIL_V), (_uc - 65, -6), (_uc - 12, ROAD_V), (_uc + 80, ROAD_V), (_uc + 300, ROAD_V))] + _metro[::-1]))
+_bn, _bs = (np.array(c) for c in sorted(BND.coords, key=lambda c: -c[1])); _td = (_bs - _bn) / np.linalg.norm(_bs - _bn)
+_tn = np.array([_td[1], -_td[0]]); _tn = _tn if P.contains(Point(*(_bn + 300 * _td + 30 * _tn))) else -_tn
+_o = NW + ROAD_V * ev; _a = _bn + RAIL_T * _tn
+_jn = _o + np.linalg.solve(np.array([[eu[0], -_td[0]], [eu[1], -_td[1]]]), _a - _o)[0] * eu            # the branch line produced to the road
+_P0, _P2 = np.array(xy(_uc - 6, ROAD_V)), _jn + 55 * _td                                                # the turn-out: from the east, into the branch
+_arc = [tuple((1 - t) ** 2 * _P0 + 2 * t * (1 - t) * _jn + t ** 2 * _P2) for t in np.linspace(0, 1, 11)]
+# South of the planning area the owner's traced line lies on the river itself for long stretches (a sketch, +-15 m): there
+# the track is drawn in the strip between the river and the fence of the base that stays, RAIL_F outside the fence. The gap
+# between the south tip of the base and the river is only about 21 m wide, so the track tapers from RAIL_T to RAIL_F before
+# the tip and turns round it on a RAIL_R curve (a light-rail radius: schematic, to be engineered).
+RAIL_F, RAIL_R = 12.0, 40.0
+_riv = unary_union([LineString(r) for w in json.load(open(A1F))['water'] if w['ww'] == 'river' for r in w['r'] if len(r) > 1])
+_off = EAST.buffer(-(RAIL_R - RAIL_F)).buffer(RAIL_R, 32).buffer(25, 32).buffer(-25, 32).exterior
+_s0 = _off.project(Point(*_bs)); _dir = 1 if _off.interpolate((_s0 + 150) % _off.length).x > _off.interpolate((_s0 - 150) % _off.length).x else -1
+_strip = []
+for _t in np.arange(-70, 1500, 6):
+    _q = _off.interpolate((_s0 + _dir * _t) % _off.length)
+    if _t > 60 and (_q.distance(_riv) > 75 or _q.y < 4108190): break
+    _ar, _af = nearest_points(_q, _riv)[1], nearest_points(_q, EAST.exterior)[1]; _w = _ar.distance(_af)
+    if _q.distance(_ar) < 9 and _w > 1:                               # where the strip narrows: 9 m from the river, or its middle
+        _k = max(0.5, 9 / _w) if _w >= 15 else 0.5; _q = Point(_ar.x + (_af.x - _ar.x) * _k, _ar.y + (_af.y - _ar.y) * _k)
+    _strip.append((_q.x, _q.y))
+_strip = [tuple(np.mean(_strip[i - 3:i + 4], axis=0)) if 30 <= i < len(_strip) - 3 else _strip[i] for i in range(len(_strip))]   # past the tip: eased
+_S = _a + (float(np.linalg.norm(_bs - _bn)) - 215) * _td
+_tail = [tuple(c) for c in g['train_branch']['coordinates'] if c[1] < 4108100]
+rail_branch = LineString(_arc[:-1] + smooth_open([_arc[-1], tuple(_S - 60 * _td), tuple(_S), _strip[0], _strip[1]]) + _strip[2:-1] + smooth_open([_strip[-1]] + _tail))
 spine = spine_line.buffer(32, cap_style=2)
 ROADS = unary_union(roads).intersection(dev.buffer(1)).buffer(0)
 blocks_src = dev.difference(ROADS).difference(spine).buffer(0)
@@ -248,9 +308,9 @@ for w in d['water']:
         L = LineString(r) if len(r) > 1 else None
         if L is None or not L.intersects(box(X0, Y0, X1, Y1)): continue
         pts = [tp(q) for q in r]
-        if w['ww'] in ('river', 'canal'): dr.line(pts, fill=(140, 178, 200), width=5)
+        if w['ww'] in ('river', 'canal'): dr.line(pts, fill=RIVER_BLUE, width=8, joint='curve')
         elif w['ww'] is None and len(r) > 3 and r[0] == r[-1]: dr.polygon(pts, fill=(176, 202, 216))
-        elif w['ww'] in ('stream',): dr.line(pts, fill=(160, 190, 206), width=3)
+        elif w['ww'] in ('stream',): dr.line(pts, fill=(150, 190, 222), width=3)
 # the air base that stays (east): quiet grey, red fence, runway axis between its thresholds (RD 118/2019 art. 3)
 fill(dr, EAST, (228, 226, 222, 255))
 T = Transformer.from_crs(4326, 25830, always_xy=True)
@@ -259,16 +319,16 @@ RWY = [T.transform(-3.635537, 37.139086), T.transform(-3.636024, 37.127378)]
 SITE = Image.new('RGBA', (MS, MS), (0, 0, 0, 0)); ds = ImageDraw.Draw(SITE, 'RGBA')
 fill(ds, P, (250, 249, 246, 255))
 # buffer: pale green with diagonal hatch
-fill(ds, buffer_zone, (226, 234, 214, 255))
+fill(ds, buffer_zone, (234, 239, 224, 255))
 hat = Image.new('L', (MS, MS), 0); dh = ImageDraw.Draw(hat)
 for k in range(-MS, MS, 16): dh.line([(k, MS), (k + MS, 0)], fill=255, width=3)
 bm = Image.new('L', (MS, MS), 0); fill(ImageDraw.Draw(bm), buffer_zone, 255)
-SITE.paste((120, 158, 96, 255), (0, 0), Image.fromarray(np.minimum(np.asarray(hat), np.asarray(bm))))
+SITE.paste(KEY_HATCH + (255,), (0, 0), Image.fromarray(np.minimum(np.asarray(hat), np.asarray(bm))))
 fill(ds, river_out, KEY['river'][1] + (255,))                     # river park between the fence and the river
 for k in ('river', 'park', 'housing', 'mixed', 'civic', 'square', 'work', 'agri'):
     if geo[k].is_empty: continue
     fill(ds, geo[k], KEY[k][1] + (255,))
-fill(ds, SCHOOL, KEY['civic'][1] + (255,), (70, 46, 112, 255), 6)
+fill(ds, SCHOOL, KEY['civic'][1] + (255,), CIVIC_INK + (255,), 6)
 # zone edges: thin white, one outline per piece
 for k in ('park', 'housing', 'mixed', 'civic', 'square', 'work'):
     for ext, holes in rings(geo[k]):
@@ -278,7 +338,7 @@ for w in d['water']:                                               # the river s
     if w['ww'] not in ('river', 'canal', 'stream'): continue
     for r in w['r']:
         if len(r) > 1 and LineString(r).intersects(river_all.buffer(10)):
-            dr.line([tp(q) for q in r], fill=(140, 178, 200), width=5 if w['ww'] != 'stream' else 3, joint='curve')
+            dr.line([tp(q) for q in r], fill=RIVER_BLUE if w['ww'] != 'stream' else (150, 190, 222), width=8 if w['ww'] != 'stream' else 3, joint='curve')
 # aeronautical height limit under 30 m over the site (RD 118/2019 surfaces, approximated): dotted outline
 e = json.load(open(os.path.join(ROOT, 'data/ex21/easements.json'))); EX0, EY0, EX1, EY1 = e['extent']
 ah = np.asarray(Image.open(os.path.join(ROOT, 'data/ex21/allowed_height.png')).convert('RGBA'))
@@ -317,6 +377,14 @@ rp_line = LineString(chaikin(list(rp_line.simplify(6).coords), 3)[1:-1]).interse
 dotted(rp_line, PATH)
 dotted(spine_line.intersection(P), PATH)
 dotted(inside_offset(BND, BUF_W * 0.5).intersection(P), PATH)
+# train line (owner's sketch): navy dots; the turn-out starts where it leaves the main line
+for ln in (rail_north, rail_branch):
+    for l in getattr(ln.intersection(box(X0, Y0, X1, Y1)), 'geoms', [ln.intersection(box(X0, Y0, X1, Y1))]):
+        for t in np.arange(8, l.length, 17.0):
+            q = l.interpolate(float(t)); x, y = tp((q.x, q.y))
+            if ln is rail_branch and q.distance(rail_north) < 12: continue
+            dr.ellipse((x - 9, y - 9, x + 9, y + 9), fill=(255, 255, 255)); dr.ellipse((x - 6, y - 6, x + 6, y + 6), fill=NAVY)
+x, y = tp(METRO_NOW); dr.ellipse((x - 15, y - 15, x + 15, y + 15), fill=(255, 255, 255), outline=NAVY, width=6)
 # base fence (red) + runway + planning boundary (blue, the owner's convention)
 for ext, _ in rings(EAST): dr.line(ext + [ext[0]], fill=RED, width=9, joint='curve')
 a, b = tp(RWY[0]), tp(RWY[1]); n = 22
@@ -336,20 +404,22 @@ lab((443650, 4109400), 'ARMILLA\nAIR BASE\n(stays active)', 40, 'b', RED, (232, 
 lab((RWY[1][0] + 95, RWY[1][1] + 60), 'runway', 26, 'm', (96, 92, 90), (232, 230, 226))
 lab((442350, 4111050), 'CHURRIANA DE LA VEGA', 42, 'b', (90, 80, 76), (246, 246, 244))
 lab((443900, 4111060), 'ARMILLA', 42, 'b', (90, 80, 76), (246, 246, 244))
+lab((METRO_NOW[0] - 10, METRO_NOW[1] - 62), 'Armilla station\n(metro today)', 24, 'b', NAVY)
 lab((441140, 4110150), 'LAS GABIAS', 42, 'b', (90, 80, 76), (246, 246, 244))
 lab((442560, 4107930), 'ALHENDÍN  ↓', 42, 'b', (90, 80, 76), (246, 246, 244))
 lab((444330, 4108450), 'OGÍJARES  →', 40, 'b', (90, 80, 76), (246, 246, 244))
-sc = SCHOOL.centroid; a0, a1 = tp((441205, 4110640)), tp((sc.x - 20, sc.y + 40)); dr.line([a0, a1], fill=(70, 46, 112), width=4); dr.ellipse((a1[0] - 7, a1[1] - 7, a1[0] + 7, a1[1] + 7), fill=(70, 46, 112))
-lab((441150, 4110690), 'NEW SCHOOL\nvacant plot today\n≈ %s m²' % format(round(SCHOOL.area, -3), ',.0f'), 28, 'B', (70, 46, 112))
+sc = SCHOOL.centroid; a0, a1 = tp((441205, 4110640)), tp((sc.x - 20, sc.y + 40)); dr.line([a0, a1], fill=CIVIC_INK, width=4); dr.ellipse((a1[0] - 7, a1[1] - 7, a1[0] + 7, a1[1] + 7), fill=CIVIC_INK)
+lab((441150, 4110690), 'NEW SCHOOL\nvacant plot today\n≈ %s m²' % format(round(SCHOOL.area, -3), ',.0f'), 28, 'B', CIVIC_INK)
 cc = unary_union([geo['civic'], geo['square']]).centroid
-lab((cc.x, cc.y + 20), 'SHARED CIVIC CENTRE', 38, 'B', (60, 40, 96))
-sq = geo['square'].representative_point(); lab((sq.x, sq.y), 'civic\nsquare', 26, 'b', (60, 40, 96))
+lab((cc.x, cc.y + 20), 'SHARED CIVIC CENTRE', 38, 'B', CIVIC_INK)
+sq = geo['square'].representative_point(); lab((sq.x, sq.y), 'civic\nsquare', 26, 'b', (96, 28, 44))
 wk = (OWg if not OWg.is_empty else geo['work']).representative_point(); lab((wk.x + 8, wk.y), 'EMPLOYMENT\n+ MUNICIPAL\nSERVICES', 26, 'B', (30, 62, 88))
-hs = geo['housing']; hp = max(getattr(hs, 'geoms', [hs]), key=lambda p: p.area).representative_point(); lab((hp.x, hp.y), 'HOUSING', 34, 'B', (110, 84, 20))
-mp = north_edge.interpolate(0.42, normalized=True); mv = xy(uv((mp.x, mp.y))[0], 38); lab(mv, 'MIXED-USE FRONT', 27, 'B', (120, 40, 30))
+hs = geo['housing']; hp = max(getattr(hs, 'geoms', [hs]), key=lambda p: p.area).representative_point(); lab((hp.x, hp.y), 'HOUSING', 34, 'B', (128, 84, 30))
+mp = north_edge.interpolate(0.42, normalized=True); mv = xy(uv((mp.x, mp.y))[0], 38); lab(mv, 'MIXED-USE FRONT', 27, 'B', (130, 56, 26))
 rp = river_edge.interpolate(0.52, normalized=True); lab((rp.x - 95, rp.y - 75), 'LINEAR RIVER PARK', 30, 'B', (52, 96, 44))
 sp_ = spine_line.interpolate(0.36, normalized=True); lab((sp_.x + 8, sp_.y), 'green\nlink', 26, 'b', (52, 96, 44))
-bz = BND.interpolate(0.55, normalized=True); lab((bz.x - 70, bz.y), 'BUFFER', 30, 'B', (60, 96, 50))
+bz = BND.interpolate(0.55, normalized=True); lab((bz.x - 86, bz.y), 'BUFFER', 30, 'B', (60, 96, 50))
+tl = north_edge.interpolate(0.63, normalized=True); lab(xy(uv((tl.x, tl.y))[0], -38), 'train', 26, 'b', NAVY)
 ly_, lx_ = ndimage.center_of_mass(low); lab((lx_ - 175, ly_ + 40), 'aircraft height\nlimit < 30 m\n(approach, runway 36)', 24, 'b', (130, 36, 34))
 lab((441640, 4110120), 'gate to\nthe river', 24, 'b', (52, 96, 44))
 # frame + north + scale on the map
@@ -374,31 +444,32 @@ for k, a in rows:
     if k == 'streets':
         D.line((px, y + 22, px + sw_, y + 22), fill=ROAD, width=6); D.line((px, y + 38, px + sw_, y + 38), fill=(255, 255, 255), width=1)
         D.rectangle((px, y + 4, px + sw_, y + 44), outline=(190, 186, 180), width=2)
-        name = 'Main roads (local streets are counted inside each zone)'
+        name = 'Main roads + train reserve (local streets inside each zone)'
     elif k == 'buffer':
-        D.rectangle((px, y + 4, px + sw_, y + 44), fill=(226, 234, 214), outline=(120, 158, 96), width=2)
-        for t_ in range(-44, sw_, 12): D.line((max(px, px + t_), y + 44 - max(0, -t_), min(px + sw_, px + t_ + 40), y + 4 + max(0, t_ + 40 - sw_)), fill=(120, 158, 96), width=3)
+        D.rectangle((px, y + 4, px + sw_, y + 44), fill=(234, 239, 224), outline=KEY_HATCH, width=2)
+        for t_ in range(-44, sw_, 12): D.line((max(px, px + t_), y + 44 - max(0, -t_), min(px + sw_, px + t_ + 40), y + 4 + max(0, t_ + 40 - sw_)), fill=KEY_HATCH, width=3)
         name = KEY[k][0]
     else:
         D.rectangle((px, y + 4, px + sw_, y + 44), fill=KEY[k][1], outline=(255, 255, 255)); name = KEY[k][0]
     D.text((px + sw_ + 26, y + 2), name, font=F(29), fill=INK)
     D.text((px + pw - 330, y + 2), '%.2f' % (a / 1e6), font=F(29, 'm'), fill=INK, anchor='ra')
-    D.text((px + pw, y + 2), '%d %%' % round(a / tot * 100), font=F(29, 'm'), fill=INK, anchor='ra'); y += 60
+    D.text((px + pw, y + 2), '%d %%' % round(a / tot * 100), font=F(29, 'm'), fill=INK, anchor='ra'); y += 55
 D.line((px, y + 4, px + pw, y + 4), fill=INK, width=2); y += 18
 D.text((px, y), 'Planning area (owner’s boundary)', font=F(30, 'b'), fill=INK)
 D.text((px + pw - 330, y), '%.2f' % (tot / 1e6), font=F(30, 'b'), fill=INK, anchor='ra'); D.text((px + pw, y), '100 %', font=F(30, 'b'), fill=INK, anchor='ra'); y += 58
 D.rectangle((px, y + 4, px + sw_, y + 44), fill=KEY['river'][1], outline=(255, 255, 255))
 D.text((px + sw_ + 26, y + 2), '+ River park between the fence and the river (outside the base)', font=F(29), fill=INK)
 D.text((px + pw - 330, y + 2), '%.2f' % (river_out.area / 1e6), font=F(29, 'm'), fill=INK, anchor='ra'); D.text((px + pw, y + 2), 'extra', font=F(29, 'm'), fill=INK, anchor='ra'); y += 54
-D.rectangle((px, y + 4, px + sw_, y + 44), fill=KEY['civic'][1], outline=(70, 46, 112), width=4)
+D.rectangle((px, y + 4, px + sw_, y + 44), fill=KEY['civic'][1], outline=CIVIC_INK, width=4)
 D.text((px + sw_ + 26, y + 2), '+ New school on a vacant plot in Las Gabias (outside the base)', font=F(29), fill=INK)
 D.text((px + pw - 330, y + 2), '%.3f' % (SCHOOL.area / 1e6), font=F(29, 'm'), fill=INK, anchor='ra'); D.text((px + pw, y + 2), 'extra', font=F(29, 'm'), fill=INK, anchor='ra'); y += 54
 pub = geo['civic'].area + geo['square'].area + SCHOOL.area
-D.text((px, y + 2), 'Public land for the five towns in total (centre + square + school)', font=F(29, 'b'), fill=(70, 46, 112))
-D.text((px + pw - 330, y + 2), '%.2f' % (pub / 1e6), font=F(29, 'b'), fill=(70, 46, 112), anchor='ra'); y += 74
+D.text((px, y + 2), 'Public land for the five towns in total (centre + square + school)', font=F(29, 'b'), fill=CIVIC_INK)
+D.text((px + pw - 330, y + 2), '%.2f' % (pub / 1e6), font=F(29, 'b'), fill=CIVIC_INK, anchor='ra'); y += 74
 # line symbols
 for sym, txt in (('bld', 'Buildings: the existing situation (today + planned to 2040)'), ('blue', 'Planning area (open to civil use in this scenario)'), ('red', 'Air base that stays active (fence)'),
                  ('rwy', 'Runway axis between its thresholds (RD 118/2019)'), ('path', 'Foot + cycle links between the towns'),
+                 ('train', 'Train line: the owner’s sketch (schematic, no stations fixed)'), ('metro', 'Planned metro extension (route in OpenStreetMap)'), ('river', 'Río Dílar'),
                  ('low', 'Aircraft height limit under 30 m above ground')):
     yy = y + 24
     if sym == 'bld': [D.rectangle((px + i * 23, yy - 12, px + i * 23 + 17, yy + 12), fill=(200, 198, 192), outline=(152, 148, 142), width=2) for i in range(3)]
@@ -406,8 +477,11 @@ for sym, txt in (('bld', 'Buildings: the existing situation (today + planned to 
     if sym == 'red': D.line((px, yy, px + sw_, yy), fill=RED, width=8)
     if sym == 'rwy': [D.line((px + i * 24, yy, px + i * 24 + 14, yy), fill=(96, 92, 90), width=9) for i in range(3)]
     if sym == 'path': [D.ellipse((px + 6 + i * 18 - 5, yy - 5, px + 6 + i * 18 + 5, yy + 5), fill=PATH) for i in range(4)]
+    if sym == 'train': [D.ellipse((px + 8 + i * 24 - 7, yy - 7, px + 8 + i * 24 + 7, yy + 7), fill=NAVY) for i in range(3)]
+    if sym == 'river': D.line((px, yy, px + sw_, yy), fill=RIVER_BLUE, width=8)
+    if sym == 'metro': D.line((px, yy, px + sw_, yy), fill=METRO_C, width=4)
     if sym == 'low': [D.line((px + i * 18, yy, px + i * 18 + 9, yy), fill=(110, 40, 36), width=4) for i in range(4)]
-    D.text((px + sw_ + 26, y + 2), txt, font=F(29), fill=INK); y += 54
+    D.text((px + sw_ + 26, y + 2), txt, font=F(29), fill=INK); y += 49
 y += 26; D.line((px, y, px + pw, y), fill=(200, 196, 188), width=2); y += 30
 D.text((px, y), 'PLANNING HYPOTHESIS — NOT A DESIGN', font=F(30, 'b'), fill=RED); y += 50
 notes = ['Shares, positions and street lines are assumptions for discussion,',
@@ -426,16 +500,21 @@ notes = ['Shares, positions and street lines are assumptions for discussion,',
          'River park and north-east employment: outlines drawn by the owner',
          'in Map Studio (Dec 2026); the park edge smoothed along the river.',
          '',
+         'New base boundary: parallel to the runway axis, %d m from it (owner,' % round(RWY_DIST),
+         'Dec 2026): the traced line turned about its midpoint, same area.',
+         'Train line: the owner’s sketch, schematic; no stations fixed yet;',
+         'drawn from today’s metro terminus (Armilla station).',
+         '',
          'Base: own 1:2500 base (OSM contributors, ODbL; IGN, CC BY 4.0).',
          'Planning boundary: owner’s map, ±15 m. School plot: vacant on the',
          'PNOA aerial and in OSM + Catastro (traced ±3 m); ownership + zoning to check.',
          'EPSG:25830.']
-for s in notes: D.text((px, y), s, font=F(26), fill=INK2 if s else INK2); y += 38
+for s in notes: D.text((px, y), s, font=F(26), fill=INK2); y += 36 if s else 20
 y += 18; D.line((px, y, px + pw, y), fill=(200, 196, 188), width=2); y += 30
 D.text((px, y), 'PROGRAMME (hypothesis)', font=F(30, 'b'), fill=INK2); y += 52
 for k, h, t_ in A['programme']:
     if KEY[k][1]: D.rectangle((px, y + 8, px + 26, y + 34), fill=KEY[k][1])
-    else: D.rectangle((px, y + 8, px + 26, y + 34), fill=(226, 234, 214), outline=(120, 158, 96), width=2)
+    else: D.rectangle((px, y + 8, px + 26, y + 34), fill=(234, 239, 224), outline=KEY_HATCH, width=2)
     D.text((px + 44, y), h, font=F(28, 'b'), fill=INK); hw = D.textlength(h + '  ', font=F(28, 'b'))
     words = t_.split(); line_, xw, first = '', px + 44 + hw, True
     for wd in words:
@@ -445,7 +524,7 @@ for k, h, t_ in A['programme']:
         else: line_ = test
     D.text((xw, y + 1), line_, font=F(27), fill=INK2); y += 50
 rw = LineString(RWY); dmin = BND.distance(rw); dcc = unary_union([geo['civic'], geo['square']]).distance(rw)
-y += 6; D.text((px, y), 'Runway axis → planning boundary ≈ %d m · → nearest civic block ≈ %d m · height limit < 30 m on %.2f km² of the site' % (round(dmin, -1), round(dcc, -1), lowA / 1e6), font=F(25), fill=INK2); y += 40
+y += 6; D.text((px, y), 'Runway axis → planning boundary %d m · → nearest civic block ≈ %d m · height limit < 30 m on %.2f km² of the site' % (round(RWY_DIST), round(dcc, -1), lowA / 1e6), font=F(25), fill=INK2); y += 40
 print('panel bottom', y, 'of', SH)
 os.makedirs(OUT, exist_ok=True)
 out = os.path.join(OUT, f'alt1_{ALT}_landuse.png')
