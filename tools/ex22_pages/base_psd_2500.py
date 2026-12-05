@@ -22,6 +22,21 @@ Usage: python3 tools/ex22_pages/base_psd_2500.py <A1F.json> <schools_osm.json> <
   env DPI (100) FONT_DIR. Not part of the site or of the tests."""
 import os, sys, json, math, glob
 from PIL import Image, ImageDraw, ImageFont
+if sys.argv[1] == '--psd':                              # step 2: the layered PSD and a flat JPEG from the layer PNGs
+    from psd_tools import PSDImage
+    from psd_tools.api.layers import PixelLayer
+    from psd_tools.constants import Compression
+    Image.MAX_IMAGE_PIXELS = None
+    OUTD, DPI = sys.argv[2], float(sys.argv[3]); fs = sorted(glob.glob(os.path.join(OUTD, 'layers_png', '*.png')))
+    W, H = Image.open(fs[0]).size; psd = PSDImage.new('RGB', (W, H), color=(255, 255, 255)); flat = Image.new('RGBA', (W, H), (255, 255, 255, 255))
+    for f in fs:
+        im = Image.open(f).convert('RGBA'); bb = im.getbbox()
+        if not bb: continue
+        flat.alpha_composite(im)
+        psd.append(PixelLayer.frompil(im.crop(bb), psd, os.path.basename(f)[:-4].replace('_', ' '), bb[1], bb[0], Compression.RLE)); del im
+    flat = flat.convert('RGB'); flat.save(os.path.join(OUTD, 'armilla_base_and_towns_1-2500_flat.jpg'), quality=88, dpi=(DPI, DPI))
+    flat.resize((W // 6, H // 6), Image.LANCZOS).save(os.path.join(OUTD, 'preview_small.jpg'), quality=88); del flat
+    psd.save(os.path.join(OUTD, 'armilla_base_and_towns_1-2500_layers.psd')); print('psd saved'); sys.exit(0)
 from shapely.geometry import Polygon, LineString, Point, MultiPolygon, box, shape
 from shapely.ops import unary_union, linemerge
 from pyproj import Transformer
@@ -103,17 +118,9 @@ import shapely
 def shapely_tf(g): return shapely.transform(g, lambda a: __import__('numpy').column_stack(T4.transform(a[:, 0], a[:, 1])))
 
 Image.MAX_IMAGE_PIXELS = None
-from psd_tools import PSDImage
-from psd_tools.api.layers import PixelLayer
-from psd_tools.constants import Compression
-PSD = PSDImage.new('RGB', (W, H), color=(255, 255, 255))
-FLAT = Image.new('RGBA', (W, H), (255, 255, 255, 255))
-def add_layer(name, im, visible=True):                 # into the PSD at once (compressed), then the image can go
-    bb = im.getbbox(); print('layer', name, bb, flush=True)
+def add_layer(name, im, visible=True):                 # each layer to a PNG at once; the PSD is built from them afterwards
+    print('layer', name, im.getbbox(), flush=True)
     im.save(os.path.join(OUTD, 'layers_png', name.split(' (')[0].replace(' ', '_').replace('+', 'and') + '.png'), compress_level=6)
-    if not bb: return
-    FLAT.alpha_composite(im)
-    lay = PixelLayer.frompil(im.crop(bb), PSD, name, bb[1], bb[0], Compression.RLE); lay.visible = visible; PSD.append(lay)
 def done(name, lay, visible=True):
     add_layer(name, lay.image(), visible); lay.parts = []
 
@@ -182,7 +189,7 @@ bldg_layer('07 Buildings by 2040 (plan in force)', [q for q in BA if q.intersect
 # ---- 08 metro: the planned extension, its corners eased to a rail curve
 SM = json.load(open(os.path.join(ROOT, 'data/vec/south_metro.json')))['features']
 trk = LineString([T4.transform(*c) for f in SM if f['properties'].get('k') == 'track' for c in f['geometry']['coordinates']])
-def fillet(line, R=110.0, tol=10.0):
+def fillet(line, R=float(os.environ.get('METRO_R', 150)), tol=float(os.environ.get('METRO_TOL', 35))):
     pts = list(line.simplify(tol).coords); out = [pts[0]]
     for i in range(1, len(pts) - 1):
         a, b, c = pts[i - 1], pts[i], pts[i + 1]
@@ -192,7 +199,7 @@ def fillet(line, R=110.0, tol=10.0):
         th = math.acos(max(-1, min(1, u[0] * v[0] + u[1] * v[1])))          # the inner angle
         turn = math.pi - th
         if turn < math.radians(6): out.append(b); continue
-        t = min(R * math.tan(turn / 2), lu_ * 0.5, lv * 0.5); r = t / math.tan(turn / 2)
+        t = min(R * math.tan(turn / 2), lu_ * 0.9 if i > 1 else lu_, lv * 0.9 if i < len(pts) - 2 else lv); r = t / math.tan(turn / 2)
         p1 = (b[0] + u[0] * t, b[1] + u[1] * t); p2 = (b[0] + v[0] * t, b[1] + v[1] * t)
         bis = (u[0] + v[0], u[1] + v[1]); lb = math.hypot(*bis); bis = (bis[0] / lb, bis[1] / lb)
         cen = (b[0] + bis[0] * r / math.sin(th / 2), b[1] + bis[1] * r / math.sin(th / 2))
@@ -209,7 +216,7 @@ for nm, p in stops:
     dr_.ellipse([x - r - 2.2 * SS, y - r - 2.2 * SS, x + r + 2.2 * SS, y + r + 2.2 * SS], fill=255); dw_.ellipse([x - r, y - r, x + r, y + r], fill=255)
 L8.parts = [L8.parts[0], L8.parts[2], L8.parts[1]]
 done('08 Metro (planned extension, schematic curves)', L8)
-json.dump(dict(type='Feature', properties=dict(note='OSM planned southern metro extension, corners eased to R≈110 m (schematic, ours)'),
+json.dump(dict(type='Feature', properties=dict(note='OSM planned southern metro extension, corners eased to R≈150 m (schematic, ours)'),
                geometry=dict(type='LineString', coordinates=[[round(x, 1), round(y, 1)] for x, y in trk2.coords])), open(os.path.join(OUTD, 'metro_eased_25830.geojson'), 'w'))
 # ---- 09 schools: grounds as outlines, points as dots
 S = json.load(open(SCH))['elements']
@@ -253,16 +260,14 @@ for nm, p in names:
     d.text((x, y), t, font=f, fill=(90, 90, 88, 255), anchor='mm', stroke_width=int(5 * K), stroke_fill=(255, 255, 255, 220))
 add_layer('11 Town names', L11); del L11
 
-# ---- the PSD (bottom first) and a flat preview
-PSD.save(os.path.join(OUTD, 'armilla_base_and_towns_1-2500_layers.psd')); print('psd saved', flush=True)
-flat = FLAT.convert('RGB'); del FLAT
-flat.save(os.path.join(OUTD, 'armilla_base_and_towns_1-2500_flat.jpg'), quality=90, dpi=(DPI, DPI))
-flat.resize((W // 6, H // 6), Image.LANCZOS).save(os.path.join(OUTD, 'preview_small.jpg'), quality=88)
+# ---- the PSD (bottom first) and a flat preview, in a fresh process (a 400 MB PSD needs the memory)
+import subprocess
+subprocess.run([sys.executable, os.path.abspath(__file__), '--psd', OUTD, str(DPI)], check=True)
 open(os.path.join(OUTD, 'README.txt'), 'w').write(
     'Armilla air base and the five towns around it (Armilla, Churriana de la Vega, Las Gabias, Alhendín, Ogíjares)\n'
     'Scale 1:2,500 at %d dpi (print at 100%% for 1:2,500): %d x %d px = %d x %d mm. EPSG:25830, frame %d,%d - %d,%d.\n'
     'Layers: fields, base + fence, industrial, parks, water, streets, buildings today, buildings by 2040 (projection of the plan in\n'
-    'force, west edge only, drawn like today), metro (OSM planned extension, curves eased to R~110 m: schematic), schools (OSM grounds;\n'
+    'force, west edge only, drawn like today), metro (OSM planned extension, curves eased to R~150 m: schematic), schools (OSM grounds;\n'
     'a dot where only a point is mapped), the owner\'s school plot (proposal), town names.\n'
     'Sources: OpenStreetMap contributors (ODbL 1.0); D. G. del Catastro (buildings); the 2040 projection is ours (an estimate).\n'
     % (DPI, W, H, round(W / DPI * 25.4), round(H / DPI * 25.4), X0, Y0, X1, Y1))
