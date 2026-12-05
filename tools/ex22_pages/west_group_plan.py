@@ -70,7 +70,11 @@ CLEAN = os.environ.get('CLEAN') == '1'
 if CLEAN:
     PAPER = WHITE; axo.PAPER = WHITE
 PLAN = float(os.environ.get('EL', 36)) >= 89                 # a plan (top view, north up): the whole frame, scale bar and north arrow
-ax = Axo(W, H, FIT, az=float(os.environ.get('AZ', 30)), el=float(os.environ.get('EL', 36)), box_px=(140, 330, 3700, 2060) if PLAN else (140, 470, 3700, 1980), ss=2, zfit=0 if PLAN else 12, bg=PAPER)
+HB = 420                                                       # the title band
+if PLAN:                                                       # owner, 5 Dec: "show everything, no white at the sides" — the sheet
+    HB = 300; _fx0, _fy0, _fx1, _fy1 = D['FR'].bounds          # takes the frame's own proportions, the map fills it edge to edge
+    W = 3600; H = HB + int(round(W * (_fy1 - _fy0) / (_fx1 - _fx0))); FIT = D['FR']
+ax = Axo(W, H, FIT, az=float(os.environ.get('AZ', 30)), el=float(os.environ.get('EL', 36)), box_px=(0, HB, W, H) if PLAN else (140, 470, 3700, 1980), ss=2, zfit=0 if PLAN else 12, bg=PAPER)
 V = ax.view(); FR = D['FR'].intersection(V)
 
 # ---------------------------------------------------------------- the city as it is, pale grey (nothing cut: the edges fade at the end)
@@ -250,8 +254,9 @@ for on, (pth, L_, sn) in routes_draw.items():
 for c in ([] if CLEAN else M['crossings']): ax.ring(c, 11, BLUE_M, 0.1, None, 120); ax.ring(c, 4.0, BLUE_K, 0.1, None, 255)
 for p in (() if CLEAN else (chop, term)): ax.ring((p.x, p.y), 16, BLUE_M, 0.1, None, 90)
 ax.flush()
-img = ax.finish(); ax.vignette(*((260, 170) if CLEAN else (60, 40)))
-if PLAN:                                                       # the data stops at the frame: fade it out softly there
+img = ax.finish()
+if not PLAN: ax.vignette(*((260, 170) if CLEAN else (60, 40)))
+if False:                                                       # the data stops at the frame: fade it out softly there
     from PIL import Image as _I, ImageFilter as _F
     _m = _I.new('L', ax.img.size, 0); ImageDraw.Draw(_m).polygon([ax.Pf(x, y) for x, y in D['FR'].buffer(-40, join_style=2).exterior.coords], fill=255)
     ax.img = _I.composite(ax.img, _I.new('RGB', ax.img.size, PAPER), _m.filter(_F.GaussianBlur(60))); ax.df = ImageDraw.Draw(ax.img, 'RGBA'); img = ax.img; d = ax.df
@@ -376,8 +381,8 @@ SHORT = {   # checked against the sources (research of 2 Dec 2026, every quote o
                 'Close security zone 300 m; on the north it ends at the road (Orden 169/1981)',
                 'Until planned, the corner allows only farming (POTAUG 4.30)'],
     'today': ['The corner of the base, the station plot, the school plot · as they are']}
-d.rectangle([0, 0, W, 420], fill=PAPER + (235,))
-for i in range(60): d.line([(0, 420 + i), (W, 420 + i)], fill=PAPER + (int(235 * (1 - i / 60)),))
+d.rectangle([0, 0, W, HB], fill=PAPER + (255 if PLAN else 235,))
+for i in range(0 if PLAN else 60): d.line([(0, 420 + i), (W, 420 + i)], fill=PAPER + (int(235 * (1 - i / 60)),))
 d.text((70, 130), NAME[GROUP], font=fnt('b', 110), fill=ACCENT, anchor='ls')
 y = 200
 for t in SHORT[GROUP]:
@@ -399,6 +404,7 @@ if ACCESS:
     key_item(kx, 'car', 'entry / exit, cars'); ky += 52; key_item(kx, 'walk', 'entry / exit, on foot'); ky += 52
 if not CLEAN: key_item(kx, 'route', 'walk to the metro'); ky += 52; key_item(kx, 'cross', 'crossing')
 if PLAN:                                                       # scale bar (metres measured on the ground) and north arrow
+    d.rounded_rectangle([W - 880, H - 210, W - 40, H - 40], 12, fill=WHITE + (235,))
     sx, sy = W - 820, H - 120; mpx = 1 / ax.s; seg = 50 / mpx
     for i in range(4): d.rectangle([sx + i * seg, sy - 16, sx + (i + 1) * seg, sy], fill=INK if i % 2 == 0 else WHITE, outline=INK, width=2)
     for i, t in enumerate(['0', '50', '100', '150', '200 m']): d.text((sx + i * seg, sy + 40), t, font=fnt('r', 28), fill=INK, anchor='ms')
