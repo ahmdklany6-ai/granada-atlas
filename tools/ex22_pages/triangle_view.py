@@ -158,13 +158,13 @@ for s in ST:
         ax.fill(no_holes(s['g'].buffer(max(3.2, w * 0.36), cap_style=2, join_style=1)), (238, 238, 236)); ax.stroke(s['g'], WHITE, 0.8, 0.02, (4, 6))
     elif s['kind'] == 'local': ax.fill(no_holes(s['g'].buffer(2.9, cap_style=2, join_style=1)), (240, 240, 238))
     elif s['kind'] == 'shared': ax.stroke(s['g'], (226, 222, 212), 0.8, 0.02, (2.5, 3.5))
-PCOL = {'run': R['terra_d'], 'cycle': R['water'], 'walk': (250, 247, 240)}
+PCOL = {'run': R['terra_d'], 'cycle': R['yellow'], 'walk': (250, 247, 240)}
 for p in sorted(PATHS, key=lambda p: {'walk': 0, 'cycle': 1, 'run': 2}.get(p['kind'], 0)):
     w = max(p.get('width') or 3.0, 3.2 if p['kind'] != 'walk' else 2.6) * (1.25 if not PLAN else 1.15)
     g = p['g'].buffer(w / 2, cap_style=2, join_style=1)
     ax.fill(no_holes(g), PCOL.get(p['kind'], PCOL['walk']))
     if p['kind'] == 'run': ax.stroke(p['g'], mix(R['terra_d'], WHITE, 0.55), 0.6, 0.03)
-    if p['kind'] == 'cycle': ax.stroke(p['g'], mix(R['water'], WHITE, 0.6), 0.6, 0.03, (5, 5))
+    if p['kind'] == 'cycle': ax.stroke(p['g'], mix(R['yellow'], WHITE, 0.6), 0.6, 0.03, (5, 5))
 
 # ---- the town: white volumes (today; with BAU, the projection to 2040), fading with distance
 used = SITE.buffer(1.0)
