@@ -96,14 +96,14 @@ green_pts = MultiPoint([tuple(p) for p in gw])
 apron = Polygon([i2w(p) for p in [(862, 241), (965, 241), (965, 345), (862, 345)]])
 arrow = LineString([i2w(((1 - t) ** 2 * 935 + 2 * (1 - t) * t * 945 + t * t * 1055, (1 - t) ** 2 * 347 + 2 * (1 - t) * t * 395 + t * t * 390)) for t in np.linspace(0, 1, 20)])
 
-ha = lambda g: g.area / 1e4
+ha = lambda g: g.area / 1e6   # km²
 rows = [('Whole air base today', ha(base)),
         ('Planning area: base WEST of the new boundary', ha(west)),
         ('  of which the lavender triangle (as drawn)', ha(tri.intersection(west))),
         ('  of which the river park strip (west piece, outside the triangle)', ha(park)),
         ('  of which the train edge + other margins', ha(west) - ha(tri.intersection(west)) - ha(park)),
         ('Stays air base: EAST of the new boundary', ha(east))]
-print('\n'.join('%-70s %8.1f ha' % r for r in rows))
+print('\n'.join('%-70s %8.2f km²' % r for r in rows))
 print('new boundary length %.0f m; triangle sides %s m' % (bnd.length, [round(s.length) for s in sides]))
 
 # ---- draw on the flat 1:2500 base (frame 439800,4106300 - 446800,4112200)
@@ -147,9 +147,9 @@ def label(q, txt, sz=34, col=(30, 30, 30)):
     x, y = tp(q); f = font(sz)
     dr.multiline_text((x, y), txt, font=f, fill=col, anchor='mm', align='center', stroke_width=6, stroke_fill=(255, 255, 255))
 tcen = tri.centroid
-label((tcen.x - 150, tcen.y + 250), 'PLANNING TRIANGLE\n%.0f ha (as drawn)' % ha(tri.intersection(west)), 44, (90, 66, 170))
-pk = park.representative_point(); label((pk.x - 120, pk.y), 'RIVER PARK\n%.0f ha' % ha(park), 32, (60, 100, 40))
-ec = east.representative_point(); label((ec.x + 200, ec.y - 750), 'STAYS AIR BASE\n%.0f ha' % ha(east), 36, (70, 70, 70))
+label((tcen.x - 150, tcen.y + 250), 'PLANNING TRIANGLE\n%.2f km² (as drawn)' % ha(tri.intersection(west)), 44, (90, 66, 170))
+pk = park.representative_point(); label((pk.x - 120, pk.y), 'RIVER PARK\n%.2f km²' % ha(park), 32, (60, 100, 40))
+ec = east.representative_point(); label((ec.x + 200, ec.y - 750), 'STAYS AIR BASE\n%.2f km²' % ha(east), 36, (70, 70, 70))
 ab = apron.bounds; label(((ab[0] + ab[2]) / 2 - 120, ab[3] + 70), 'shelters + apron today', 26)
 ae = arrow.coords[-1]; label((ae[0] + 40, ae[1] - 110), 'move east', 28)
 bm = bnd.interpolate(0.18, normalized=True); label((bm.x + 190, bm.y), 'new base\nboundary\n%.0f m' % bnd.length, 28, (180, 20, 20))
@@ -168,7 +168,7 @@ for i, (k, t) in enumerate(items):
 tb = ly + 360
 for i, (t, v) in enumerate(rows):
     fb = font(26 if not t.startswith('  ') else 23, 'IBMPlexSans-SemiBold.ttf' if not t.startswith('  ') else 'IBMPlexSans-Regular.ttf')
-    dr.text((lx + (24 if t.startswith('  ') else 0), tb + i * 36), t.strip(), font=fb, fill=(30, 30, 30)); dr.text((lx + 860, tb + i * 36), '%.1f ha' % v, font=fb, fill=(30, 30, 30), anchor='ra')
+    dr.text((lx + (24 if t.startswith('  ') else 0), tb + i * 36), t.strip(), font=fb, fill=(30, 30, 30)); dr.text((lx + 860, tb + i * 36), '%.2f km²' % v, font=fb, fill=(30, 30, 30), anchor='ra')
 dr.multiline_text((lx, ly + 600), 'Traced from the owner\'s hand-drawn marks on an aerial photo: lines good to about +-15 m,\nareas measured on the sketch (not surveyed). Base map: own 1:2500 base (OSM, IGN).\nEPSG:25830.', font=fs, fill=(70, 70, 70), spacing=6)
 sx, sy = W - 700, H - 90; dr.rectangle((sx - 30, sy - 60, W - 30, H - 20), fill=(255, 255, 255, 235))
 for i in range(5): dr.rectangle((sx + i * 100 / MPP * 1, sy, sx + (i + 1) * 100 / MPP, sy + 16), fill=(30, 30, 30) if i % 2 == 0 else (255, 255, 255), outline=(30, 30, 30))
@@ -178,7 +178,7 @@ im.convert('RGB').save(os.path.join(OUT, 'owner_scheme_map.png'), optimize=True)
 # geometry for the record
 to = lambda g: json.loads(json.dumps(__import__('shapely').geometry.mapping(g)))
 json.dump({'crs': 'EPSG:25830', 'note': 'traced from a hand sketch, +-15 m', 'png_frame': [X0, Y0, X1, Y1, MPP],
-           'areas_ha': {r[0].strip(): round(r[1], 1) for r in rows},
+           'areas_km2': {r[0].strip(): round(r[1], 3) for r in rows},
            'boundary': to(bnd), 'triangle': to(tri), 'park': to(park), 'west': to(west), 'east': to(east),
            'train_north': to(train_n), 'train_branch': to(train_b), 'apron': to(apron), 'arrow': to(arrow)},
           open(os.path.join(OUT, 'owner_scheme_25830.geojson.json'), 'w'))

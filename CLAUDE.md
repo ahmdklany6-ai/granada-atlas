@@ -38,6 +38,8 @@ deploys). From 9 to 10 Nov 2026 the GitHub account was suspended and the site ra
   Numbers, units and coordinates stay left-to-right inside RTL text.
 - Honesty about data: never invent heights, roofs, materials, widths, trees or any value and present it as fact.
   Estimates are labelled, schematic elements are named, missing data is shown as missing (never as zero).
+- Units (owner request, Dec 2026): lengths in m / km and areas in m² / km² only — never hectares, in replies,
+  maps, tables and tools.
 - "Exported" is never "Uploaded to Miro": uploads are confirmed by the user by hand (`js/submission.js`).
 - Reference images the owner shares are inspiration for clarity only — never copy their composition or identity.
 
