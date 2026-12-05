@@ -504,12 +504,13 @@ notes = ['Shares, positions and street lines are assumptions for discussion,',
          'Dec 2026): the traced line turned about its midpoint, same area.',
          'Train line: the owner’s sketch, schematic; no stations fixed yet;',
          'drawn from today’s metro terminus (Armilla station).',
+         'Shelters + apron in the planning area today: moved east (owner’s scheme).',
          '',
          'Base: own 1:2500 base (OSM contributors, ODbL; IGN, CC BY 4.0).',
          'Planning boundary: owner’s map, ±15 m. School plot: vacant on the',
          'PNOA aerial and in OSM + Catastro (traced ±3 m); ownership + zoning to check.',
          'EPSG:25830.']
-for s in notes: D.text((px, y), s, font=F(26), fill=INK2); y += 36 if s else 20
+for s in notes: D.text((px, y), s, font=F(26), fill=INK2); y += 34 if s else 18
 y += 18; D.line((px, y, px + pw, y), fill=(200, 196, 188), width=2); y += 30
 D.text((px, y), 'PROGRAMME (hypothesis)', font=F(30, 'b'), fill=INK2); y += 52
 for k, h, t_ in A['programme']:

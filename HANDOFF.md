@@ -1462,3 +1462,47 @@ All in `tools/ex22_pages/`, presentation only (not on the site, not in the tests
   denser than the detached villas around them (said in the caption); the school rests only on the atlas's OSM facility layer
   ("nearest school mapped about 1 km away, the map may be incomplete"); the corner quarter is "only if the base opens"; the
   flight ceiling is 74–98 m here and does not bind; trees inside existing parks are schematic.
+
+### 42.7 Planning alternatives on the owner's planning area (2–5 Dec 2026): land-use diagram and schematic masterplan
+All in `tools/ex22_pages/`, print only (not on the site, not in the tests), English labels. The earlier work of these days has its
+story in the docstrings: `triangle_programme.py` / `triangle_view.py` (the open triangle at the west corner), `base_psd_2500.py`
+(layered Photoshop base 1:2,500 of the whole base and the five towns; writes the flat JPEG and `layers_png/` used below),
+`owner_scheme_map.py` (the owner's annotated aerial → `owner_scheme_25830.geojson`: boundary, west/east parts, park, train lines,
+all traced from a hand sketch, ±15 m).
+- **The brief (owner, 5 Dec):** one alternative per interest group (municipalities, farmers, residents, developers), each discussed
+  on its own; do not start a graphic stage before he asks. Common to every alternative: a linear river park, the street grid of
+  Churriana continued, foot + cycle links between the towns, a buffer to the base, links to farmland, river protection. Housing and
+  education are NOT assumed legal (safety, noise and height limits unchecked): every share is labelled a planning hypothesis.
+  One colour key, one base and one boundary for all alternatives.
+- **The planning area:** only the WEST part of the base (the blue triangle on the owner's map), 1.69 km²; the east (red) part stays
+  an active air base. **New base boundary (owner's sketch of 5 Dec): parallel to the runway.** The traced line (5.45° on the grid)
+  is turned about its midpoint onto the runway's bearing (2.29°; thresholds from RD 118/2019 art. 3), so the area stays 1.692 km²
+  and the line runs 395 m from the runway axis all along. Turning it about the north-east corner would give 1.793 km² (343 m from
+  the axis), about the south end 1.593 km² (447 m): the owner has not chosen between them — the midpoint is our reading.
+- **Train line (owner's blue dotted line; "make the train pass like this"):** from today's metro terminus (Armilla station,
+  `data/vec/south_metro.json`) along the road north of the fence, on a 12 m reserve that widens the north-edge street inside the
+  planning area, on the existing road through Las Gabias (no demolition); a branch turns south 36 m inside the new boundary (in the
+  buffer), rounds the south tip of the base (the gap between the fence and the river is only 18–21 m: a 40 m curve, light-rail
+  geometry, to be engineered) and runs on between the river and the fence, then along the owner's traced line. Schematic, no stations.
+  OPEN: the owner has not said whether this replaces OpenStreetMap's planned metro route through Churriana (still drawn thin on
+  the A3 sheet, with its own key entry) or adds to it, nor where the stations go.
+- **`alt_landuse.py <alternative> <scheme geojson> <A1F.json> <flat 1:2500 jpg> <out>`** (A3 landscape): zones as whole pieces
+  (the owner: "gather all the squares"), the river park on the owner's drawn line, his north-east employment outline, the school on
+  the vacant Las Gabias plot, the height limit under 30 m (our approximation of the RD 118/2019 surfaces). Its geometry part (up to
+  the `# --- sheet` marker) is the single definition of boundary, streets, zones, park, buffer, train and the colour key `KEY`.
+- **`alt_masterplan.py <alternative> <scheme geojson> <A1F.json> <bau_solids.json> <out>`** (A1 portrait, 1:5000; `SCALE=0.3` for a
+  quick look, `LAYERS=` chooses the four diagrams): executes that geometry part and develops the zones into footprints, gardens,
+  streets and trees. What the owner asked for, in order: the page divided like his reference (map left, a column of FOUR one-layer
+  diagrams right, key below); NO aerial photo — a drawn base, white ground, existing buildings in grey with a soft shadow
+  (today + the 2040 projection `bau_solids.json`: he counts both as the present state); the reference's colours (sage greens,
+  pale pink paving, peach sports grounds, blue-white roofs, black type, one red accent, navy dots); the river in blue; NOT the
+  language of the old programme sheet (olive roofs, washed-out base, coloured track lines).
+  Everything inside the planning area is a design hypothesis and the sheet says so: 154 schematic buildings, about 538,000 m² of
+  flats → about 5,100 homes (footprint × assumed 4–5 floors × 0.85 ÷ 90 m²), an estimate.
+- **Units (owner, Dec 2026):** m / km and m² / km² only, never hectares (also in CLAUDE.md).
+- **Inputs are not in the repo:** `A1F.json` (frame data of the 1:2500 base: buildings, parcels, streets, water, base),
+  `bau_solids.json` (`west_plan.py BASELINE=1 DUMP_SOLIDS`), the scheme geojson and the flat base. Outputs are never committed.
+  Images sent to the owner in the app must be at most 8000 px on the long side (A1 at 300 dpi is 9933 px: send a PDF and a reduced JPEG).
+- **Map Studio** (the owner's private artifact) carries the land-use sheet as a built-in map with coordinates (`geo.aff`: z16
+  Web-Mercator pixels relative to its tile origin → sheet pixels; fit it from the map frame's corners); the masterplan goes in the same way.
+- **Still open:** the other three alternatives (only when the owner asks); a section (no line or heights agreed); stations.
