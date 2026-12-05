@@ -52,15 +52,18 @@ ALTS = {
         idea=['The five municipalities pool land and money for what none of them',
               'can build alone: a new school, a health centre, culture and sport.',
               'Homes and services sit farthest from the runway; offices and',
-              'municipal services fill the strip next to the buffer.'],
+              'municipal services take the north-east corner and the buffer strip.'],
         core=(441930, 4109930), core_r=470, work_d=340, mixed_v=80, parks=2,
+        # employment north of the boulevard: one piece, the outline the owner drew in Map Studio (Dec 2026)
+        owner_work=[(443061.3, 4110699.2), (442860.2, 4110650.7), (442906.9, 4110442.4), (442910.4, 4110429.8), (442793.7, 4110404.7),
+                    (442849.4, 4110133.4), (443009.2, 4110171.2), (443034.4, 4110383.1), (443014.6, 4110456.7), (443041.6, 4110483.7)],
         programme=[('civic', 'New school', 'on the vacant plot in Las Gabias by the river park: it frees land in the centre for more public uses'),
                    ('civic', 'Shared civic centre', 'health centre, library + culture hall, indoor sports hall + pool, vocational training, youth + senior centres'),
                    ('work', 'Employment strip', 'small offices + workshops, municipal depot, recycling point, fire + emergency station'),
                    ('housing', 'Housing', 'mainly affordable homes for young couples and families; the protected-housing quota of Andalusian law to be checked'),
                    ('mixed', 'Mixed-use front', 'shops and cafés on the ground floor, homes above, facing Churriana'),
                    ('buffer', 'Buffer', 'open sports fields, solar panels, allotments: no homes, no schools'),
-                   ('park', 'Parks', 'river park, a green link from Churriana to the river, two neighbourhood parks')]),
+                   ('park', 'Parks', 'river park along the owner’s line (mostly between the fence and the river), a green link from Churriana to the river, two neighbourhood parks')]),
 }
 A = ALTS[ALT]
 
@@ -76,8 +79,32 @@ edge = P.exterior
 river_edge = edge.difference(north_edge.buffer(12)).difference(BND.buffer(12))
 river_edge = max(getattr(river_edge, 'geoms', [river_edge]), key=lambda l: l.length)
 
-RIVER_W, BUF_W = 65, 135
-river_park = P.intersection(river_edge.buffer(RIVER_W)).buffer(0)
+BUF_W = 135
+# linear river park (common to all alternatives): the boundary the owner drew in Map Studio (Dec 2026), from the
+# river to just inside the fence, smoothed into an organic edge. Most of it lies between the fence and the river.
+OWNER_PARK = [(441459.2, 4110336.4), (441464.6, 4110230.4), (441489.7, 4110142.4), (441653.2, 4110038.3), (441735.8, 4109984.4),
+    (441802.3, 4109943.1), (441906.4, 4109873.0), (442041.1, 4109761.7), (442314.1, 4109601.8), (442542.2, 4109380.9),
+    (442684.1, 4109188.7), (442773.9, 4109037.8), (442815.3, 4109037.8), (442865.5, 4109009.1), (443023.6, 4108919.3),
+    (443050.5, 4108874.4), (443029.0, 4108829.5), (442957.1, 4108876.2), (442932.0, 4108903.1), (442862.0, 4108912.1),
+    (442842.2, 4108928.3), (442835.0, 4108967.8), (442820.6, 4108987.5), (442748.8, 4108989.3), (442712.9, 4109001.9),
+    (442691.3, 4109070.2), (442642.8, 4109111.5), (442599.7, 4109192.3), (442535.1, 4109291.1), (442452.4, 4109364.7),
+    (442420.1, 4109393.5), (442344.7, 4109470.7), (442274.6, 4109521.0), (442195.6, 4109592.8), (442093.2, 4109637.7),
+    (442037.5, 4109668.3), (441976.5, 4109707.8), (441865.1, 4109810.1), (441710.6, 4109926.9), (441577.7, 4110027.5),
+    (441450.2, 4110122.7), (441421.5, 4110214.3), (441416.1, 4110275.3), (441398.1, 4110307.7), (441398.1, 4110340.0)]
+OWNER_PARK_N = [(441435.8, 4110650.7), (441437.6, 4110584.3), (441437.6, 4110503.4), (441452.0, 4110415.4), (441450.2, 4110375.9),
+    (441416.1, 4110356.2), (441387.4, 4110358.0), (441387.4, 4110379.5), (441389.1, 4110437.0), (441396.3, 4110517.8),
+    (441407.1, 4110589.7)]   # riverside strip north of the fence road, drawn by the owner as park too
+def chaikin(pts, n=3):
+    pts = list(pts)
+    for _ in range(n):
+        q = []
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            q += [(0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]), (0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1])]
+        pts = q
+    return pts
+river_all = unary_union([Polygon(chaikin(OWNER_PARK)).buffer(0), Polygon(chaikin(OWNER_PARK_N)).buffer(0)]).difference(EAST).buffer(0)
+river_park = river_all.intersection(P).buffer(0)                 # counted in the planning area
+river_out = river_all.difference(P).buffer(0)                    # between the fence and the river: outside the base
 buffer_zone = P.intersection(BND.buffer(BUF_W)).difference(river_park).buffer(0)
 dev = P.difference(river_park).difference(buffer_zone).buffer(0)
 
@@ -88,21 +115,21 @@ ENDS_XY = {441594: 4110395, 441800: 4110428, 441971: 4110481, 442111: 4110508, 4
 AVENUES = {441971, 442590}               # continue the two tertiary roads
 SPINE = 442314                           # this one becomes a green link to the river
 LONG = 2600
-roads, main_lines, paths = [], [], []
+roads, main_lines, main_roads = [], [], []
 for x in ENDS:
     u, _ = uv((x, ENDS_XY[x]))
     ln = LineString([xy(u, -10), xy(u, LONG)])
     if x == SPINE: spine_line = ln; continue
     w = 24 if x in AVENUES else 15
     roads.append(ln.buffer(w / 2, cap_style=2))
-    if x in AVENUES: main_lines.append(ln)
+    if x in AVENUES: main_lines.append(ln); main_roads.append(roads[-1])
 CROSS = [A['mixed_v'], 220, 360, 520, 665, 810, 955, 1100, 1245, 1390, 1535, 1680]
 BOULEVARD = 520
 for v in CROSS:
     ln = LineString([xy(-400, v), xy(LONG, v)])
     w = 30 if v == BOULEVARD else 14
     roads.append(ln.buffer(w / 2, cap_style=2))
-    if v == BOULEVARD: main_lines.append(ln)
+    if v == BOULEVARD: main_lines.append(ln); main_roads.append(roads[-1])
 # service road along the inner edge of the buffer: fence road (north) to the Alhendin road (south tip)
 def inside_offset(ln, d):
     for side in ('left', 'right'):
@@ -113,20 +140,25 @@ def ext(ln, k=400):
     c = list(ln.coords); a, b = np.array(c[0]), np.array(c[-1]); t = (b - a) / np.linalg.norm(b - a)
     return LineString([tuple(a - k * t), tuple(b + k * t)])
 service = ext(inside_offset(BND, BUF_W + 10))
-roads.append(service.buffer(10, cap_style=2)); main_lines.append(service)
+roads.append(service.buffer(10, cap_style=2)); main_lines.append(service); main_roads.append(roads[-1])
 spine = spine_line.buffer(32, cap_style=2)
 ROADS = unary_union(roads).intersection(dev.buffer(1)).buffer(0)
 blocks_src = dev.difference(ROADS).difference(spine).buffer(0)
 blocks = [b for b in getattr(blocks_src, 'geoms', [blocks_src]) if b.area > 300]
-slivers = unary_union([b for b in blocks if b.area < 2500 or b.buffer(-12).is_empty])
+sliv = [b for b in blocks if b.area < 2500 or b.buffer(-12).is_empty]
 blocks = [b for b in blocks if not (b.area < 2500 or b.buffer(-12).is_empty)]
+MAIN = unary_union(main_roads).intersection(dev.buffer(1)).buffer(0)
+LAND = dev.difference(MAIN).difference(spine).buffer(0)          # land for the zones: all but main roads + the green link
 
 # ---------------------------------------------------------------- zoning rules (the alternative's programme)
 core = Point(A['core'])
+OW = Polygon(A['owner_work']).buffer(0) if A.get('owner_work') else None
+OWg = OW.intersection(LAND).buffer(0) if OW else Polygon()
 cls = {}
 for i, b in enumerate(blocks):
     c = b.representative_point(); u, v = uv((c.x, c.y)); dB = BND.distance(c)
-    if dB < A['work_d']: cls[i] = 'work'
+    if OW and b.intersection(OW).area > 0.5 * b.area: cls[i] = 'work'
+    elif dB < A['work_d'] and not (OW and v < BOULEVARD): cls[i] = 'work'
     elif v < A['mixed_v']: cls[i] = 'mixed'
     elif core.distance(c) < A['core_r']: cls[i] = 'civic'
     else: cls[i] = 'housing'
@@ -144,12 +176,35 @@ if H:
     for s in seeds:
         j = min(H, key=lambda i: blocks[i].centroid.distance(s)); cls[j] = 'park'
 
+# ---------------------------------------------------------------- zones: each use as whole pieces, not blocks (owner, Dec 2026)
+# local streets (14-15 m) are taken into the zones on either side; main roads and the green link stay open
+parts_ = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and not q.is_empty]
+ORDER = ['square', 'park', 'civic', 'mixed', 'work', 'housing']
+src = {k: [blocks[i] for i in cls if cls[i] == k] for k in ORDER}
+for b in sliv:                                                     # leftover slivers join the nearest block's use
+    j = min(cls, key=lambda i: blocks[i].distance(b)); src[cls[j]].append(b)
+zone, taken = {}, OWg
+for k in ORDER:
+    g = unary_union(src[k]).buffer(8.5, join_style=2, mitre_limit=3).intersection(LAND).difference(taken).buffer(0) if src[k] else Polygon()
+    if k == 'work': g = unary_union([g, OWg]).buffer(0)
+    zone[k] = g; taken = unary_union([taken, g])
+def give(piece):                                                   # a loose piece joins the zone it shares most edge with
+    best = max(ORDER, key=lambda k: piece.buffer(2).intersection(zone[k]).area if not zone[k].is_empty else 0)
+    if piece.buffer(2).intersection(zone[best]).area > 0: zone[best] = unary_union([zone[best], piece]).buffer(0.01).buffer(-0.01)
+for q in parts_(LAND.difference(taken).buffer(-0.05).buffer(0.05)):
+    if q.area > 5: give(q)
+for k in ORDER:                                                    # tiny bits cut off by the owner's outline
+    keep, loose = [], []
+    for q in parts_(zone[k]): (loose if q.area < 2000 and k not in ('square', 'park') else keep).append(q)
+    zone[k] = unary_union(keep) if keep else Polygon()
+    for q in loose: give(q)
+
 # ---------------------------------------------------------------- areas (km², share of the planning area)
 tot = P.area
 SCHOOL = Polygon([(441303, 4110537), (441371, 4110541), (441363, 4110352), (441330, 4110345), (441303, 4110360)])  # PNOA aerial, ±3 m
-geo = {k: unary_union([blocks[i] for i in cls if cls[i] == k]) for k in KEY}
+geo = {k: zone.get(k, Polygon()) for k in KEY}
 geo['river'] = river_park; geo['buffer'] = buffer_zone
-geo['park'] = unary_union([geo['park'], spine.intersection(dev), slivers.intersection(dev)])
+geo['park'] = unary_union([geo['park'], spine.intersection(dev)])
 streets_area = tot - sum(gm.area for gm in geo.values() if not gm.is_empty)
 rows = [(k, geo[k].area) for k in ('housing', 'mixed', 'civic', 'square', 'work', 'agri', 'park', 'river', 'buffer') if not geo[k].is_empty and geo[k].area > 1]
 rows.append(('streets', streets_area))
@@ -209,14 +264,21 @@ hat = Image.new('L', (MS, MS), 0); dh = ImageDraw.Draw(hat)
 for k in range(-MS, MS, 16): dh.line([(k, MS), (k + MS, 0)], fill=255, width=3)
 bm = Image.new('L', (MS, MS), 0); fill(ImageDraw.Draw(bm), buffer_zone, 255)
 SITE.paste((120, 158, 96, 255), (0, 0), Image.fromarray(np.minimum(np.asarray(hat), np.asarray(bm))))
+fill(ds, river_out, KEY['river'][1] + (255,))                     # river park between the fence and the river
 for k in ('river', 'park', 'housing', 'mixed', 'civic', 'square', 'work', 'agri'):
     if geo[k].is_empty: continue
     fill(ds, geo[k], KEY[k][1] + (255,))
 fill(ds, SCHOOL, KEY['civic'][1] + (255,), (70, 46, 112, 255), 6)
-# block edges: thin white so the streets read as a clean grid
-for i, b in enumerate(blocks):
-    for ext, _ in rings(b): ds.line(ext + [ext[0]], fill=(255, 255, 255, 255), width=3)
+# zone edges: thin white, one outline per piece
+for k in ('park', 'housing', 'mixed', 'civic', 'square', 'work'):
+    for ext, holes in rings(geo[k]):
+        for r in [ext] + holes: ds.line(r + [r[0]], fill=(255, 255, 255, 255), width=4, joint='curve')
 M = Image.alpha_composite(M, SITE); dr = ImageDraw.Draw(M, 'RGBA')
+for w in d['water']:                                               # the river stays visible through its park
+    if w['ww'] not in ('river', 'canal', 'stream'): continue
+    for r in w['r']:
+        if len(r) > 1 and LineString(r).intersects(river_all.buffer(10)):
+            dr.line([tp(q) for q in r], fill=(140, 178, 200), width=5 if w['ww'] != 'stream' else 3, joint='curve')
 # aeronautical height limit under 30 m over the site (RD 118/2019 surfaces, approximated): dotted outline
 e = json.load(open(os.path.join(ROOT, 'data/ex21/easements.json'))); EX0, EY0, EX1, EY1 = e['extent']
 ah = np.asarray(Image.open(os.path.join(ROOT, 'data/ex21/allowed_height.png')).convert('RGBA'))
@@ -245,7 +307,14 @@ def dotted(ln, col, r=4, step=20):
     for l in getattr(ln, 'geoms', [ln]):
         for t in np.arange(0, l.length, step * MPP):
             p = l.interpolate(t); x, y = tp((p.x, p.y)); dr.ellipse((x - r, y - r, x + r, y + r), fill=col)
-dotted(inside_offset(river_edge, RIVER_W * 0.55).intersection(P), PATH)
+def outside_offset(ln, d):
+    for side in ('left', 'right'):
+        o = ln.parallel_offset(d, side)
+        if not P.buffer(1).contains(o.interpolate(0.5, normalized=True)): return o
+rp_line = outside_offset(river_edge, 14)
+rp_line = max(getattr(rp_line, 'geoms', [rp_line]), key=lambda l: l.length)
+rp_line = LineString(chaikin(list(rp_line.simplify(6).coords), 3)[1:-1]).intersection(river_all.buffer(-3))
+dotted(rp_line, PATH)
 dotted(spine_line.intersection(P), PATH)
 dotted(inside_offset(BND, BUF_W * 0.5).intersection(P), PATH)
 # base fence (red) + runway + planning boundary (blue, the owner's convention)
@@ -275,10 +344,10 @@ lab((441150, 4110690), 'NEW SCHOOL\nvacant plot today\n≈ %s m²' % format(roun
 cc = unary_union([geo['civic'], geo['square']]).centroid
 lab((cc.x, cc.y + 20), 'SHARED CIVIC CENTRE', 38, 'B', (60, 40, 96))
 sq = geo['square'].representative_point(); lab((sq.x, sq.y), 'civic\nsquare', 26, 'b', (60, 40, 96))
-wk = geo['work'].representative_point(); lab((wk.x, wk.y + 250), 'EMPLOYMENT +\nMUNICIPAL\nSERVICES', 30, 'B', (30, 62, 88))
+wk = (OWg if not OWg.is_empty else geo['work']).representative_point(); lab((wk.x + 8, wk.y), 'EMPLOYMENT\n+ MUNICIPAL\nSERVICES', 26, 'B', (30, 62, 88))
 hs = geo['housing']; hp = max(getattr(hs, 'geoms', [hs]), key=lambda p: p.area).representative_point(); lab((hp.x, hp.y), 'HOUSING', 34, 'B', (110, 84, 20))
 mp = north_edge.interpolate(0.42, normalized=True); mv = xy(uv((mp.x, mp.y))[0], 38); lab(mv, 'MIXED-USE FRONT', 27, 'B', (120, 40, 30))
-rp = river_edge.interpolate(0.55, normalized=True); lab((rp.x - 120, rp.y - 90), 'LINEAR RIVER PARK', 32, 'B', (52, 96, 44))
+rp = river_edge.interpolate(0.52, normalized=True); lab((rp.x - 95, rp.y - 75), 'LINEAR RIVER PARK', 30, 'B', (52, 96, 44))
 sp_ = spine_line.interpolate(0.36, normalized=True); lab((sp_.x + 8, sp_.y), 'green\nlink', 26, 'b', (52, 96, 44))
 bz = BND.interpolate(0.55, normalized=True); lab((bz.x - 70, bz.y), 'BUFFER', 30, 'B', (60, 96, 50))
 ly_, lx_ = ndimage.center_of_mass(low); lab((lx_ - 175, ly_ + 40), 'aircraft height\nlimit < 30 m\n(approach, runway 36)', 24, 'b', (130, 36, 34))
@@ -305,7 +374,7 @@ for k, a in rows:
     if k == 'streets':
         D.line((px, y + 22, px + sw_, y + 22), fill=ROAD, width=6); D.line((px, y + 38, px + sw_, y + 38), fill=(255, 255, 255), width=1)
         D.rectangle((px, y + 4, px + sw_, y + 44), outline=(190, 186, 180), width=2)
-        name = 'Streets: main roads (dark) + local streets'
+        name = 'Main roads (local streets are counted inside each zone)'
     elif k == 'buffer':
         D.rectangle((px, y + 4, px + sw_, y + 44), fill=(226, 234, 214), outline=(120, 158, 96), width=2)
         for t_ in range(-44, sw_, 12): D.line((max(px, px + t_), y + 44 - max(0, -t_), min(px + sw_, px + t_ + 40), y + 4 + max(0, t_ + 40 - sw_)), fill=(120, 158, 96), width=3)
@@ -318,6 +387,9 @@ for k, a in rows:
 D.line((px, y + 4, px + pw, y + 4), fill=INK, width=2); y += 18
 D.text((px, y), 'Planning area (owner’s boundary)', font=F(30, 'b'), fill=INK)
 D.text((px + pw - 330, y), '%.2f' % (tot / 1e6), font=F(30, 'b'), fill=INK, anchor='ra'); D.text((px + pw, y), '100 %', font=F(30, 'b'), fill=INK, anchor='ra'); y += 58
+D.rectangle((px, y + 4, px + sw_, y + 44), fill=KEY['river'][1], outline=(255, 255, 255))
+D.text((px + sw_ + 26, y + 2), '+ River park between the fence and the river (outside the base)', font=F(29), fill=INK)
+D.text((px + pw - 330, y + 2), '%.2f' % (river_out.area / 1e6), font=F(29, 'm'), fill=INK, anchor='ra'); D.text((px + pw, y + 2), 'extra', font=F(29, 'm'), fill=INK, anchor='ra'); y += 54
 D.rectangle((px, y + 4, px + sw_, y + 44), fill=KEY['civic'][1], outline=(70, 46, 112), width=4)
 D.text((px + sw_ + 26, y + 2), '+ New school on a vacant plot in Las Gabias (outside the base)', font=F(29), fill=INK)
 D.text((px + pw - 330, y + 2), '%.3f' % (SCHOOL.area / 1e6), font=F(29, 'm'), fill=INK, anchor='ra'); D.text((px + pw, y + 2), 'extra', font=F(29, 'm'), fill=INK, anchor='ra'); y += 54
@@ -350,6 +422,10 @@ notes = ['Shares, positions and street lines are assumptions for discussion,',
          'Churriana’s grid, foot + cycle links between the towns, a buffer to',
          'the base, ecological continuity from the town to the river.',
          '',
+         'Each use is drawn as whole zones (gross areas, local streets inside).',
+         'River park and north-east employment: outlines drawn by the owner',
+         'in Map Studio (Dec 2026); the park edge smoothed along the river.',
+         '',
          'Base: own 1:2500 base (OSM contributors, ODbL; IGN, CC BY 4.0).',
          'Planning boundary: owner’s map, ±15 m. School plot: vacant on the',
          'PNOA aerial and in OSM + Catastro (traced ±3 m); ownership + zoning to check.',
@@ -376,5 +452,6 @@ out = os.path.join(OUT, f'alt1_{ALT}_landuse.png')
 sheet.save(out, dpi=(300, 300), optimize=True)
 json.dump({'alt': ALT, 'crs': 'EPSG:25830', 'planning_area_km2': round(tot / 1e6, 3),
            'uses_km2': {k: round(a / 1e6, 3) for k, a in rows}, 'height_limit_lt30m_km2': round(lowA / 1e6, 3),
+           'river_park_outside_km2': round(river_out.area / 1e6, 3), 'school_km2': round(SCHOOL.area / 1e6, 3),
            'map_frame': [X0, Y0, X1, Y1], 'map_px': [MX, MY, MS]}, open(out.replace('.png', '.json'), 'w'), indent=1)
 print('wrote', out)
