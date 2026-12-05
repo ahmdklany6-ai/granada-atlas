@@ -259,7 +259,8 @@ if not PLAN: ax.vignette(*((260, 170) if CLEAN else (60, 40)))
 if False:                                                       # the data stops at the frame: fade it out softly there
     from PIL import Image as _I, ImageFilter as _F
     _m = _I.new('L', ax.img.size, 0); ImageDraw.Draw(_m).polygon([ax.Pf(x, y) for x, y in D['FR'].buffer(-40, join_style=2).exterior.coords], fill=255)
-    ax.img = _I.composite(ax.img, _I.new('RGB', ax.img.size, PAPER), _m.filter(_F.GaussianBlur(60))); ax.df = ImageDraw.Draw(ax.img, 'RGBA'); img = ax.img; d = ax.df
+    ax.img = _I.composite(ax.img, _I.new('RGB', ax.img.size, PAPER), _m.filter(_F.GaussianBlur(60))); ax.df = ImageDraw.Draw(ax.img, 'RGBA')
+img = ax.img; d = ax.df
 
 # words on the ground
 O, E_, S_ = np.array([441481.0, 4110337.0]), wg.E, wg.S
