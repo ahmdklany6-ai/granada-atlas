@@ -58,7 +58,7 @@ for b in LAY.get('buildings', []):
         if o > 0.01 * g.area + 1: err(f"building {b.get('id')}: {o:.0f} m² outside its zone '{z}'")
         if u in ('mixed', 'homes') and not g.buffer(-12.5).is_empty: err(f"building {b.get('id')}: deeper than 25 m (flats need light on two sides: 11–16 m is usual)")
         if u in ('mixed', 'homes') and g.buffer(-4.0).is_empty: err(f"building {b.get('id')}: thinner than 8 m")
-        c = g.intersection(CORR).area
+        c = g.intersection(CORR).area if not b.get('z0') else 0.0     # an upper storey over a street or passage (z0 > 0) may span it
         if c > 1.5: err(f"building {b.get('id')}: {c:.0f} m² on a street")
         for i in EXT.query(g):
             if EXB[i].intersection(g).area > 1: err(f"building {b.get('id')}: stands on an existing building"); break
@@ -69,6 +69,9 @@ for i, (g, z, u, f, b) in enumerate(B):
     for j in bt.query(g.buffer(3)):
         if j <= i: continue
         h = B[j][0]; a = g.intersection(h).area
+        zr = lambda bb: (bb.get('z0', 0.0), bb.get('z1', 4.2 + (int(bb['floors']) - 1) * 3.0 if bb['use'] == 'mixed' else int(bb['floors']) * 3.8))             # stacked storeys (an upper building over a lower one) do not clash
+        (a0, a1), (c0, c1) = zr(b), zr(B[j][4])
+        if a1 <= c0 + 0.01 or c1 <= a0 + 0.01: continue
         if a > 0.5: err(f"buildings {b.get('id')} and {B[j][4].get('id')} overlap ({a:.0f} m²)")
         elif 0.05 < g.distance(h) < 3.0: warn(f"buildings {b.get('id')} and {B[j][4].get('id')}: a gap of {g.distance(h):.1f} m (join them, or leave ≥ 4 m)")
 # facing distance: flats closer than 12 m face to face over a long stretch

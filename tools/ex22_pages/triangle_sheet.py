@@ -123,6 +123,17 @@ def finish_3d(ax, img, D, L, ZONE, STATS, G, story):
         img.alpha_composite(lay)
         if b.get('text'): ts.text_on_path(img, pts, b['text'], b.get('size', 34), COL(b.get('text_col', b.get('col', 'red'))), 'b', 0.10, b.get('text_offset', 0.5))
     d = ImageDraw.Draw(img, 'RGBA')
+    # plain labels with a thin leader (owner, 5 Dec: "without the symbols and the circles")
+    for lb in story.get('labels', []):
+        x0, y0 = Pf(lb['anchor'], lb.get('z', 0.0)); up = lb.get('lift', 400) > 0; ty = y0 - lb.get('lift', 400); x = x0 + lb.get('dx', 0)
+        d.line([(x0, y0), (x, ty + (14 if up else -14))], fill=(70, 70, 70, 255), width=3)
+        d.ellipse([x0 - 6, y0 - 6, x0 + 6, y0 + 6], fill=(70, 70, 70, 255))
+        if up:
+            d.text((x, ty - 40), lb['title'], font=fnt('b', 36), fill=(40, 40, 40, 255), anchor='ms')
+            if lb.get('sub'): d.text((x, ty - 4), lb['sub'], font=fnt('r', 28), fill=(110, 110, 108, 255), anchor='ms')
+        else:
+            d.text((x, ty + 14), lb['title'], font=fnt('b', 36), fill=(40, 40, 40, 255), anchor='mt')
+            if lb.get('sub'): d.text((x, ty + 58), lb['sub'], font=fnt('r', 28), fill=(110, 110, 108, 255), anchor='mt')
     # callouts
     try:
         import triangle_pictos as tp
@@ -170,7 +181,7 @@ def finish_plan(ax, img, D, L, ZONE, STATS, G, story):
     # entrances: a small arrow into the quarter at each point where the plan meets the streets around it
     ST = G['ST']; net = unary_union([s['g'] for s in ST]) if ST else None
     ECOL = {'car': INK, 'ped': R['water_d'], 'bridge': R['water_d'], 'bike': R['water_d']}
-    for e in L.get('entrances', []):
+    for e in ([] if story.get('no_symbols') else L.get('entrances', [])):
         p = Point(e['at']); x, y = Pf(e['at']); col = ECOL.get(e.get('kind'), INK)
         ang = None
         if net is not None:

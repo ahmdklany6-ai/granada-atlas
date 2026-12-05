@@ -25,7 +25,8 @@ from triangle_style import RAxo, REF as R, WHITE
 
 MODE, LAYOUT, FRAME, OUT = sys.argv[1:5]
 D = wd.load(FRAME); L = json.load(open(LAYOUT)); FR = D['FR']
-ZONE = {k: Polygon(v).buffer(0) for k, v in L['zones'].items()} if 'zones' in L else None
+def _zone(v): return MultiPolygon([Polygon(r) for r in v]).buffer(0) if isinstance(v[0][0], list) else Polygon(v).buffer(0)
+ZONE = {k: _zone(v) for k, v in L['zones'].items()} if 'zones' in L else None
 if ZONE is None:                                        # a layout from the design kit: the zones are in the kit's site.json
     _site = json.load(open(os.environ['SITE'])); ZONE = {k: Polygon(v).buffer(0) for k, v in _site['zones'].items()}
 SITE = unary_union(list(ZONE.values()))
@@ -34,7 +35,9 @@ INK, TXT, G5 = R['line'], (62, 62, 62), (140, 140, 138)
 
 # ---------------------------------------------------------------------------------------------------------------- the layout
 FL0, FL = 4.2, 3.0                                       # a shop floor, a floor of flats (metres)
-def height(b): return (FL0 + (b['floors'] - 1) * FL) if b['use'] == 'mixed' else (b['floors'] * 3.8 if b['use'] == 'school' else b['floors'] * FL + 0.4)
+def height(b):
+    if b.get('z0'): return b['z1']
+    return (FL0 + (b['floors'] - 1) * FL) if b['use'] == 'mixed' else (b['floors'] * 3.8 if b['use'] == 'school' else b['floors'] * FL + 0.4)
 B = [dict(b, g=Polygon(b['poly']).buffer(0)) for b in L['buildings']]
 ST = [dict(s, g=LineString(s['line'])) for s in L['streets']]
 OPEN = [dict(o, g=Polygon(o['poly']).buffer(0)) for o in L.get('open', [])]
@@ -47,9 +50,9 @@ river = D['river'] if D['river'].geom_type == 'LineString' else linemerge(D['riv
 def stats():
     z = {}
     for k in ('strip', 'res', 'school'):
-        bs = [b for b in B if b['zone'] == k]; fp = sum(b['g'].area for b in bs)
-        shops = sum(b['g'].area for b in bs if b['use'] == 'mixed')
-        flats = sum(b['g'].area * (b['floors'] - 1) for b in bs if b['use'] == 'mixed') + sum(b['g'].area * b['floors'] for b in bs if b['use'] == 'homes')
+        bs = [b for b in B if b['zone'] == k]; fp = sum(b['g'].area for b in bs if not b.get('z0'))
+        shops = sum(b['g'].area for b in bs if b['use'] == 'mixed' and not b.get('z0'))
+        flats = sum(b['g'].area * (round((b['z1'] - b['z0']) / 3.0) if b.get('z0') else b['floors'] - 1) for b in bs if b['use'] == 'mixed') + sum(b['g'].area * b['floors'] for b in bs if b['use'] == 'homes')
         school = sum(b['g'].area * b['floors'] for b in bs if b['use'] == 'school')
         fl = sorted({b['floors'] for b in bs})
         z[k] = dict(area=ZONE[k].area, n=len(bs), footprint=fp, shops=shops, flats=flats, school=school, floors=fl, dwellings=flats * 0.85 / 90.0)
@@ -88,7 +91,7 @@ if PLAN:
     HB = 300; fx0, fy0, fx1, fy1 = FR.bounds; W = 3600; H = HB + int(round(W * (fy1 - fy0) / (fx1 - fx0)))
     ax = RAxo(W, H, FR, az=0, el=89.9, box_px=(0, HB, W, H), ss=2, zfit=0)
 else:
-    W, H = 4961, 3508
+    W, H = (4961, 2790) if os.environ.get('WIDE') == '1' else (4961, 3508)     # WIDE: 16:9, like the group sheets
     FIT = unary_union([ZONE['strip'], ZONE['res'], ZONE['school'], ZONE['park']])
     bx = tuple(int(v) for v in os.environ.get('BOX', '300,330,4660,3120').split(','))
     ax = RAxo(W, H, FIT, az=float(os.environ.get('AZ', 30)), el=float(os.environ.get('EL', 38)), box_px=bx, ss=2, zfit=10)
@@ -115,15 +118,22 @@ ax.fill(no_holes(GAP.buffer(0)), R['beige'])
 ax.fill(no_holes(ZONE['res']), R['beige'])
 ax.fill(no_holes(ZONE['strip']), R['salmon'])
 ax.fill(no_holes(ZONE['school']), mix(R['beige_d'], WHITE, 0.25))
+GONE = unary_union([LineString(l) for l in L.get('removed_streets', [])]).buffer(1.5) if L.get('removed_streets') else None   # owner: the road moved off the park side
 CARHW = ('trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service')
 for g, s in sorted(D['streets'], key=lambda t: wd.WID.get(t[1].get('hw'), 6)):
-    if not g.intersects(V): continue
+    if not g.intersects(V) or (GONE is not None and g.within(GONE)): continue
     f = fade_of(g)
     if f > 0.9: continue
     hw = s.get('hw'); w = wd.WID.get(hw, 6)
     col = (233, 233, 231) if hw in ('secondary', 'tertiary', 'primary', 'trunk') else ((240, 240, 238) if hw in CARHW else (247, 245, 240))
     if hw not in CARHW and g.intersects(ZONE['park']): col = (250, 247, 240)
     ax.fill(g.buffer(w / 2, cap_style=2).intersection(FR), mix(col, WHITE, f))
+# the owner's red mark: the road on the river's west bank and its roundabout (proposal)
+for m in L.get('moved_roads', []):
+    g = LineString(m['line']); ax.fill(no_holes(g.buffer(m['width'] / 2, cap_style=2, join_style=1)), (214, 214, 210))
+    ax.stroke(g, WHITE, 0.8, 0.02, (4, 6))
+for rb in L.get('roundabouts', []):
+    c = Point(rb['at']); ax.fill(c.buffer(rb['r'] + 4), (214, 214, 210)); ax.fill(c.buffer(rb['r'] - 5), (196, 208, 176))
 # the river: its channel, the water
 for g, w in D['water']:
     if not g.intersects(V): continue
@@ -178,13 +188,18 @@ if os.environ.get('BAU'):
 # ---- the proposal in 3D
 for b in B:
     g, h = b['g'], height(b)
+    if b.get('z0'):                                          # an upper building over a passage or street / the storey on top of the row
+        ax.solid(g, b['z0'], h, 'mixed'); continue
     if b['use'] == 'mixed':
         pl = g.buffer(2.4, join_style=2).difference(unary_union([s['g'].buffer((s.get('width') or 10) / 2 - 0.5) for s in ST if s['g'].distance(g) < 16] or [Point(0, 0)]))
         pl = max(polys(pl), key=lambda q: q.area) if polys(pl) else g
-        ax.solid(pl if pl.contains(g.buffer(-0.5)) else g.buffer(0.3), 0, FL0, 'plinth', cast=False)
+        closed = len(g.buffer(0.5).buffer(-0.5).interiors) > 0 if g.buffer(0.5).buffer(-0.5).geom_type == 'Polygon' else False   # a closed court (slit 0.35 m)
+        ax.solid(g if closed else (pl if pl.contains(g.buffer(-0.5)) else g.buffer(0.3)), 0, FL0, 'plinth', cast=False)
         ax.solid(g, FL0, h, 'mixed', accent='orange')
     elif b['use'] == 'school': ax.solid(g, 0, h, 'school')
     else: ax.solid(g, 0, h, 'flat', accent='yellow' if (int(g.centroid.x) + int(g.centroid.y)) % 3 == 0 else None)
+CAFES = [Polygon(c['poly']) for c in L.get('cafes', [])]
+for c in CAFES: ax.solid(c, 0, 3.6, 'kiosk')
 for s in SEATS: ax.solid(s['g'], 0, 0.7, 'deck', cast=False)
 for b in BRIDGES:
     ax.solid(b['g'].buffer((b.get('width') or 4.0) / 2 + 0.6, cap_style=2), 1.2, 1.8, 'bridge')
@@ -192,6 +207,7 @@ ppark, pstrip, pres = prep(ZONE['park']), prep(ZONE['strip']), prep(ZONE['res'])
 court = prep(unary_union([o['g'] for o in OPEN if 'court' in (o.get('kind') or '').lower() or 'garden' in (o.get('kind') or '').lower()] or [Point(0, 0)]))
 for t in TREES:
     x, y = t[0], t[1]; r = (t[2] if len(t) > 2 else 3.0); p = Point(x, y)
+    if any(c.distance(p) < r + 2 for c in CAFES): continue
     ax.tree(x, y, r * (1.0 if not PLAN else 0.9), 'park' if ppark.contains(p) else ('court' if court.contains(p) else 'street'))
 ax.flush(0.20 if not PLAN else 0.16)
 img = ax.finish().convert('RGBA'); ax.img = img; ax.df = ImageDraw.Draw(img, 'RGBA')
