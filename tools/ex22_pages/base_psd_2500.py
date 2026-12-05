@@ -261,8 +261,6 @@ for nm, p in names:
 add_layer('11 Town names', L11); del L11
 
 # ---- the PSD (bottom first) and a flat preview, in a fresh process (a 400 MB PSD needs the memory)
-import subprocess
-subprocess.run([sys.executable, os.path.abspath(__file__), '--psd', OUTD, str(DPI)], check=True)
 open(os.path.join(OUTD, 'README.txt'), 'w').write(
     'Armilla air base and the five towns around it (Armilla, Churriana de la Vega, Las Gabias, Alhendín, Ogíjares)\n'
     'Scale 1:2,500 at %d dpi (print at 100%% for 1:2,500): %d x %d px = %d x %d mm. EPSG:25830, frame %d,%d - %d,%d.\n'
@@ -271,4 +269,5 @@ open(os.path.join(OUTD, 'README.txt'), 'w').write(
     'a dot where only a point is mapped), the owner\'s school plot (proposal), town names.\n'
     'Sources: OpenStreetMap contributors (ODbL 1.0); D. G. del Catastro (buildings); the 2040 projection is ours (an estimate).\n'
     % (DPI, W, H, round(W / DPI * 25.4), round(H / DPI * 25.4), X0, Y0, X1, Y1))
-print('written', OUTD)
+print('layers written', OUTD, '- building the PSD', flush=True)
+os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), '--psd', OUTD, str(DPI)])   # a fresh process: the drawing memory is freed
