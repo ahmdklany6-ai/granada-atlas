@@ -56,7 +56,7 @@ for b in LAY.get('buildings', []):
         if not (lo <= f <= hi): err(f"building {b.get('id')}: {f} floors, allowed {lo}–{hi} for {u}")
         o = g.difference(ZN[z].buffer(0.5)).area
         if o > 0.01 * g.area + 1: err(f"building {b.get('id')}: {o:.0f} m² outside its zone '{z}'")
-        if u in ('mixed', 'homes') and not g.buffer(-12.5).is_empty: err(f"building {b.get('id')}: deeper than 25 m (flats need light on two sides: 11–16 m is usual)")
+        if u in ('mixed', 'homes') and not b.get('prog') and not g.buffer(-12.5).is_empty: err(f"building {b.get('id')}: deeper than 25 m (flats need light on two sides: 11–16 m is usual)")
         if u in ('mixed', 'homes') and g.buffer(-4.0).is_empty: err(f"building {b.get('id')}: thinner than 8 m")
         c = g.intersection(CORR).area if not b.get('z0') else 0.0     # an upper storey over a street or passage (z0 > 0) may span it
         if c > 1.5: err(f"building {b.get('id')}: {c:.0f} m² on a street")

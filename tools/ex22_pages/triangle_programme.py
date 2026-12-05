@@ -251,9 +251,11 @@ for nm_, arm, fl in (('road', road_arm, 5), ('park', park_arm, 4)):
             cut = LineString([(hc.x - _u[1] * 80, hc.y + _u[0] * 80), (hc.x + _u[1] * 80, hc.y - _u[0] * 80)]).buffer(0.05, cap_style=2)
             todo += polys(q.difference(cut))
         return out
-    for gpc in _no_holes(ring_.difference(blk.buffer(0.01)).buffer(0)):
-        if gpc.area < 80 or thick(gpc) < 6 or gpc.intersection(_gaps).area < 0.5 * gpc.area: continue     # only over a street or a passage
+    for gpc in _no_holes(arm.buffer(-3, join_style=2).difference(blk.buffer(0.01)).buffer(0)):
+        if gpc.area < 80 or thick(gpc) < 9 or gpc.buffer(-4).is_empty: continue     # owner, 5 Dec: "close them from above" — every gap along the arm is built over
         L.building(gpc, 'strip', 'mixed', fl); L.d['buildings'][-1].update(z0=7.2, z1=top, upper='bridge')
+        if not gpc.buffer(-12.5).is_empty:                  # too deep for flats: offices and public rooms lit from the roof
+            L.d['buildings'][-1].update(prog='offices + public rooms (deep plan, roof lights; proposal)')
     for piece in polys(band.simplify(0.5)):
         L.building(piece, 'strip', 'mixed', fl); L.d['buildings'][-1].update(z0=top, z1=top + FL_, upper='crown')
 for q in []:
@@ -468,10 +470,12 @@ def gfa(z, flats=True):
     t = 0
     for b_, g in B_:
         if b_['zone'] != z: continue
+        if b_.get('prog') and flats: continue                       # deep upper pieces: offices + public rooms, no flats
         if b_.get('z0'): t += g.area * round((b_['z1'] - b_['z0']) / 3.0); continue
         t += g.area * ((b_['floors'] - 1) if b_['use'] == 'mixed' else b_['floors']) if flats else g.area
     return t
 shops = sum(g.area for b_, g in B_ if b_['use'] == 'mixed' and not b_.get('z0')); fl_s, fl_r = gfa('strip'), gfa('res'); sch = sum(g.area * b_['floors'] for b_, g in B_ if b_['use'] == 'school')
+offi = sum(g.area * round((b_['z1'] - b_['z0']) / 3.0) for b_, g in B_ if b_.get('prog'))
 dw = lambda v: v * 0.85 / 90.0
 runm = sum(LineString(p_['line']).length for p_ in L.d['park']['paths'] if p_['kind'] == 'run'); cycm = sum(LineString(p_['line']).length for p_ in L.d['park']['paths'] if p_['kind'] == 'cycle')
 gard = sum(Polygon(o['poly']).area for o in L.d['open'] if o.get('name') == 'Public garden')
@@ -521,11 +525,11 @@ L.d['story'] = dict(
                  dict(at=river_pt(380, 32), lines=['RIVER PARK', '%s m²' % n100(area_of('park'))], col='red', size=40)],
     table=dict(at=[40, 3150], colw=[300, 170, 330, 120, 210, 170], size=26, rh=48,
                rows=[['', 'Zone m²', 'Use', 'Floors', 'Floor area m²', 'Homes*'],
-                     [('salmon', 'Blue band'), n100(area_of('strip')), 'shops, cafés + flats', '4–5', n100(shops + fl_s), '≈ ' + n10(dw(fl_s))],
+                     [('salmon', 'Blue band'), n100(area_of('strip')), 'shops, offices + flats', '4–5', n100(shops + fl_s + offi), '≈ ' + n10(dw(fl_s))],
                      [('beige', 'Triangle'), n100(area_of('res')), 'flats', '3–5', n100(fl_r), '≈ ' + n10(dw(fl_r))],
                      [((206, 210, 186), 'River park'), n100(area_of('park')), 'run %s km · cycle %s km' % (km(runm), km(cycm)), '', '', ''],
                      [((220, 214, 190), 'School'), n100(area_of('school')), 'school, yard, court', '2', n100(sch), '']],
-               foot=['Shop floors: %s m² · public gardens in the triangle: %s m² · %d terraces · 2 footbridges' % (n100(shops), n100(gard), len(L.d['park']['seats'])),
+               foot=['Shop floors: %s m² · offices + public rooms over the passages: %s m² · public gardens in the triangle: %s m² · %d terraces · 2 footbridges' % (n100(shops), n100(offi), n100(gard), len(L.d['park']['seats'])),
                      '* Homes: an ESTIMATE (floor area of flats × 0.85 ÷ 90 m²); the triangle continues east of the frame']),
     credit='Proposal (studio, exercise 2.2) on the owner\'s zones · existing buildings: Catastro / OpenStreetMap contributors (ODbL) · white town incl. 2040 projection',
     avoid_px=[[60, 3150, 1900, 3508], [3300, 3300, 4961, 3508]],
