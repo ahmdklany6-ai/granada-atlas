@@ -31,7 +31,9 @@ TIPG = Polygon(TIP).buffer(4)
 STRIP = MultiPolygon([q for q in polys(STRIP.difference(TIPG.buffer(2))) if q.area > 2000])
 PARK = unary_union([PARK, TIPG.difference(RES.buffer(2)).difference(STRIP.buffer(1))]).buffer(0)
 # owner's note (second round): "cut the park here and let the street through" — the Carretera de Gabia crosses the park to the roundabout
-GABIA_CUT = LineString(GABIA_LINK).buffer(12, cap_style=2)
+# owner, 5 Dec (third round): "put the street and the park back as they are today" — no cut, no moved road, no new roundabout
+ROADS_TODAY = True
+GABIA_CUT = LineString(GABIA_LINK).buffer(12, cap_style=2) if not ROADS_TODAY else Polygon()
 PARK = MultiPolygon([q for q in polys(PARK.difference(GABIA_CUT)) if q.area > 500]).buffer(0)
 ZONE['strip'], ZONE['park'] = STRIP, PARK
 L = Layout('Blocks on the edges, courts inside',
@@ -80,6 +82,7 @@ _keep_names = ('Carretera de Gabia', 'Carretera de Granada a Alhama de Granada',
                'Calle Las Estanquillas', 'Camino Río Dílar')
 L.d['removed_streets'] = [s_['line'] for s_ in SITE['streets'] if s_['car'] and s_.get('nm') not in _keep_names
                           and LineString(s_['line']).intersection(PARK.buffer(8)).length > 0.5 * LineString(s_['line']).length]
+if ROADS_TODAY: L.d['moved_roads'], L.d['roundabouts'], L.d['removed_streets'] = [], [], []
 
 # Los Llanos's streets carried across the road down to the river
 CROSS = [('Calle Paseo de la Alameda', 'shared', 11), ('Camino de Churriana (roundabout on the Carretera de Gabia)', 'main', 22),
@@ -502,7 +505,7 @@ L.d['story'] = dict(
             dict(anchor=P(pk_b), z=17, title='SHOPS + FLATS · 4 FLOORS', sub='on the park, passages underneath', lift=-640, dx=260),
             dict(anchor=P(res_c), z=14, title='APARTMENT BLOCKS · 3–5 FLOORS', sub='%s m²' % n100(area_of('res')), lift=560),
             dict(anchor=P(runl.interpolate(0.30, normalized=True)), z=0, title='RIVER PARK', sub='%s m² · run %s km · cycle %s km' % (n100(area_of('park')), km(runm), km(cycm)), lift=-560),
-            dict(anchor=RB, z=0, title='ROUNDABOUT + ROAD ON THE WEST BANK', sub='moved from the park side (proposal)', lift=-760)],
+            ] + ([] if ROADS_TODAY else [dict(anchor=RB, z=0, title='ROUNDABOUT + ROAD ON THE WEST BANK', sub='moved from the park side (proposal)', lift=-760)]),
     key=[('box', 'salmon', 'Shops + flats  %s m²' % n100(area_of('strip'))), ('box', 'beige', 'Homes  %s m²' % n100(area_of('res'))),
          ('box', (217, 223, 199), 'River park  %s m²' % n100(area_of('park'))), ('box', (220, 214, 190), 'School plot  %s m²' % n100(area_of('school')))],
     note='Coloured: the proposal · white: the town today and as the plan in force leaves it by 2040 (projection) · areas measured on the owner\'s zones',
