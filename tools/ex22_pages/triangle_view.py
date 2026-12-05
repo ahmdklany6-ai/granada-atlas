@@ -175,6 +175,18 @@ for p in sorted(PATHS, key=lambda p: {'walk': 0, 'cycle': 1, 'run': 2}.get(p['ki
     ax.fill(no_holes(g), PCOL.get(p['kind'], PCOL['walk']))
     if p['kind'] == 'run': ax.stroke(p['g'], mix(R['terra_d'], WHITE, 0.55), 0.6, 0.03)
     if p['kind'] == 'cycle': ax.stroke(p['g'], mix(R['yellow'], WHITE, 0.6), 0.6, 0.03, (5, 5))
+# owner, 5 Dec: "the street is here" — today's roads that cross the river stay on top of the water, the park and its tracks (bridges)
+RIV = unary_union([g for g, w in D['water'] if w.get('ww') == 'river'])
+_xn = {s.get('nm') for g, s in D['streets'] if s.get('hw') in CARHW and s.get('nm') and g.intersects(RIV) and g.intersects(V)}
+for g, s in D['streets']:
+    hw = s.get('hw')
+    if hw not in CARHW or not g.intersects(V) or fade_of(g) > 0.6: continue
+    if not (g.intersects(RIV) or (s.get('nm') in _xn and g.distance(RIV) < 90) or (not s.get('nm') and g.length < 40 and g.distance(RIV) < 110)): continue
+    if GONE is not None and g.within(GONE): continue
+    w = wd.WID.get(hw, 6); bg = g.intersection(ZONE['park'].buffer(30).union(RIV.buffer(30)))
+    for q in lines(bg) if bg.geom_type != 'GeometryCollection' else []:
+        ax.fill(no_holes(q.buffer(w / 2 + 1.2, cap_style=2, join_style=1)), (205, 205, 200))
+        ax.fill(no_holes(q.buffer(w / 2, cap_style=2, join_style=1)), (233, 233, 231) if hw in ('secondary', 'tertiary', 'primary', 'trunk') else (240, 240, 238))
 
 # ---- the town: white volumes (today; with BAU, the projection to 2040), fading with distance
 used = SITE.buffer(1.0)
