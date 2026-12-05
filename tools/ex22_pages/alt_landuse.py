@@ -50,11 +50,12 @@ ALTS = {
         title='ALTERNATIVE 1 · MUNICIPALITIES',
         sub='A shared civic centre for the five towns',
         idea=['The five municipalities pool land and money for what none of them',
-              'can build alone: a school campus, a health centre, culture and sport.',
+              'can build alone: a new school, a health centre, culture and sport.',
               'Homes and services sit farthest from the runway; offices and',
               'municipal services fill the strip next to the buffer.'],
         core=(441930, 4109930), core_r=470, work_d=340, mixed_v=80, parks=2,
-        programme=[('civic', 'Shared civic centre', 'secondary + vocational school campus, health centre, library + culture hall, indoor sports hall + pool'),
+        programme=[('civic', 'New school', 'on the vacant plot in Las Gabias by the river park: it frees land in the centre for more public uses'),
+                   ('civic', 'Shared civic centre', 'health centre, library + culture hall, indoor sports hall + pool, vocational training, youth + senior centres'),
                    ('work', 'Employment strip', 'small offices + workshops, municipal depot, recycling point, fire + emergency station'),
                    ('housing', 'Housing', 'mainly affordable homes for young couples and families; the protected-housing quota of Andalusian law to be checked'),
                    ('mixed', 'Mixed-use front', 'shops and cafés on the ground floor, homes above, facing Churriana'),
@@ -145,6 +146,7 @@ if H:
 
 # ---------------------------------------------------------------- areas (km², share of the planning area)
 tot = P.area
+SCHOOL = Polygon([(441303, 4110537), (441371, 4110541), (441363, 4110352), (441330, 4110345), (441303, 4110360)])  # PNOA aerial, ±3 m
 geo = {k: unary_union([blocks[i] for i in cls if cls[i] == k]) for k in KEY}
 geo['river'] = river_park; geo['buffer'] = buffer_zone
 geo['park'] = unary_union([geo['park'], spine.intersection(dev), slivers.intersection(dev)])
@@ -172,13 +174,14 @@ def fill(dr, gm, col, outline=None, w=1):
 fx0, fy1, fx1 = 439800, 4112200, 446800
 LD = os.path.join(os.path.dirname(FLAT), 'layers_png')       # base_psd_2500.py layers; town names + air base left out
 ctx = Image.new('RGBA', (MS, MS), (247, 246, 243, 255))
-for nm, a in (('02_Industrial_zone', 0.5), ('03_Parks', 0.6), ('05_Streets', 1), ('06_Buildings_today', 0.55), ('08_Metro', 0.8)):
+for nm, a in (('02_Industrial_zone', 0.5), ('03_Parks', 0.6), ('05_Streets', 1), ('06_Buildings_today', 1), ('07_Buildings_by_2040', 1), ('08_Metro', 0.8)):
     im = Image.open(os.path.join(LD, nm + '.png')); s0 = (fx1 - fx0) / im.width
     c = im.crop((round((X0 - fx0) / s0), round((fy1 - Y1) / s0), round((X1 - fx0) / s0), round((fy1 - Y0) / s0))).resize((MS, MS), Image.LANCZOS)
     del im
     rgb = np.asarray(c.convert('RGBA'), float); al = rgb[..., 3:] / 255 * a
-    if nm != '08_Metro':  # quiet grey: lift everything towards white
-        gry = rgb[..., :3].mean(2, keepdims=True); rgb[..., :3] = 150 + gry / 255 * 100
+    gry = rgb[..., :3].mean(2, keepdims=True)
+    if nm.startswith('0') and 'Buildings' in nm: rgb[..., :3] = 112 + gry / 255 * 96   # buildings: the existing situation, clearly drawn
+    elif nm != '08_Metro': rgb[..., :3] = 150 + gry / 255 * 100                          # the rest: quiet grey, lifted towards white
     base_ = np.asarray(ctx, float); base_[..., :3] = base_[..., :3] * (1 - al) + rgb[..., :3] * al
     ctx = Image.fromarray(base_.clip(0, 255).astype('uint8'))
 M = ctx
@@ -209,6 +212,7 @@ SITE.paste((120, 158, 96, 255), (0, 0), Image.fromarray(np.minimum(np.asarray(ha
 for k in ('river', 'park', 'housing', 'mixed', 'civic', 'square', 'work', 'agri'):
     if geo[k].is_empty: continue
     fill(ds, geo[k], KEY[k][1] + (255,))
+fill(ds, SCHOOL, KEY['civic'][1] + (255,), (70, 46, 112, 255), 6)
 # block edges: thin white so the streets read as a clean grid
 for i, b in enumerate(blocks):
     for ext, _ in rings(b): ds.line(ext + [ext[0]], fill=(255, 255, 255, 255), width=3)
@@ -263,9 +267,11 @@ lab((443650, 4109400), 'ARMILLA\nAIR BASE\n(stays active)', 40, 'b', RED, (232, 
 lab((RWY[1][0] + 95, RWY[1][1] + 60), 'runway', 26, 'm', (96, 92, 90), (232, 230, 226))
 lab((442350, 4111050), 'CHURRIANA DE LA VEGA', 42, 'b', (90, 80, 76), (246, 246, 244))
 lab((443900, 4111060), 'ARMILLA', 42, 'b', (90, 80, 76), (246, 246, 244))
-lab((441250, 4110560), 'LAS GABIAS', 42, 'b', (90, 80, 76), (246, 246, 244))
+lab((441140, 4110150), 'LAS GABIAS', 42, 'b', (90, 80, 76), (246, 246, 244))
 lab((442560, 4107930), 'ALHENDÍN  ↓', 42, 'b', (90, 80, 76), (246, 246, 244))
 lab((444330, 4108450), 'OGÍJARES  →', 40, 'b', (90, 80, 76), (246, 246, 244))
+sc = SCHOOL.centroid; a0, a1 = tp((441205, 4110640)), tp((sc.x - 20, sc.y + 40)); dr.line([a0, a1], fill=(70, 46, 112), width=4); dr.ellipse((a1[0] - 7, a1[1] - 7, a1[0] + 7, a1[1] + 7), fill=(70, 46, 112))
+lab((441150, 4110690), 'NEW SCHOOL\nvacant plot today\n≈ %s m²' % format(round(SCHOOL.area, -3), ',.0f'), 28, 'B', (70, 46, 112))
 cc = unary_union([geo['civic'], geo['square']]).centroid
 lab((cc.x, cc.y + 20), 'SHARED CIVIC CENTRE', 38, 'B', (60, 40, 96))
 sq = geo['square'].representative_point(); lab((sq.x, sq.y), 'civic\nsquare', 26, 'b', (60, 40, 96))
@@ -311,12 +317,19 @@ for k, a in rows:
     D.text((px + pw, y + 2), '%d %%' % round(a / tot * 100), font=F(29, 'm'), fill=INK, anchor='ra'); y += 60
 D.line((px, y + 4, px + pw, y + 4), fill=INK, width=2); y += 18
 D.text((px, y), 'Planning area (owner’s boundary)', font=F(30, 'b'), fill=INK)
-D.text((px + pw - 330, y), '%.2f' % (tot / 1e6), font=F(30, 'b'), fill=INK, anchor='ra'); D.text((px + pw, y), '100 %', font=F(30, 'b'), fill=INK, anchor='ra'); y += 74
+D.text((px + pw - 330, y), '%.2f' % (tot / 1e6), font=F(30, 'b'), fill=INK, anchor='ra'); D.text((px + pw, y), '100 %', font=F(30, 'b'), fill=INK, anchor='ra'); y += 58
+D.rectangle((px, y + 4, px + sw_, y + 44), fill=KEY['civic'][1], outline=(70, 46, 112), width=4)
+D.text((px + sw_ + 26, y + 2), '+ New school on a vacant plot in Las Gabias (outside the base)', font=F(29), fill=INK)
+D.text((px + pw - 330, y + 2), '%.3f' % (SCHOOL.area / 1e6), font=F(29, 'm'), fill=INK, anchor='ra'); D.text((px + pw, y + 2), 'extra', font=F(29, 'm'), fill=INK, anchor='ra'); y += 54
+pub = geo['civic'].area + geo['square'].area + SCHOOL.area
+D.text((px, y + 2), 'Public land for the five towns in total (centre + square + school)', font=F(29, 'b'), fill=(70, 46, 112))
+D.text((px + pw - 330, y + 2), '%.2f' % (pub / 1e6), font=F(29, 'b'), fill=(70, 46, 112), anchor='ra'); y += 74
 # line symbols
-for sym, txt in (('blue', 'Planning area (open to civil use in this scenario)'), ('red', 'Air base that stays active (fence)'),
+for sym, txt in (('bld', 'Buildings: the existing situation (today + planned to 2040)'), ('blue', 'Planning area (open to civil use in this scenario)'), ('red', 'Air base that stays active (fence)'),
                  ('rwy', 'Runway axis between its thresholds (RD 118/2019)'), ('path', 'Foot + cycle links between the towns'),
                  ('low', 'Aircraft height limit under 30 m above ground')):
     yy = y + 24
+    if sym == 'bld': [D.rectangle((px + i * 23, yy - 12, px + i * 23 + 17, yy + 12), fill=(200, 198, 192), outline=(152, 148, 142), width=2) for i in range(3)]
     if sym == 'blue': D.line((px, yy, px + sw_, yy), fill=BLUE, width=8)
     if sym == 'red': D.line((px, yy, px + sw_, yy), fill=RED, width=8)
     if sym == 'rwy': [D.line((px + i * 24, yy, px + i * 24 + 14, yy), fill=(96, 92, 90), width=9) for i in range(3)]
@@ -338,7 +351,9 @@ notes = ['Shares, positions and street lines are assumptions for discussion,',
          'the base, ecological continuity from the town to the river.',
          '',
          'Base: own 1:2500 base (OSM contributors, ODbL; IGN, CC BY 4.0).',
-         'Planning boundary: owner’s map, ±15 m. EPSG:25830.']
+         'Planning boundary: owner’s map, ±15 m. School plot: vacant on the',
+         'PNOA aerial and in OSM + Catastro (traced ±3 m); ownership + zoning to check.',
+         'EPSG:25830.']
 for s in notes: D.text((px, y), s, font=F(26), fill=INK2 if s else INK2); y += 38
 y += 18; D.line((px, y, px + pw, y), fill=(200, 196, 188), width=2); y += 30
 D.text((px, y), 'PROGRAMME (hypothesis)', font=F(30, 'b'), fill=INK2); y += 52
