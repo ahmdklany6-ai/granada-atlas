@@ -47,6 +47,9 @@ def lines(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type in ('Li
 ALLR = unary_union(roads)
 plots = {k: [q for q in polys(zone[k].difference(ALLR).buffer(-0.6).buffer(0.6)) if q.area > 350] for k in ORDER}
 BLD, TREES, GROUND, DETAIL, ROOF, NUMS = [], [], [], [], [], []  # buildings, trees, ground fills, ground lines, roof lines, numbered places
+NEWNET = bool(os.environ.get('NEWNET'))                           # owner, 6 Dec 2026: the masterplan on his own street network (mp_newnet.py)
+NOSCHOOL = NOSCHOOL if 'NOSCHOOL' in globals() else False
+if NEWNET: exec(compile(open(os.path.join(HERE, 'mp_newnet.py')).read(), 'mp_newnet.py', 'exec'))
 # palette (owner, Dec 2026: "use these colours" — the reference sheet he chose): quiet greys for what exists, sage and olive greens,
 # pale pink paved public space, peach sports grounds, blue-white roofs, black type, one red accent
 PAVE, ASPH, YARD, PLAZA = (245, 237, 233), (219, 218, 217), (233, 231, 229), (243, 225, 222)
@@ -336,6 +339,8 @@ for i, q in enumerate(sorted(plots['civic'], key=lambda q: (round(Lc(q).centroid
     if fn: fn(R, q)
     else: civic_park(q, 100 + i, ('grove', 'meadow', 'orchard', 'grove', 'meadow')[i % 5] if q.area > 9000 else 'grove'); civic_parks.append(q)
     if not fn and A['n'] != 1: NUMS.append((8.5, q.centroid.coords[0], 'Public land kept as park (reserve for public buildings)'))
+if NEWNET: nn_build()                                             # housing, the long building, employment, public facilities, squares, walks
+if NEWNET and os.environ.get('DUMP_NN'): nn_dump(os.environ['DUMP_NN'])
 # ---------------------------------------------------------------- civic square
 for q in plots['square']:
     R = rect_of(q, 0) or Lc(q).bounds; u0, v0, u1, v1 = R; ground(q, PLAZA, 0, world=True)
@@ -372,33 +377,37 @@ for i, q in enumerate(sorted(plots['agri'], key=lambda q: Lc(q).centroid.x)):
     DETAIL.append((q.buffer(-0.8).exterior, DITCH_C, 2))            # irrigation ditch round the field (schematic)
 
 # ---------------------------------------------------------------- streets: carriageways, street trees
-SPG = spine.intersection(dev)
-ped = unary_union([zone['civic'], zone['square']]).buffer(-10)
-car = []
-for ln, w, kind in road_axes:
-    if kind == 'local': car.append(ln.buffer(3.0, cap_style=2).difference(ped).difference(SPG))
-    elif kind == 'avenue': car.append(ln.buffer(7.0, cap_style=2))
-    elif kind == 'boulevard': car.append(ln.buffer(10.5, cap_style=2))
-    else: car.append(ln.buffer(4.5, cap_style=2))
-CAR = unary_union(car).intersection(dev).buffer(0)
-MEDIAN = unary_union([ln.buffer(2.6, cap_style=2) for ln, w, kind in road_axes if kind == 'boulevard']).intersection(dev)
-MEDIAN = MEDIAN.difference(unary_union([ln.buffer(w / 2 + 2, cap_style=2) for ln, w, kind in road_axes if kind != 'boulevard']))
-bld_u = unary_union([b['g'] for b in BLD]); devc = dev.buffer(-0.5)
-for i, (ln, w, kind) in enumerate(road_axes):
-    others = unary_union([l2.buffer(w2 / 2 + 3, cap_style=2) for j, (l2, w2, k2) in enumerate(road_axes) if j != i] + [SPG.buffer(1)])
-    off = w / 2 - 2.3
-    for side in ('left', 'right'):
-        if kind == 'local' and side == 'right' and w < 15: continue
-        row(ln.parallel_offset(off, side), 11.0 if kind != 'local' else 12.5, 'street', 3.2 if kind != 'local' else 2.8, clip=devc, avoid=others, phase=0 if side == 'left' else 5.5)
-    if kind == 'boulevard': row(ln, 11.0, 'blossom', 3.4, clip=devc, avoid=others)
-row(north_edge.parallel_offset(1.2, 'right'), 12.0, 'street', 3.0, clip=P.buffer(3), avoid=unary_union([l2.buffer(w2 / 2 + 2, cap_style=2) for l2, w2, k2 in road_axes] + [spine]))
+if NEWNET: nn_streets()
+else:
+    SPG = spine.intersection(dev)
+    ped = unary_union([zone['civic'], zone['square']]).buffer(-10)
+    car = []
+    for ln, w, kind in road_axes:
+        if kind == 'local': car.append(ln.buffer(3.0, cap_style=2).difference(ped).difference(SPG))
+        elif kind == 'avenue': car.append(ln.buffer(7.0, cap_style=2))
+        elif kind == 'boulevard': car.append(ln.buffer(10.5, cap_style=2))
+        else: car.append(ln.buffer(4.5, cap_style=2))
+    CAR = unary_union(car).intersection(dev).buffer(0)
+    MEDIAN = unary_union([ln.buffer(2.6, cap_style=2) for ln, w, kind in road_axes if kind == 'boulevard']).intersection(dev)
+    MEDIAN = MEDIAN.difference(unary_union([ln.buffer(w / 2 + 2, cap_style=2) for ln, w, kind in road_axes if kind != 'boulevard']))
+    bld_u = unary_union([b['g'] for b in BLD]); devc = dev.buffer(-0.5)
+    for i, (ln, w, kind) in enumerate(road_axes):
+        others = unary_union([l2.buffer(w2 / 2 + 3, cap_style=2) for j, (l2, w2, k2) in enumerate(road_axes) if j != i] + [SPG.buffer(1)])
+        off = w / 2 - 2.3
+        for side in ('left', 'right'):
+            if kind == 'local' and side == 'right' and w < 15: continue
+            row(ln.parallel_offset(off, side), 11.0 if kind != 'local' else 12.5, 'street', 3.2 if kind != 'local' else 2.8, clip=devc, avoid=others, phase=0 if side == 'left' else 5.5)
+        if kind == 'boulevard': row(ln, 11.0, 'blossom', 3.4, clip=devc, avoid=others)
+    row(north_edge.parallel_offset(1.2, 'right'), 12.0, 'street', 3.0, clip=P.buffer(3), avoid=unary_union([l2.buffer(w2 / 2 + 2, cap_style=2) for l2, w2, k2 in road_axes] + [spine]))
 # green link from Churriana to the river: promenade, tree alley, lawns
-prom = spine_line.buffer(3.2, cap_style=2).intersection(SPG)
-ground(SPG.buffer(-2).difference(spine_line.buffer(13, cap_style=2)).difference(CAR.buffer(2)).buffer(-2).buffer(1.5), LAWN, 1.0, world=True)
-for side in ('left', 'right'):
-    row(spine_line.parallel_offset(8.0, side), 10.0, 'street', 3.4, clip=SPG.buffer(-1), avoid=CAR.buffer(3))
-scatter(SPG.buffer(-5).difference(spine_line.buffer(15, cap_style=2)).difference(CAR.buffer(5)), 1 / 190, 8, 'park')
-NUMS.append((17, spine_line.interpolate(0.30, normalized=True).coords[0], 'Green link from Churriana to the river'))
+prom = Polygon()
+if not (NEWNET and NOSPINE):
+    prom = spine_line.buffer(3.2, cap_style=2).intersection(SPG)
+    ground(SPG.buffer(-2).difference(spine_line.buffer(13, cap_style=2)).difference(CAR.buffer(2)).buffer(-2).buffer(1.5), LAWN, 1.0, world=True)
+    for side in ('left', 'right'):
+        row(spine_line.parallel_offset(8.0, side), 10.0, 'street', 3.4, clip=SPG.buffer(-1), avoid=CAR.buffer(3))
+    scatter(SPG.buffer(-5).difference(spine_line.buffer(15, cap_style=2)).difference(CAR.buffer(5)), 1 / 190, 8, 'park')
+    NUMS.append((17, spine_line.interpolate(0.30, normalized=True).coords[0], 'Green link from Churriana to the river'))
 
 # ---------------------------------------------------------------- linear river park (the owner's line) + path + gates
 def outside_offset(ln, d):
@@ -434,17 +443,28 @@ TRAIN = unary_union([rail_north, rail_branch]); BALLAST = (229, 226, 222)
 rail_bed = unary_union([rail_branch.buffer(4.5).intersection(P), rail_strip.intersection(dev.buffer(1))]).buffer(0)
 ground(rail_bed, BALLAST, 0, world=True)
 bzf = bz.difference(rail_branch.buffer(9))                        # the buffer's open land, clear of the track
+if NEWNET: bzf = bzf.difference(NN_ACCESS)                        # and of the paths to the stations
 F0 = RAIL_T + 21                                                  # the fields start here (m from the boundary)
 buf_path = LineString([BF(0, RAIL_T + 13), BF(BL, RAIL_T + 13)]).intersection(buffer_zone).difference(rail_branch.buffer(7))
 scatter(bzf.intersection(bbx(0, 2, BL, RAIL_T - 8)), 1 / 34, 4.6, 'park', (3.0, 4.8))      # tree screen between the fence and the track
-for k_, s in enumerate((70, 200)):                                # two football pitches
-    pt = bbx(s, F0, s + 105, F0 + 68).intersection(bzf); ground(pt, PITCH, 0.6, world=True)
+_pitch_s = (70, 200)
+if NEWNET:                                                        # pitches where no station path crosses
+    _pitch_s = []
+    for s0 in np.arange(40, 420, 5.0):
+        if len(_pitch_s) < 2 and not bbx(s0 - 6, F0, s0 + 111, F0 + 68).intersects(NN_ACCESS) and all(abs(s0 - o) > 125 for o in _pitch_s): _pitch_s.append(float(s0))
+for k_, s in enumerate(_pitch_s):                                 # two football pitches
+    pt = bbx(s, F0, s + 105, F0 + 68).intersection(bzf)
+    if pt.geom_type != 'Polygon': pt = max(polys(pt), key=lambda q: q.area)
+    ground(pt, PITCH, 0.6, world=True)
     DETAIL.append((pt.exterior, (255, 255, 255), 2)); DETAIL.append((LineString([BF(s + 52.5, F0), BF(s + 52.5, F0 + 68)]), (255, 255, 255), 2)); DETAIL.append((Point(BF(s + 52.5, F0 + 34)).buffer(9.15).exterior, (255, 255, 255), 2))
 for i in range(3):
     for t0 in (F0, F0 + 38):
-        ct = bbx(330 + i * 24, t0, 348 + i * 24, t0 + 34).intersection(bzf); ground(ct, TRACK, 0, world=True); DETAIL.append((ct.exterior, (255, 255, 255), 2))
-bb = bbx(178, F0 + 4, 196, F0 + 30); BLD.append(dict(g=bb, fl=1, use='civic', kind='civic', h=4.5))
-NUMS.append((14, BF(122, F0 + 34), 'Sports fields in the buffer'))
+        ct = bbx(330 + i * 24, t0, 348 + i * 24, t0 + 34).intersection(bzf)
+        if ct.geom_type != 'Polygon' or ct.area < 300: continue
+        ground(ct, TRACK, 0, world=True); DETAIL.append((ct.exterior, (255, 255, 255), 2))
+bb = bbx(_pitch_s[0] + 108, F0 + 4, _pitch_s[0] + 126, F0 + 30) if NEWNET and _pitch_s else bbx(178, F0 + 4, 196, F0 + 30)
+if not (NEWNET and bb.intersects(NN_ACCESS)): BLD.append(dict(g=bb, fl=1, use='civic', kind='civic', h=4.5))
+NUMS.append((14, BF((_pitch_s[0] + 52) if NEWNET and _pitch_s else 122, F0 + 34), 'Sports fields in the buffer'))
 for s in np.arange(440, 1010, 12.5):
     for t0 in np.arange(F0, 126, 19.0):
         cell = bbx(s, t0, s + 11, t0 + 17.5).intersection(bzf)
@@ -459,11 +479,13 @@ NUMS.append((16, BF(1300, F0 + 36), 'Solar field'))
 sx0, sy0, sx1, sy1 = SCHOOL.bounds
 sch = [box(sx0 + 6, sy1 - 22, sx1 - 8, sy1 - 8), box(sx0 + 6, sy1 - 92, sx0 + 20, sy1 - 22), box(sx1 - 30, sy1 - 78, sx1 - 8, sy1 - 50)]
 sch = [g.intersection(SCHOOL.buffer(-3)) for g in sch]
-for g in polys(unary_union(sch[:2])): BLD.append(dict(g=g, fl=2, use='civic', kind='civic', h=7.5))
-BLD.append(dict(g=sch[2], fl=1, use='civic', kind='hall', h=7.5))
 crt = box(sx0 + 30, sy0 + 22, sx1 - 10, sy0 + 50).intersection(SCHOOL.buffer(-3))
 yard = SCHOOL.buffer(-2).difference(unary_union(sch).buffer(3.5)).difference(crt.buffer(2)).buffer(-3).buffer(2.4)
-NUMS.append((10, (sx0 + 13, sy1 - 60), 'New school on the vacant plot in Las Gabias'))
+if NOSCHOOL: crt, yard = Polygon(), Polygon()                     # (owner) the Las Gabias school plot left out of this sheet
+else:
+    for g in polys(unary_union(sch[:2])): BLD.append(dict(g=g, fl=2, use='civic', kind='civic', h=7.5))
+    BLD.append(dict(g=sch[2], fl=1, use='civic', kind='hall', h=7.5))
+    NUMS.append((10, (sx0 + 13, sy1 - 60), 'New school on the vacant plot in Las Gabias'))
 
 # ---------------------------------------------------------------- numbered places: 1, 2, 3 … in the order of the programme, one number per name
 _order = []
@@ -599,7 +621,7 @@ def render_map():
     dr = ImageDraw.Draw(M)
     for q in ex:
         paint(M, q, EXB); paint(TEX, q, 0)
-    G(SCHOOL.buffer(-1), PAVE); G(yard, LAWN, 1.0); G(crt, TRACK)
+    if not NOSCHOOL: G(SCHOOL.buffer(-1), PAVE); G(yard, LAWN, 1.0); G(crt, TRACK)
     G(dev, PAVE); G(buffer_zone, MEADOW, 1.0)
     for g, col, tex in GROUND: G(g, col, tex)
     G(CAR, ASPH); G(MEDIAN, LAWN, 1.0)
@@ -612,7 +634,7 @@ def render_map():
     dr = ImageDraw.Draw(M)
     stroke(dr, RIVER, RIVER_BLUE, px(18))
     for g, col, w in DETAIL: stroke(dr, g, col, px(w * 1.6))
-    stroke(dr, crt.exterior, (255, 255, 255), px(3))
+    if not crt.is_empty: stroke(dr, crt.exterior, (255, 255, 255), px(3))
     # shadows: new buildings by height, trees
     sh = np.zeros((MH, MW), bool)
     for hc in sorted({round(b['h'] / 3) * 3 for b in BLD}):
@@ -654,6 +676,7 @@ def render_map():
                 dr.polygon(sq, fill=(224, 231, 238), outline=(124, 128, 134))
         stroke(dr, g, INK_B, px(3))
     for g, col, w in ROOF: stroke(dr, g, col, px(w))
+    if NEWNET: nn_draw_passages(M, dr)
     # trees
     for x, y, r, kind in sorted(TREES, key=lambda t_: -t_[1]):
         cx, cy = tp((x, y)); sp = sprite(r * K, kind, int(x * 7 + y * 3) % 4)
@@ -682,13 +705,16 @@ def annotate(M):
             q = l.interpolate(float(t)); x, y = tp((q.x, q.y)); r = px(8)
             if ln is rail_branch and q.distance(rail_north) < 11: continue    # the turn-out leaves the main line: no doubled dots
             dr.ellipse((x - r - px(3), y - r - px(3), x + r + px(3), y + r + px(3)), fill=(255, 255, 255)); dr.ellipse((x - r, y - r, x + r, y + r), fill=NAVY)
+    if NEWNET: nn_dashes(dr)                                            # the walks: under the numbers and the names
     for num, pt, name in NUMS:
         x, y = tp(pt); r = px(30)
         dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255), outline=(30, 30, 30), width=px(4))
         dr.text((x, y - px(1)), str(num), font=F(px(35 if num < 10 else 30), 'b'), fill=(30, 30, 30), anchor='mm')
     if A['n'] == 1: ZL = (((700, 36), 'MIXED-USE FRONT', 36, GRID_A), ((205, 438), 'SHARED CIVIC CENTRE', 46, GRID_A),
                           ((1062, 590), 'HOUSING', 46, GRID_A), ((1458, 300), 'EMPLOYMENT', 40, GRID_A - 90), ((1215, 1010), 'EMPLOYMENT', 40, GRID_A - 90))
-    else: ZL = tuple((uvp, NM[k_].replace('\n', ' ').upper(), sz, GRID_A + rot) for k_, uvp, sz, rot in A['mp_labels'])
+    else: ZL = tuple((uvp, NM[k_].replace('\n', ' ').upper(), sz, GRID_A + rot) for k_, uvp, sz, rot in A['mp_labels']
+                     if not NEWNET or (ZNL.get(k_, Polygon()).area > 5000 and ZNL[k_].distance(Point(*uvp)) < 120))   # no name where its zone has gone (Alt 3: homes → park)
+    if NEWNET: ZL = nn_free_labels(ZL)
     for uvp, text, size, ang in ZL: rot_label(M, xy(*uvp), text, size, ang, gap=5)
     rot_label(M, BF(900, F0 + 36), 'BUFFER TO THE BASE', 40, BND_A, gap=5)
     rot_label(M, xy(1235, -36), 'TRAIN', 34, GRID_A, NAVY, HALO, 10); rot_label(M, BF(585, RAIL_T - 17), 'TRAIN', 34, BND_A, NAVY, HALO, 10)
@@ -699,6 +725,7 @@ def annotate(M):
     for pt, text, size, ang, gap in LABELS: rot_label(M, pt, text, size, ang, CTXT, HALO, gap, 'm')
     rot_label(M, BF(830, -120), 'ARMILLA AIR BASE · STAYS ACTIVE', 44, BND_A, (168, 72, 66), HALO, 9, 'm')
     rot_label(M, (441917, 4109722), 'RÍO DÍLAR', 38, -39, (30, 96, 168), HALO, 9, 'b')
+    if NEWNET: nn_annotate(M, [(xy(*uvp), t_, s_, a_) for uvp, t_, s_, a_ in ZL] + [(BF(900, F0 + 36), 'BUFFER TO THE BASE', 40, BND_A)])
     return M
 LABELS = [((442330, 4111180), 'CHURRIANA DE LA VEGA', 56, 0, 12), ((441330, 4110020), 'LAS GABIAS', 50, 90, 12),
           ((441760, 4109240), 'VEGA · FARMLAND', 46, 0, 12), ((442330, 4108560), 'ALHENDÍN  ↓', 42, 0, 10)]
@@ -731,7 +758,9 @@ def diagrams(w, keys):
             for t in np.arange(0, l.length, step):
                 q = l.interpolate(float(t)); x, y = T((q.x, q.y)); d.ellipse((x - r, y - r, x + r, y + r), fill=col)
     new_b = unary_union([b['g'] for b in BLD]); out = {}
-    if 'streets' in keys:                                          # streets + connections
+    if 'streets' in keys and NEWNET:
+        im = base.copy(); d = ImageDraw.Draw(im); nn_diag_streets(im, d, T, lw, fr, major, dots); site_outline(d); out['streets'] = im
+    elif 'streets' in keys:                                        # streets + connections
         im = base.copy(); d = ImageDraw.Draw(im)
         stroke(d, major, (196, 196, 196), lw * 3, T)
         paint(im, P, (248, 247, 244), T)
@@ -763,10 +792,12 @@ def diagrams(w, keys):
         paint(im, river_all, MKEY['river'], T); stroke(d, riv, RIVER_BLUE, rw, T); paint(im, SPG, MKEY['park'], T)
         for k_ in ('park', 'housing', 'mixed', 'civic', 'square', 'work', 'agri'):
             if not zone[k_].is_empty: paint(im, zone[k_], MKEY[k_], T); stroke(d, zone[k_], (255, 255, 255), lw, T)
-        paint(im, SCHOOL, MKEY['civic'], T); site_outline(d); out['landuse'] = im
+        if not NOSCHOOL: paint(im, SCHOOL, MKEY['civic'], T)
+        site_outline(d); out['landuse'] = im
     if 'public' in keys:                                           # public facilities
         im = base.copy(); d = ImageDraw.Draw(im); paint(im, P, (248, 247, 244), T)
-        paint(im, unary_union([zone['civic'], zone['square']]), (249, 231, 233), T); paint(im, SCHOOL, (249, 231, 233), T)
+        paint(im, unary_union([zone['civic'], zone['square']]), (249, 231, 233), T)
+        if not NOSCHOOL: paint(im, SCHOOL, (249, 231, 233), T)
         for q in plots['square']: paint(im, q, (240, 204, 208), T)
         paint(im, new_b, (222, 222, 222), T)
         for b in BLD:
@@ -801,10 +832,12 @@ CELLS = {'streets': ('streets + connections', [('line', (20, 20, 20), 'main stre
          'public': ('public facilities', [('sw', ROSE, 'public buildings'), ('sw', TRACK, 'sports grounds'), ('sw', (249, 231, 233), 'public land'), ('dash', TEAL, '400 m from the square')]),
          'built': ('built form', [('sw', (34, 34, 34), 'new buildings (schematic)'), ('sw', (222, 222, 219), 'existing buildings')]),
          'limits': ('limits to building', [('line', ACCENT, 'active base'), ('dash', (60, 60, 60), 'runway axis'), ('hatch', MKEY['buffer'], 'buffer'), ('sw', (226, 164, 156), 'height limit < 30 m'), ('sw', (246, 226, 214), '30–60 m')])}
+if NEWNET: CELLS['streets'] = NN_CELL_STREETS
 SHORT = {'housing': 'Housing', 'mixed': 'Mixed use: shops below, homes above', 'civic': 'Shared public facilities', 'square': 'Civic square',
          'work': 'Employment + municipal services', 'agri': 'Agriculture', 'park': 'Parks + green link', 'river': 'River park inside the planning area',
          'buffer': 'Buffer to the base (with the train line)', 'streets': 'Main roads + train reserve'}
 SHORT.update(A.get('short', {}))
+if NEWNET: SHORT['streets'] = 'Train reserve (streets for cars counted in each zone)'; SHORT['park'] = 'Parks' + ('' if NOSPINE else ' + green link')
 def wrap(D_, text, font, width):
     out, cur = [], ''
     for word in text.split():
@@ -834,6 +867,16 @@ def symbol(sh, D_, sym, col, lx, yy):
         D_.rectangle((lx, yy - h, lx + w, yy + h), fill=LAWN); sp = sprite(px(11), 'park', 1); sh.paste(sp, (int(lx + w / 2 - sp.width / 2), int(yy - sp.height / 2)), sp)
     elif sym == 'sport':
         D_.rectangle((lx, yy - h, lx + w // 2, yy + h), fill=PITCH); D_.rectangle((lx + w // 2, yy - h, lx + w, yy + h), fill=TRACK); D_.rectangle((lx, yy - h, lx + w, yy + h), outline=(255, 255, 255), width=px(2))
+    elif sym == 'move':
+        [D_.line((lx + j * px(16), yy, lx + j * px(16) + px(10), yy), fill=col, width=px(7)) for j in range(3)]
+    elif sym == 'pass':
+        D_.rectangle((lx, yy - h, lx + w, yy + h), fill=(233, 233, 231), outline=(60, 62, 66), width=px(2))
+        for j in range(-2, 6): D_.line((lx + j * px(8), yy + h, lx + j * px(8) + 2 * h, yy - h), fill=(128, 132, 138), width=px(2))
+        D_.rectangle((lx - px(2), yy - h - px(2), lx + w + px(2), yy + h + px(2)), outline=(255, 255, 255), width=px(2))
+    elif sym == 'stat':
+        r = px(15); D_.ellipse((lx + w / 2 - r, yy - r, lx + w / 2 + r, yy + r), fill=(153, 43, 42)); D_.text((lx + w / 2, yy - px(1)), 'S', font=F(px(19), 'B'), fill=(255, 255, 255), anchor='mm')
+    elif sym == 'letter':
+        r = px(15); D_.ellipse((lx + w / 2 - r, yy - r, lx + w / 2 + r, yy + r), fill=(153, 43, 42)); D_.text((lx + w / 2, yy - px(1)), 'A', font=F(px(19), 'B'), fill=(255, 255, 255), anchor='mm')
     elif sym == 'num':
         r = px(15); D_.ellipse((lx + w / 2 - r, yy - r, lx + w / 2 + r, yy + r), fill=(255, 255, 255), outline=(30, 30, 30), width=px(3)); D_.text((lx + w / 2, yy - px(1)), '1', font=F(px(19), 'b'), fill=(30, 30, 30), anchor='mm')
 def sheet():
@@ -851,7 +894,7 @@ def sheet():
     # ---- title
     y = mg - px(24)
     D_.text((mx, y), A['title'], font=F(px(120), 'B'), fill=INK_)
-    D_.text((mx, y + px(160)), 'Schematic masterplan · 1:%d' % MAP_SCALE, font=F(px(64), 'm'), fill=INK_)
+    D_.text((mx, y + px(160)), ('Schematic masterplan on our street sketch · 1:%d' if NEWNET else 'Schematic masterplan · 1:%d') % MAP_SCALE, font=F(px(64), 'm'), fill=INK_)
     intro = A['mp_intro']
     f_ = F(px(38)); tx = mx + int(MW * 0.48)
     for i_, s_ in enumerate(wrap(D_, intro, f_, mx + MW - tx)): D_.text((tx, y + px(30) + i_ * px(54)), s_, font=f_, fill=INK2_)
@@ -859,12 +902,15 @@ def sheet():
     my = mg + px(290)
     sh.paste(annotate(render_map()), (mx, my)); D_.rectangle((mx, my, mx + MW - 1, my + MH - 1), outline=(150, 148, 144), width=px(3))
     # ---- key under the map: symbols | numbered places | scale + north
-    yk = my + MH + px(64); f_ = F(px(35)); rowh = px(55)
+    yk = my + MH + px(64); f_ = F(px(35)); rowh = px(47 if NEWNET else 55)
     heading(mx, yk, 'MAP KEY')
     syms = [('exist', None, 'Existing buildings: today + planned to 2040'), ('new', None, 'New buildings (schematic footprints)'),
             ('green', None, 'Gardens, parks and trees'), ('sw', PAVE, 'Paved ground: square, promenades, pavements'), ('sw', ASPH, 'Carriageway'),
             ('sport', None, 'Sports fields + courts'), ('dash', (48, 48, 48), 'Planning area'), ('line', ACCENT, 'Air base that stays active (fence)'),
             ('bigdots', NAVY, 'Train line: our sketch (schematic, no stations fixed)'), ('line', RIVER_BLUE, 'Río Dílar'), ('thin', DITCH, 'Streams + irrigation ditches'), ('thin', (200, 200, 194), 'Field boundaries (rustic parcels)')]
+    if NEWNET:                                                    # the street sketch: walks, passages, proposed stations
+        syms = syms[:2] + [('pass', None, 'Open passage under a building (B)'), ('move', MOVE_C, 'Main walking route, numbered (C)')] + syms[2:4] + \
+               [('sw', ASPH, 'Carriageway: streets for cars of our sketch')] + syms[5:8] + [('bigdots', NAVY, 'Train line (our sketch, schematic)'), ('stat', None, 'Station proposed in our sketch')] + syms[9:]
     for j, (sym, col, txt) in enumerate(syms):
         cy = yk + px(70) + j * rowh; symbol(sh, D_, sym, col, mx, cy + px(21)); D_.text((mx + px(62), cy), txt, font=f_, fill=INK_)
     names = {}
@@ -885,7 +931,7 @@ def sheet():
     D_.text((nx, ny - px(118)), 'N', font=F(px(40), 'b'), fill=INK_, anchor='mb')
     for i_, s_ in enumerate(('Printed at 100 % on A1 portrait', '(594 × 841 mm). EPSG:25830.')): D_.text((sx + px(130), sy + px(150) + i_ * px(48)), s_, font=F(px(32)), fill=INK2_)
     # ---- bottom band: land-use balance | programme | the hypothesis
-    yb = yk + px(70) + max(len(syms), half) * rowh + px(30)
+    yb = yk + px(70) + max(len(syms), half) * rowh + px(14 if NEWNET else 30)
     D_.line((mx, yb, mx + MW, yb), fill=RULE, width=px(3)); yb += px(42)
     cg = px(110); colw = (MW - 2 * cg) // 3
     heading(mx, yb, 'LAND-USE BALANCE · PLANNING AREA %.2f km²' % (tot / 1e6))
@@ -905,15 +951,15 @@ def sheet():
         D_.text((mx + px(60), yy), SHORT[k_], font=f2, fill=INK_)
         D_.text((mx + colw - px(160), yy), '%.3f km²' % (a_ / 1e6), font=f2, fill=INK_, anchor='ra'); D_.text((mx + colw, yy), '%.1f %%' % (a_ / tot * 100), font=f2, fill=INK2_, anchor='ra'); yy += px(50)
     yy += px(8)
-    for s_ in ('+ River park between the fence and the river, outside the planning area: %.2f km²' % (river_out.area / 1e6),
-               '+ New school plot in Las Gabias: about %s m²' % format(round(SCHOOL.area, -2), ',.0f')): D_.text((mx, yy), s_, font=F(px(31)), fill=INK2_); yy += px(44)
+    for s_ in ('+ River park between the fence and the river, outside the planning area: %.2f km²' % (river_out.area / 1e6),) + \
+              (() if NOSCHOOL else ('+ New school plot in Las Gabias: about %s m²' % format(round(SCHOOL.area, -2), ',.0f'),)): D_.text((mx, yy), s_, font=F(px(31)), fill=INK2_); yy += px(44)
     end1 = yy
     x2 = mx + colw + cg; heading(x2, yb, 'PROGRAMME OF THE ALTERNATIVE'); yy = yb + px(72); f3 = F(px(31))
     for key, name, desc in A['programme']:
         swatch(key, x2, yy + px(6), x2 + px(32), yy + px(34)); D_.rectangle((x2, yy + px(6), x2 + px(32), yy + px(34)), outline=(170, 170, 170))
         D_.text((x2 + px(50), yy), name, font=F(px(33), 'b'), fill=INK_); yy += px(46)
-        for s_ in wrap(D_, desc, f3, colw - px(50)): D_.text((x2 + px(50), yy), s_, font=f3, fill=INK2_); yy += px(41)
-        yy += px(10)
+        for s_ in wrap(D_, desc, f3, colw - px(50)): D_.text((x2 + px(50), yy), s_, font=f3, fill=INK2_); yy += px(39 if NEWNET else 41)
+        yy += px(8 if NEWNET else 10)
     end2 = yy
     x3 = x2 + colw + cg; heading(x3, yb, 'PLANNING HYPOTHESIS — NOT A DESIGN', ACCENT); yy = yb + px(72)
     facts = ['Built footprint (schematic): housing %s m² · mixed use %s m² · employment %s m² · public %s m².' % tuple(format(round(fp[k_], -2), ',.0f') for k_ in ('housing', 'mixed', 'work', 'civic')),
@@ -925,10 +971,11 @@ def sheet():
              'Areas are gross: local streets are counted inside each zone. Homes, schools and health uses are not cleared yet: Defence safety zones (a 300 m band in the 1981 BOE — still in force? to confirm), helicopter noise and the RD 118/2019 height limits must be checked first.',
              'Existing buildings: Catastro + OpenStreetMap contributors (ODbL), plus our projection of the plans in force to 2040 (an estimate), drawn like today’s buildings and counted as the present state. Streets, water and field parcels: OSM + Catastro.',
              'Planning boundary: our map, ±15 m. Its east side, the new base boundary, is redrawn parallel to the runway axis, %d m from it (Dec 2026): the traced line turned about its midpoint, so the planning area keeps its size. The shelters and apron that stand in the planning area today move east into the base that stays (our scheme).' % round(RWY_DIST),
-             'Train line: our sketch, schematic — on the existing road outside the planning area, on a reserve inside it and in the buffer, then between the river and the base fence (about 18–21 m between the river’s centre line and the fence); no stations fixed yet. ' + ('River park and north-east employment: outlines drawn by us' if A['n'] == 1 else 'River park: outline drawn by us') + ' (Map Studio, Dec 2026). School plot traced on the PNOA aerial (±3 m); ownership to check.']
+             'Train line: our sketch, schematic — on the existing road outside the planning area, on a reserve inside it and in the buffer, then between the river and the base fence (about 18–21 m between the river’s centre line and the fence); ' + ('stations as proposed in our street sketch, not fixed. ' if NEWNET else 'no stations fixed yet. ') + ('River park and north-east employment: outlines drawn by us' if A['n'] == 1 else 'River park: outline drawn by us') + ' (Map Studio, Dec 2026).' + ('' if NOSCHOOL else ' School plot traced on the PNOA aerial (±3 m); ownership to check.')]
+    if NEWNET: notes.insert(1, 'Streets for cars: our sketch of 6 Dec 2026, smoothed. Lanes, walks, passages and building shapes: design moves A–J (box on the map).')
     for t_ in notes:
-        for s_ in wrap(D_, t_, F(px(29)), colw): D_.text((x3, yy), s_, font=F(px(29)), fill=INK2_); yy += px(39)
-        yy += px(9)
+        for s_ in wrap(D_, t_, F(px(29)), colw): D_.text((x3, yy), s_, font=F(px(29)), fill=INK2_); yy += px(37 if NEWNET else 39)
+        yy += px(7 if NEWNET else 9)
     print('bands end at', end1, end2, yy, 'of', SH - mg, '(sheet px)')
     # ---- right column: one layer per diagram
     dg = diagrams(cw, LAYERS); cell = (SH - 2 * mg) / len(LAYERS)

@@ -1514,4 +1514,32 @@ all traced from a hand sketch, ±15 m).
   row of shops, a business park, only the public reserve (legal shares to check). Homes figures are estimates (rounded to 100).
 - **Map Studio** (the owner's private artifact) carries the land-use sheet as a built-in map with coordinates (`geo.aff`: z16
   Web-Mercator pixels relative to its tile origin → sheet pixels; fit it from the map frame's corners); the masterplan goes in the same way.
-- **Still open:** the other three alternatives (only when the owner asks); a section (no line or heights agreed); stations.
+- **Street sketches and masterplans on the owner's own street networks (6 Dec 2026):** the owner drew a street network on each
+  alternative (black = streets for cars, blue = on foot) and corrected it several times; `tools/ex22_pages/owner_nets.py` holds the
+  four networks, redrawn smooth in the local frame (`owner_net(alt, BUFROAD)`: `main` / `sec` streets for cars, `ped` pedestrian
+  streets, `green` car-free paths, roundabouts, plain junctions, stations). One definition for both drawings: `alt_sketch.py`
+  (the sketch on the programme base, `OWNERNET=1`; `COMMON=1` the common base, `FADE=<0–1>` in `alt_landuse.py` fades the
+  surrounding map) and `alt_masterplan.py` with `NEWNET=1`, which execs `mp_newnet.py` (the masterplan on that network).
+  Flags per alternative for the masterplans: residents `NOSCHOOL=1` (no Las Gabias school plot), farmers `OWNERZ=1` (his zone
+  markup), investors `NOSPINE=1` (a street where the green link was), municipalities none; `SCALE=0.35` for a quick look,
+  `ONLY_MAP=1`, `NN_DEBUG=1` (placements), `DUMP_NN=<pkl>`. The owner then asked (same day) for "movement and ways between the
+  buildings, smart and with a reason; different building shapes, each with a reason; on the north shop street one very long
+  building that links them all, cut where a street for cars crosses it and open underneath where a way on foot crosses it".
+  `mp_newnet.py` draws this as ten design moves, lettered on the map and explained in a "DESIGN MOVES · WHY" box at the map's
+  bottom-left (letters go to the best place not covering a name, number or station): A the long building along the train
+  (shops below, homes above; cut only by streets for cars), B open passages under it (Churriana's streets, the green link,
+  station gates, walks), C numbered main walks (blue dashes; each with a title and a reason in `NN_WALKS`), D car-free lanes on
+  Churriana's old street lines (a block can be crossed on foot about every 150 m), E U-shaped courtyards open to the green,
+  F point houses by the river park, G L-shaped pairs in the quiet middle, H closed blocks on the busy streets, I halls parallel
+  to the base (offices only where a block's side is straight: no wedge buildings), J courtyard farmsteads (farmers).
+  Public facilities are placed before the homes, on the public plot nearest the square, with fallbacks (smaller setback, plots
+  merged across lanes, then a block of homes — Alt 4's school and sports hall end up there because the new streets cut the
+  public land; the run prints it). Zones are converted to the local frame with `ZNL` (`Lc(...).buffer(0)`): the affine
+  transform made some zones invalid and their blocks vanished. Carriageways are darker with a kerb; the land-use balance is
+  recomputed from the final zones (streets for cars are counted inside each zone; the remaining row is the train reserve);
+  zone names are dropped where the zone has gone (Alt 3: no homes zone) and moved off numbers and walks; the walks are drawn
+  under the numbers and names. Sheets are A1 portrait as before (map + four layer diagrams on the right + key, numbered places,
+  scale, land-use balance, programme, hypothesis below). Homes (estimates): Alt 1 ≈ 5,100, Alt 2 ≈ 8,500, Alt 3 ≈ 900,
+  Alt 4 ≈ 14,800. Delivered as JPG (≤ 8000 px) + A1 PDF; outputs, fonts and inputs stay in the scratchpad, not in the repo.
+- **Still open:** a section (no line or heights agreed); the owner's questions — the Las Gabias school out of every alternative or
+  only Alt 2? the green link in the common base? the white fade on the four alternative sheets too?
