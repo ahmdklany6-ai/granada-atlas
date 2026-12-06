@@ -75,8 +75,8 @@ SK = {
 }[ALT]
 
 # OWNERNET=1 (municipalities): the owner's own street markup (6 Dec 2026), redrawn smooth, plus our additions in another colour
-OWNERNET = bool(os.environ.get('OWNERNET')) and ALT == 'municipalities'
-if OWNERNET:
+OWNERNET = bool(os.environ.get('OWNERNET')) and ALT in ('municipalities', 'residents')
+if OWNERNET and ALT == 'municipalities':
     H = (396, 224)                                                 # the hub, moved ~30 m toward Las Gabias: the civic square stays pedestrian
     SK = dict(
      main=[[(2, -34), (172, 100), (307, 179), H],                                          # from Las Gabias station
@@ -96,6 +96,27 @@ if OWNERNET:
      nodes=[H, (1380, 158), (1089, 682)],                                                    # roundabouts: 3-4 streets meet
      junc=[(502, 97), (1140, 148), (916, 613), (178, 395), (1400, 850), (875, 1123)],  # plain junctions (T / +)
      stations=[(90, 'Las Gabias'), (851, 'Churriana'), ('b', 880, 'Civic centre · employment'), ('b', 1480, 'River park south')],
+     rows={})
+if OWNERNET and ALT == 'residents':                                # the owner's markup on Alt 2 (6 Dec 2026)
+    H = (600, 316)                                                 # hub west of the central park: 4 streets meet
+    SK = dict(
+     main=[[(-23, -11), (198, 174), (478, 291), H],                                       # from Las Gabias station
+           [H, (807, 337), (896, 320), (1077, 268), (1248, 188), (1362, 95), (1399, 18)],  # curve north of the square to the NE corner
+           [(498, -30), (514, 128), (557, 241), H],                                       # from the Churriana street
+           [H, (387, 321), (223, 368), (103, 429)],                                       # to the river (gate to the river)
+           [(1399, 18), (1381, 125), (1328, 438), (1291, 720), (1258, 883), (1202, 1007), (1132, 1128), (1063, 1249), (986, 1367), (946, 1400)]],   # east, through the workshops
+     sec=[[(223, 368), (260, 450), (330, 550), (415, 650), (515, 750), (618, 850), (705, 950), (776, 1050), (838, 1150), (890, 1250), (920, 1330), (946, 1400)],   # + river-park edge street (~40 m in)
+          [H, (625, 520), (640, 700), (680, 860), (760, 962)],                            # + west edge of the central park
+          [(625, 520), (760, 528), (851, 525), (1000, 520), (1134, 515), (1317, 505)],    # + north edge of the park (civic fronts, neighbourhood square)
+          [(1225, 960), (1134, 962), (1000, 965), (851, 965), (760, 962)],                # + south of the local facilities
+          [(1305, 640), (1400, 680), (1480, 715)],                                        # + east street → Workshops station / buffer street
+          BUFROAD],
+     green=[[(415, 650), (500, 610), (600, 600), (700, 640)],                             # + car-free paths: river → central park
+            [(618, 850), (700, 800), (760, 720)],
+            [(851, 965), (851, 1200)]],                                                    # the green link down to the river
+     nodes=[H],
+     junc=[(223, 368), (625, 520), (851, 525), (1317, 505), (1305, 640), (1480, 715), (1225, 960), (851, 965), (760, 962), (946, 1400)],
+     stations=[(90, 'Las Gabias'), (851, 'Central park'), ('b', 730, 'Workshops'), ('b', 1480, 'River park south')],
      rows={})
 
 mains = [curve(c) for c in SK['main']]
