@@ -396,13 +396,14 @@ def fill(dr, gm, col, outline=None, w=1):
 fx0, fy1, fx1 = 439800, 4112200, 446800
 LD = os.path.join(os.path.dirname(FLAT), 'layers_png')       # base_psd_2500.py layers; town names + air base left out
 ctx = Image.new('RGBA', (MS, MS), (247, 246, 243, 255))
-for nm, a in ((('02_Industrial_zone', 0.5), ('03_Parks', 0.6)) if os.environ.get('CLEAN') else (('02_Industrial_zone', 0.5), ('03_Parks', 0.6), ('05_Streets', 1), ('06_Buildings_today', 1), ('07_Buildings_by_2040', 1), ('08_Metro', 0.8))):   # CLEAN: no houses, no streets
+for nm, a in ((('02_Industrial_zone', 0.5), ('03_Parks', 0.6), ('05_Streets', 1)) if os.environ.get('CLEAN') else (('02_Industrial_zone', 0.5), ('03_Parks', 0.6), ('05_Streets', 1), ('06_Buildings_today', 1), ('07_Buildings_by_2040', 1), ('08_Metro', 0.8))):   # CLEAN: the street network round the site, no houses
     im = Image.open(os.path.join(LD, nm + '.png')); s0 = (fx1 - fx0) / im.width
     c = im.crop((round((X0 - fx0) / s0), round((fy1 - Y1) / s0), round((X1 - fx0) / s0), round((fy1 - Y0) / s0))).resize((MS, MS), Image.LANCZOS)
     del im
     rgb = np.asarray(c.convert('RGBA'), float); al = rgb[..., 3:] / 255 * a
     gry = rgb[..., :3].mean(2, keepdims=True)
     if nm.startswith('0') and 'Buildings' in nm: rgb[..., :3] = 112 + gry / 255 * 96   # buildings: the existing situation, clearly drawn
+    elif nm == '05_Streets' and os.environ.get('CLEAN'): rgb[..., :3] = 150 - gry / 255 * 0; al = np.minimum(al * 1.6, 1)   # CLEAN: the streets round the site, clearly drawn
     elif nm != '08_Metro': rgb[..., :3] = 150 + gry / 255 * 100                          # the rest: quiet grey, lifted towards white
     base_ = np.asarray(ctx, float); base_[..., :3] = base_[..., :3] * (1 - al) + rgb[..., :3] * al
     ctx = Image.fromarray(base_.clip(0, 255).astype('uint8'))
