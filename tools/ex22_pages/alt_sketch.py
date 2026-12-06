@@ -209,6 +209,8 @@ def dots(ln, col, r, step):
             x, y = tp(l.interpolate(float(t)).coords[0]); dr.ellipse((x - r, y - r, x + r, y + r), fill=col)
 RAILONLY = bool(os.environ.get('RAILONLY'))                     # programme + railway only: no streets, no buildings
 if RAILONLY: BUILT, tracks, secs, mains, greens, SK['nodes'] = [], [], [], [], [], []
+COMMON = bool(os.environ.get('COMMON'))                            # the common base: only the stations every alternative has
+if COMMON: SK['stations'] = [(90, 'Las Gabias'), ('b', 1480, 'South')]
 if OWNERNET: BUILT = []
 ADD = (153, 43, 42)                                                # our additions (studio red) next to the owner's streets
 for g in BUILT: poly(g, (255, 255, 255, 255), INK + (255,), 3)
@@ -303,4 +305,4 @@ else:
     if tracks:
         item(lambda x, y_: ([dr.ellipse((x + i * 18 - 4, y_ - 4, x + i * 18 + 4, y_ + 4), fill=(116, 54, 45)) for i in range(6)], dr.line((x, y_ + 12, x + 90, y_ + 12), fill=(79, 110, 128), width=3)), 'Farm track + irrigation ditch')
     dr.text((lx + 30, y + 6), 'Street lines, stations and shapes are a sketch, not a design.', font=F(26), fill=INK2)
-os.makedirs(OUTD, exist_ok=True); out = os.path.join(OUTD, f'alt{A["n"]}_{ALT}_' + ('programme_rail' if RAILONLY else 'owner_streets' if OWNERNET else 'sketch') + '.png'); im.save(out, dpi=(300, 300)); print('wrote', out)
+os.makedirs(OUTD, exist_ok=True); out = os.path.join(OUTD, 'common_base.png') if COMMON else os.path.join(OUTD, f'alt{A["n"]}_{ALT}_' + ('programme_rail' if RAILONLY else 'owner_streets' if OWNERNET else 'sketch') + '.png'); im.save(out, dpi=(300, 300)); print('wrote', out)

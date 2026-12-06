@@ -174,6 +174,8 @@ ALTS = {
 A = ALTS[ALT]
 NM = dict(civic='SHARED CIVIC CENTRE', work='EMPLOYMENT\n+ MUNICIPAL\nSERVICES', housing='HOUSING', mixed='MIXED-USE FRONT', park=None, agri=None, square='civic\nsquare')
 NM.update(A.get('names', {}))
+COMMON = bool(os.environ.get('COMMON'))                            # owner, 6 Dec 2026: one base with only what every alternative shares
+if COMMON: NM = {k: '' for k in NM}; NM['mixed'] = 'MIXED-USE FRONT'
 for _k, _nm in A.get('key_names', {}).items(): KEY[_k] = (_nm, KEY[_k][1])
 
 # ---------------------------------------------------------------- geometry
@@ -460,11 +462,12 @@ DRAWBASE = bool(os.environ.get('DRAWBASE'))                       # programme ba
 if DRAWBASE:
     _done = unary_union([river_park, buffer_zone, spine.intersection(dev)])
     fill(ds, unary_union([river_park, spine.intersection(dev)]), KEY['river'][1] + (255,)); fill(ds, spine.intersection(dev), KEY['park'][1] + (255,))
-    for k in ('square', 'civic', 'park', 'mixed', 'work', 'housing', 'agri'):
+    if COMMON: zone['mixed'] = Polygon([xy(-60, -30), xy(1800, -30), xy(1800, 66), xy(-60, 66)]).intersection(dev).difference(spine).buffer(0)   # the front along the whole north edge
+    for k in (('mixed',) if COMMON else ('square', 'civic', 'park', 'mixed', 'work', 'housing', 'agri')):
         if zone[k].is_empty: continue
         g_ = zone[k].buffer(16, join_style=2, mitre_limit=3).intersection(dev).difference(_done).buffer(0)
         fill(ds, g_, KEY[k][1] + (255,)); _done = unary_union([_done, g_])
-    if not zone['square'].is_empty: fill(ds, zone['square'].buffer(16, join_style=2, mitre_limit=3).intersection(dev).difference(spine.intersection(dev)), KEY['square'][1] + (255,))   # a zone round the square leaves it as a hole: fill it again
+    if not zone['square'].is_empty and not COMMON: fill(ds, zone['square'].buffer(16, join_style=2, mitre_limit=3).intersection(dev).difference(spine.intersection(dev)), KEY['square'][1] + (255,))   # a zone round the square leaves it as a hole: fill it again
     if OWNERZ and not FARMH.is_empty:                              # farmers' houses among the fields: light-blue hatch on the farmland
         fm = Image.new('L', (MS, MS), 0); fill(ImageDraw.Draw(fm), FARMH.buffer(16, join_style=2).intersection(dev).difference(spine.buffer(32)), 255)
         h2 = Image.new('L', (MS, MS), 0); d2 = ImageDraw.Draw(h2)
@@ -642,11 +645,14 @@ if DRAWBASE:                                                       # the list of
               ('train', 'Train line + stations', 'stations: where? replaces or adds to the metro?'),
               ('fence', 'New base fence on the new boundary; shelters + apron moved east', '')]
     if not NOSCHOOL: common.insert(6, ('civic', 'New school on the vacant plot in Las Gabias', '≈ %s m²' % format(round(SCHOOL.area, -2), ',.0f')))
-    D.text((px, y - 6), A['title'], font=F(64, 'B'), fill=RED); y += 92
-    D.text((px, y), 'Programme base · draw the streets on the map', font=F(40, 'b'), fill=INK); y += 62
-    for s_ in ('The zones are drawn WITHOUT streets: draw the main and local streets on the map,',
+    D.text((px, y - 6), 'COMMON BASE · ALL ALTERNATIVES' if COMMON else A['title'], font=F(64, 'B'), fill=RED); y += 92
+    D.text((px, y), 'What every alternative keeps' if COMMON else 'Programme base · draw the streets on the map', font=F(40, 'b'), fill=INK); y += 62
+    for s_ in (('The river park, the green link, the buffer, the train with its stations and the',
+                'new fence stay the same in all four alternatives; only the white land changes.',
+                'Areas measured on the plan. A planning hypothesis — not a design.') if COMMON else
+               ('The zones are drawn WITHOUT streets: draw the main and local streets on the map,',
                'then write for each item WHERE it goes and HOW it should look. Areas measured on',
-               'the land-use diagram; homes are estimates. A planning hypothesis — not a design.'):
+               'the land-use diagram; homes are estimates. A planning hypothesis — not a design.')):
         D.text((px, y), s_, font=F(28), fill=INK2); y += 38
     y += 20
     def wrapw(t, f, w):
@@ -677,10 +683,16 @@ if DRAWBASE:                                                       # the list of
             D.text((px + pw * 0.55, y + 6), 'how:', font=F(25), fill=(150, 146, 140)); D.line((px + pw * 0.55 + 74, y + 34, px + pw, y + 34), fill=(190, 186, 180), width=2)
             y += 66
         return n0 + len(items)
-    n_ = block('THIS ALTERNATIVE', own, 1)
-    block('COMMON TO EVERY ALTERNATIVE', common, n_)
+    if COMMON:
+        common.insert(5, ('mixed', 'Mixed-use front along the train', 'in every alternative; its shops and uses differ'))
+        block('IN EVERY ALTERNATIVE', common, 1)
+        y += 20; D.text((px, y), 'The white land is decided by each alternative (housing, public facilities,', font=F(28), fill=INK2); y += 38
+        D.text((px, y), 'farmland, work, parks).', font=F(28), fill=INK2); y += 38
+    else:
+        n_ = block('THIS ALTERNATIVE', own, 1)
+        block('COMMON TO EVERY ALTERNATIVE', common, n_)
     print('panel bottom', y, 'of', SH)
-    os.makedirs(OUT, exist_ok=True); out = os.path.join(OUT, f'alt{A["n"]}_{ALT}_programme_base.png'); sheet.save(out, dpi=(300, 300)); print('wrote', out); sys.exit(0)
+    os.makedirs(OUT, exist_ok=True); out = os.path.join(OUT, 'common_programme_base.png' if COMMON else f'alt{A["n"]}_{ALT}_programme_base.png'); sheet.save(out, dpi=(300, 300)); print('wrote', out); sys.exit(0)
 D.text((px, y), A['title'], font=F(64, 'B'), fill=RED); y += 92
 D.text((px, y), A['sub'], font=F(46, 'm'), fill=INK); y += 78
 D.text((px, y), 'Programmatic land-use diagram · Armilla air base, west part', font=F(30), fill=INK2); y += 64
