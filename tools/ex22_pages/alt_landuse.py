@@ -384,6 +384,9 @@ if OWNERZ:
     for q in parts_(zone['housing']):                              # what is left of the housing joins its neighbour
         zone['housing'] = zone['housing'].difference(q).buffer(0); give(q)
     FARMH = FARMH.intersection(zone['agri']).buffer(0)
+    _nsq = zone['work'].intersection(PU([(1320, 268), (1475, 268), (1475, 400), (1320, 400)])).buffer(0)   # the market square moves to the agri-food hub
+    if _nsq.area > 5000:
+        zone['civic'] = unary_union([zone['civic'], zone['square']]).buffer(0); zone['work'] = zone['work'].difference(_nsq).buffer(0); zone['square'] = _nsq
 
 # ---------------------------------------------------------------- areas (km², share of the planning area)
 tot = P.area

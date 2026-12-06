@@ -109,11 +109,11 @@ if OWNERNET and ALT == 'farmers':                                  # the owner's
            [(1526, 241), (1460, 400), (1414, 532), (1300, 970), (1133, 1682)],            # along the buffer, Agri-food hub → Farmland south
            [(1526, 241), (1592, 257)], [(1175, 1460), (1272, 1478)]],                     # to the two stations
      sec=[[(660, 900), (776, 905), (912, 905), (1040, 905), (1326, 905)],                 # + farm street across the fields
-          [(1258, 262), (1380, 290), (1480, 330)]],                                        # + link to the Agri-food hub street
+          [(1258, 262), (1390, 248), (1526, 241)]],                                        # + (owner) link from the arc to the Agri-food hub station junction
      green=[[(175, 430), (230, 330), (260, 200)],                                          # + car-free paths: river → park, river → fields
             [(520, 760), (640, 700), (776, 700)]],
      nodes=[],
-     junc=[(302, 407), (796, 490), (901, 501), (1526, 241), (1175, 1460), (776, 905), (912, 905), (1326, 905), (1258, 262), (1480, 330)],
+     junc=[(302, 407), (796, 490), (901, 501), (1526, 241), (1175, 1460), (776, 905), (912, 905), (1326, 905), (1258, 262)],
      stations=[(90, 'Las Gabias'), ('b', 260, 'Agri-food hub'), ('b', 1480, 'Farmland south')],
      rows={})
 if OWNERNET and ALT == 'residents':                                # the owner's markup on Alt 2 (6 Dec 2026)
