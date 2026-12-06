@@ -33,6 +33,9 @@ def curve(pts, n=4): return LineString(smooth_open(W(pts), n))
 # main: town streets (curved, through the centres) · sec: neighbourhood streets · green: car-free green paths (river → centre)
 # stations: positions on the train (u, v, name) · nodes: junction / centre circles · tracks: farm tracks (farmers)
 _br = inside_offset(BND, BUF_W + 10); BUFROAD = [tuple(uv(c)) for c in (_br.coords if _br.geom_type == 'LineString' else max(_br.geoms, key=lambda l: l.length).coords)]   # service street on the buffer's edge
+def bufpt(v_):                                                    # the point of the buffer-edge street at depth v
+    q = sorted(BUFROAD, key=lambda c: c[1]); i = next(k for k in range(1, len(q)) if q[k][1] >= v_); (u0, v0), (u1, v1) = q[i - 1], q[i]
+    return (u0 + (u1 - u0) * (v_ - v0) / ((v1 - v0) or 1), v_)
 SK = {
  'municipalities': dict(
     main=[[(60, 0), (190, 170), (330, 420), (560, 560), (850, 630), (1110, 760), (1385, 870)],
@@ -109,13 +112,14 @@ if OWNERNET and ALT == 'residents':                                # the owner's
           [H, (625, 520), (640, 700), (670, 850), (705, 950)],                            # + west edge of the central park
           [(1225, 960), (1134, 962), (1000, 965), (851, 965), (705, 950)],    # + south of the local facilities to the river street
           [(1305, 640), (1400, 680), (1480, 715)],                                        # + east street → Workshops station / buffer street
-          [(1225, 960), (1290, 962), (1330, 962)],                                        # + (owner) east street → buffer edge
-          [(946, 1400), (1080, 1400), (1215, 1400)]],                                     # + (owner) south junction → buffer edge, toward River park south
+          [(1225, 960), (1290, 962), bufpt(962)],                                        # + (owner) east street → buffer edge
+          [(946, 1400), (1080, 1400), bufpt(1400)],                                      # + (owner) south junction → buffer edge, toward River park south
+          [bufpt(v_) for v_ in (695, 962, 1200, 1400)]],                                    # + (owner) street on the buffer's inner edge joining the three links
      green=[[(415, 650), (500, 610), (600, 600), (700, 640)],                             # + car-free paths: river → central park
             [(618, 850), (700, 800), (760, 720)],
             [(851, 965), (851, 1200)]],                                                    # the green link down to the river
      nodes=[H],
-     junc=[(1305, 640), (1225, 960), (851, 965), (705, 950), (946, 1400)],
+     junc=[(1305, 640), (1225, 960), (851, 965), (705, 950), (946, 1400)] + [bufpt(v_) for v_ in (695, 962, 1400)],
      stations=[(90, 'Las Gabias'), (851, 'Central park'), ('b', 730, 'Workshops'), ('b', 1480, 'River park south')],
      rows={})
 
