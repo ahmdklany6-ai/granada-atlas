@@ -107,7 +107,8 @@ if OWNERNET and ALT == 'farmers':                                  # the owner's
            [(796, 470), (785, 537), (772, 767), (782, 1002), (809, 1225)],               # west of the green link, down to the river
            [(901, 503), (892, 718), (916, 956), (907, 1202)],                            # east of the green link
            [(1526, 241), (1460, 400), (1414, 532), (1300, 970), (1133, 1682)],            # along the buffer, Agri-food hub → Farmland south
-           [(1526, 241), (1592, 257)], [(1175, 1460), (1272, 1478)]],                     # to the two stations
+           [(1526, 241), (1592, 257)], [(1175, 1460), (1272, 1478)],                      # to the two stations
+           [(1526, 241), (1553, 120), (1578, 0)]],                                        # (owner) the buffer street carried on north to the Churriana street
      sec=[[(660, 900), (776, 905), (912, 905), (1040, 905), (1326, 905)],                 # + farm street across the fields
           [(1258, 262), (1390, 248), (1526, 241)]],                                        # + (owner) link from the arc to the Agri-food hub station junction
      green=[[(175, 430), (230, 330), (260, 200)],                                          # + car-free paths: river → park, river → fields
