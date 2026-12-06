@@ -366,6 +366,25 @@ for k in ORDER:                                                    # tiny bits c
     zone[k] = unary_union(keep) if keep else Polygon()
     for q in loose: give(q)
 
+# OWNERZ=1 (farmers): the owner's programme changes drawn on the Alt 3 base (6 Dec 2026) — the housing blocks become public
+# facilities, a school and a park; the farming families live in houses among the fields (the farmland, hatched)
+OWNERZ = bool(os.environ.get('OWNERZ')) and ALT == 'farmers'
+FARMH, SCHOOLS = Polygon(), Polygon()
+if OWNERZ:
+    PU = lambda pts: Polygon([xy(u, v) for u, v in pts])
+    _pub = PU([(887, 97), (1386, 107), (1378, 195), (1266, 203), (1261, 508), (895, 494), (890, 345)])
+    _sch = unary_union([PU([(642, 69), (829, 98), (807, 233), (638, 192)]).buffer(25), PU([(674, 340), (814, 374), (778, 536), (660, 508)]).buffer(25)])
+    _prk = PU([(-24, 66), (108, 66), (279, 200), (306, 423), (275, 493), (87, 294), (-37, 124)]).buffer(30)
+    FARMH = PU([(269, 520), (1422, 531), (1141, 1544), (958, 1493)]).buffer(60)
+    _h = zone['housing']
+    SCHOOLS = _h.intersection(_sch).buffer(0)
+    _to_civ = unary_union([_h.intersection(_pub), SCHOOLS]).buffer(0); _to_prk = _h.intersection(_prk).difference(_to_civ).buffer(0)
+    zone['civic'] = unary_union([zone['civic'], _to_civ]).buffer(0); zone['park'] = unary_union([zone['park'], _to_prk]).buffer(0)
+    zone['housing'] = _h.difference(_to_civ).difference(_to_prk).buffer(0)
+    for q in parts_(zone['housing']):                              # what is left of the housing joins its neighbour
+        zone['housing'] = zone['housing'].difference(q).buffer(0); give(q)
+    FARMH = FARMH.intersection(zone['agri']).buffer(0)
+
 # ---------------------------------------------------------------- areas (km², share of the planning area)
 tot = P.area
 NOSCHOOL = bool(os.environ.get('NOSCHOOL'))                        # owner, 6 Dec 2026: the Las Gabias school plot left out of a sheet
@@ -442,6 +461,12 @@ if DRAWBASE:
         if zone[k].is_empty: continue
         g_ = zone[k].buffer(16, join_style=2, mitre_limit=3).intersection(dev).difference(_done).buffer(0)
         fill(ds, g_, KEY[k][1] + (255,)); _done = unary_union([_done, g_])
+    if not zone['square'].is_empty: fill(ds, zone['square'].buffer(16, join_style=2, mitre_limit=3).intersection(dev).difference(spine.intersection(dev)), KEY['square'][1] + (255,))   # a zone round the square leaves it as a hole: fill it again
+    if OWNERZ and not FARMH.is_empty:                              # farmers' houses among the fields: light-blue hatch on the farmland
+        fm = Image.new('L', (MS, MS), 0); fill(ImageDraw.Draw(fm), FARMH.buffer(16, join_style=2).intersection(dev).difference(spine.buffer(32)), 255)
+        h2 = Image.new('L', (MS, MS), 0); d2 = ImageDraw.Draw(h2)
+        for k in range(-MS, MS, 30): d2.line([(k, 0), (k + MS, MS)], fill=255, width=9)
+        SITE.paste(KEY['housing'][1] + (255,), (0, 0), Image.fromarray(np.minimum(np.asarray(h2), np.asarray(fm))))
 for k in ('river', 'park', 'housing', 'mixed', 'civic', 'square', 'work', 'agri'):
     if geo[k].is_empty or DRAWBASE: continue
     fill(ds, geo[k], KEY[k][1] + (255,))
@@ -540,7 +565,13 @@ if NM['park'] and not zone['park'].is_empty: _pp = biggest(zone['park']).represe
 if NM['agri'] and not geo['agri'].is_empty: _ap = Point(xy(*LU['agri'])) if 'agri' in LU else biggest(geo['agri']).representative_point(); lab((_ap.x, _ap.y), NM['agri'], 32, 'B', (96, 92, 40))
 sq = geo['square'].representative_point(); lab((sq.x, sq.y), NM['square'], 26, 'b', (96, 28, 44))
 wk = (OWg if not OWg.is_empty else biggest(geo['work'])).representative_point(); lab((wk.x + 8, wk.y), NM['work'], 26, 'B', (30, 62, 88))
-hs = geo['housing']; hp = Point(xy(*LU['housing'])) if 'housing' in LU else max(getattr(hs, 'geoms', [hs]), key=lambda p: p.area).representative_point(); lab((hp.x, hp.y), NM['housing'], 34, 'B', (128, 84, 30))
+hs = geo['housing']
+if not hs.is_empty: hp = Point(xy(*LU['housing'])) if 'housing' in LU else max(getattr(hs, 'geoms', [hs]), key=lambda p: p.area).representative_point(); lab((hp.x, hp.y), NM['housing'], 34, 'B', (128, 84, 30))
+if OWNERZ:
+    for q in parts_(SCHOOLS):
+        if q.area > 3000: c_ = q.representative_point(); lab((c_.x, c_.y), 'SCHOOL', 26, 'B', CIVIC_INK)
+    _pb = Point(xy(1080, 300)); lab((_pb.x, _pb.y), 'PUBLIC\nFACILITIES', 32, 'B', CIVIC_INK)
+    _fh = Point(xy(1060, 1000)); lab((_fh.x, _fh.y), "FARMERS' HOUSES\namong the fields", 30, 'B', (40, 70, 90))
 mp = north_edge.interpolate(0.42, normalized=True); mv = xy(uv((mp.x, mp.y))[0], 38); lab(mv, NM['mixed'], 27, 'B', (130, 56, 26))
 rp = river_edge.interpolate(0.52, normalized=True); lab((rp.x - 95, rp.y - 75), 'LINEAR RIVER PARK', 30, 'B', (52, 96, 44))
 sp_ = spine_line.interpolate(0.36, normalized=True); lab((sp_.x + 8, sp_.y), 'green\nlink', 26, 'b', (52, 96, 44))
@@ -579,6 +610,13 @@ if DRAWBASE:                                                       # the list of
                ('mixed', 'Mixed-use front: small shops + cafés, homes above', '%.2f km²' % ar('mixed')),
                ('work', 'Workshops + small business units', '%.2f km²' % ar('work'))],
            'farmers': [
+               ('agri', "Farmland with farmers' houses among the fields", '%.2f km² · houses on the farm plots, number to decide · acequias + farm tracks (to be checked)' % ar('agri')),
+               ('work', 'Agri-food hub: cooperative + packing house, market hall, cold store by the train', '%.2f km²' % ar('work')),
+               ('civic', 'Public facilities (the former housing blocks): health centre, community centre, sports ground', ''),
+               ('civic', 'Farm school + school: greenhouses, test fields, classrooms', '%.2f km² of public land in all' % ar('civic')),
+               ('square', 'Market square (weekly farmers’ market)', '%.3f km²' % ar('square')),
+               ('mixed', 'Mixed-use front: shops for local produce, homes above', '%.2f km²' % ar('mixed')),
+               ('park', 'Park by the gate to the river', '%.2f km² with the green link' % ar('park'))] if OWNERZ else [
                ('agri', 'Farmland: irrigated fields, vegetable plots, orchards', '%.2f km² · acequias + farm tracks (to be checked)' % ar('agri')),
                ('work', 'Agri-food hub: cooperative + packing house, market hall, cold store by the train', '%.2f km²' % ar('work')),
                ('civic', 'Farm school: greenhouses + test fields', ''), ('civic', 'Health centre + community centre', ''), ('civic', 'Sports ground', ''),

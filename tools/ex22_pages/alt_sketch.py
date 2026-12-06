@@ -78,7 +78,7 @@ SK = {
 }[ALT]
 
 # OWNERNET=1 (municipalities): the owner's own street markup (6 Dec 2026), redrawn smooth, plus our additions in another colour
-OWNERNET = bool(os.environ.get('OWNERNET')) and ALT in ('municipalities', 'residents')
+OWNERNET = bool(os.environ.get('OWNERNET')) and ALT in ('municipalities', 'residents', 'farmers')
 if OWNERNET and ALT == 'municipalities':
     H = (396, 224)                                                 # the hub, moved ~30 m toward Las Gabias: the civic square stays pedestrian
     SK = dict(
@@ -99,6 +99,22 @@ if OWNERNET and ALT == 'municipalities':
      nodes=[H, (1380, 158), (1089, 682)],                                                    # roundabouts: 3-4 streets meet
      junc=[(502, 97), (1140, 148), (916, 613), (178, 395), (1400, 850), (875, 1123)],  # plain junctions (T / +)
      stations=[(90, 'Las Gabias'), (851, 'Churriana'), ('b', 880, 'Civic centre · employment'), ('b', 1480, 'River park south')],
+     rows={})
+if OWNERNET and ALT == 'farmers':                                  # the owner's markup on Alt 3 (6 Dec 2026)
+    SK = dict(
+     main=[[(-2, -14), (44, 144), (138, 275), (295, 405), (516, 458), (743, 484), (894, 501), (1056, 470), (1184, 384), (1258, 262), (1318, 168), (1392, 8)],   # Las Gabias → round the farmland's north edge → Churriana street
+           [(502, -11), (475, 122), (426, 235), (356, 342), (302, 407)],                 # from the Churriana street, west of the market square
+           [(796, 470), (785, 537), (772, 767), (782, 1002), (809, 1225)],               # west of the green link, down to the river
+           [(901, 503), (892, 718), (916, 956), (907, 1202)],                            # east of the green link
+           [(1526, 241), (1460, 400), (1414, 532), (1300, 970), (1133, 1682)],            # along the buffer, Agri-food hub → Farmland south
+           [(1526, 241), (1592, 257)], [(1175, 1460), (1272, 1478)]],                     # to the two stations
+     sec=[[(660, 900), (776, 905), (912, 905), (1040, 905), (1326, 905)],                 # + farm street across the fields
+          [(1258, 262), (1380, 290), (1480, 330)]],                                        # + link to the Agri-food hub street
+     green=[[(175, 430), (230, 330), (260, 200)],                                          # + car-free paths: river → park, river → fields
+            [(520, 760), (640, 700), (776, 700)]],
+     nodes=[],
+     junc=[(302, 407), (796, 490), (901, 501), (1526, 241), (1175, 1460), (776, 905), (912, 905), (1326, 905), (1258, 262), (1480, 330)],
+     stations=[(90, 'Las Gabias'), ('b', 260, 'Agri-food hub'), ('b', 1480, 'Farmland south')],
      rows={})
 if OWNERNET and ALT == 'residents':                                # the owner's markup on Alt 2 (6 Dec 2026)
     H = (600, 316)                                                 # hub west of the central park: 4 streets meet
@@ -260,7 +276,7 @@ elif OWNERNET:
     item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Your streets (redrawn smooth)')
     item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=24), dr.line((x, y_, x + 90, y_), fill=ADD, width=15)), 'Added streets (links, river-park edge, buffer)')
     item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=PATH) for i in range(4)], 'Added car-free green paths')
-    item(lambda x, y_: roundabout(x + 49, y_, 28), 'Roundabout (large: the hub)')
+    if SK['nodes']: item(lambda x, y_: roundabout(x + 49, y_, 28), 'Roundabout (large: the hub)')
     item(lambda x, y_: junction(x + 49, y_, 13), 'Junction (T / crossing)')
     item(_rail, 'Railway: the track (ballast, sleepers, rails)')
     item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
