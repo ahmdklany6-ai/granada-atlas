@@ -1,0 +1,203 @@
+"""Exercise 2.2 · STREET + BUILDING SKETCH over the programme base of a planning alternative (owner, 6 Dec 2026).
+
+The owner asked, before the masterplans are drawn again: "draw over each programme the roads you want to make and how the
+buildings are divided, simply, and write what you will do in each" — after his references of natural, comfortable movement:
+curved main streets round the neighbourhoods with nodes at the junctions, car-free paths between the buildings, green fingers
+from the open land into the town, buildings of many shapes (not squares). And: "draw the train — not a line where it passes:
+draw the track and the railway in the picture".
+
+usage: alt_sketch.py <alternative> <scheme geojson> <A1F.json> <flat 1:2500 jpg> <programme_base.png> <out dir>
+       (programme_base.png: alt_landuse.py with DRAWBASE=1)
+
+Everything here is a SKETCH for discussion: street lines, stations and building shapes are proposals, not measured designs.
+"""
+import os, re, sys, math
+import numpy as np
+from PIL import Image, ImageDraw
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+from shapely import affinity
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ALT, SCHEME, A1F_, FLAT_, BASEPNG, OUTD = sys.argv[1:7]
+sys.argv = [sys.argv[0], ALT, SCHEME, A1F_, FLAT_, OUTD]
+_src = open(os.path.join(HERE, 'alt_landuse.py')).read()
+exec(compile(_src[:re.search(r'\n# -+ sheet', _src).start()], 'alt_landuse.py', 'exec'))   # boundary, zones, train, key
+
+MX = MY = 110; MS = 3290; X0, Y0 = 440980, 4107760; MPP = 3500 / MS; Y1 = Y0 + 3500
+def tp(q): return (MX + (q[0] - X0) / MPP, MY + (Y1 - q[1]) / MPP)
+def W(pts): return [xy(u, v) for u, v in pts]
+def curve(pts, n=4): return LineString(smooth_open(W(pts), n))
+
+# ---------------------------------------------------------------- the sketch of each alternative (local frame u, v in metres)
+# main: town streets (curved, through the centres) · sec: neighbourhood streets · green: car-free green paths (river → centre)
+# stations: positions on the train (u, v, name) · nodes: junction / centre circles · tracks: farm tracks (farmers)
+_br = inside_offset(BND, BUF_W + 10); BUFROAD = [tuple(uv(c)) for c in (_br.coords if _br.geom_type == 'LineString' else max(_br.geoms, key=lambda l: l.length).coords)]   # service street on the buffer's edge
+SK = {
+ 'municipalities': dict(
+    main=[[(60, 0), (190, 170), (330, 420), (560, 560), (850, 630), (1110, 760), (1385, 870)],
+          [(1014, 0), (1000, 260), (930, 470), (850, 630)]],
+    sec=[[(322, 0), (300, 200), (330, 420)], [(560, 560), (600, 780), (790, 960), (1000, 1050), (1190, 1010), (1330, 1080)],
+         [(1276, 0), (1290, 260), (1400, 520)], [(643, 0), (640, 240), (720, 420), (850, 630)], BUFROAD],
+    green=[[(420, 760), (500, 640), (560, 560)], [(760, 1140), (840, 930), (850, 630)], [(950, 1470), (1060, 1260), (1190, 1010)]],
+    nodes=[(330, 420), (850, 630), (1385, 870), (560, 560)],
+    stations=[(90, 'Las Gabias'), (851, 'Churriana'), ('b', 880, 'Civic centre · employment'), ('b', 1480, 'River park south')],
+    rows={'housing': ('L', 'court'), 'mixed': ('bar', None), 'civic': ('pavilion', 'pavilion'), 'work': ('hall', 'hall')}),
+ 'residents': dict(
+    main=[[(643, 0), (690, 230), (700, 420)], [(100, 0), (250, 300), (450, 500), (650, 600)], [(1160, 640), (1300, 690), (1395, 720)],
+          [(905, 900), (980, 1130), (1120, 1330), (1180, 1480)]],
+    ring=((905, 640), 255),
+    sec=[[(1014, 0), (1040, 220), (1080, 420)], [(250, 300), (420, 300), (560, 360)], [(1276, 0), (1300, 300), (1160, 640)],
+         [(650, 600), (640, 820), (760, 1000), (905, 900)], BUFROAD],
+    green=[[(470, 790), (620, 760), (700, 690)], [(790, 1210), (860, 1010), (905, 900)], [(1000, 1560), (1100, 1380), (1120, 1330)], [(851, 0), (851, 385)]],
+    nodes=[(700, 420), (650, 600), (1160, 640), (905, 900)],
+    stations=[(90, 'Las Gabias'), (851, 'Central park'), ('b', 730, 'Workshops'), ('b', 1480, 'River park south')],
+    rows={'housing': ('L', 'court'), 'mixed': ('bar', None), 'civic': ('pavilion', 'pavilion'), 'work': ('hall', 'hall')}),
+ 'farmers': dict(
+    main=[[(100, 0), (290, 190), (520, 300), (800, 330), (1100, 290), (1420, 210), (1560, 180)], [(1014, 0), (990, 180), (800, 330)]],
+    sec=[[(322, 0), (330, 160), (290, 190)], [(643, 0), (610, 170), (520, 300)], [(1276, 0), (1250, 160), (1100, 290)],
+         [(230, 470), (500, 520), (800, 540), (1100, 520), (1440, 500)]],
+    green=[[(851, 0), (851, 520)], [(330, 620), (430, 470), (520, 300)]],
+    tracks=[[(500, 520), (560, 700), (640, 860)], [(800, 540), (840, 800), (880, 1060), (900, 1300)], [(1100, 520), (1120, 800), (1110, 1100), (1060, 1450)],
+            [(640, 860), (880, 900), (1120, 880), (1360, 900)], [(870, 1200), (1080, 1230), (1290, 1200)]],
+    nodes=[(520, 300), (800, 330), (1420, 210)],
+    stations=[(90, 'Las Gabias'), ('b', 260, 'Agri-food hub'), ('b', 1480, 'Farmland south')],
+    rows={'housing': ('villa', 'villa'), 'mixed': ('bar', None), 'civic': ('pavilion', 'greenhouse'), 'work': ('hall', 'hall')}),
+ 'investors': dict(
+    main=[[(60, 60), (400, 140), (850, 165), (1250, 135), (1560, 90)], [(850, 165), (820, 450), (900, 800), (1050, 1150), (1160, 1460)],
+          [(1250, 135), (1300, 500), (1360, 880)]],
+    sec=[[(400, 140), (470, 420), (650, 700), (900, 800)], [(600, 560), (720, 1000), (950, 1330)], [(1300, 500), (1100, 560), (900, 520)],
+         [(322, 0), (330, 140)], [(643, 0), (650, 150)], BUFROAD],
+    green=[[(560, 860), (680, 760), (760, 720)], [(860, 1260), (980, 1120), (1050, 1150)], [(851, 0), (851, 165)]],
+    nodes=[(400, 140), (850, 165), (1250, 135), (470, 420), (900, 800)],
+    stations=[(90, 'Las Gabias'), (851, 'Shopping street'), ('b', 200, 'Business park'), ('b', 820, 'Business park south'), ('b', 1480, 'South')],
+    rows={'housing': ('court', 'court'), 'mixed': ('bar', 'court'), 'civic': ('pavilion', 'pavilion'), 'work': ('office', 'hall')}),
+}[ALT]
+
+mains = [curve(c) for c in SK['main']]
+if 'ring' in SK:
+    (cu, cv), rr = SK['ring']; mains.append(LineString(W([(cu + rr * 1.15 * math.cos(t), cv + rr * 0.9 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 73)])))
+secs = [curve(c) for c in SK['sec']]; greens = [curve(c) for c in SK['green']]; tracks = [curve(c) for c in SK.get('tracks', [])]
+inside = dev.buffer(-2)
+mains = [m.intersection(dev.buffer(30)) for m in mains]; secs = [s.intersection(dev.buffer(30)) for s in secs]
+
+# ---------------------------------------------------------------- simple building shapes (metres, x along the street, y away from it)
+def R_(x0, y0, x1, y1): return box(x0, y0, x1, y1)
+SHAPES = {
+    'bar': lambda: R_(-38, 0, 38, 15),
+    'L': lambda: unary_union([R_(-30, 0, 30, 14), R_(16, 0, 30, 46)]),
+    'court': lambda: R_(-34, 0, 34, 60).difference(R_(-20, 14, 20, 46)).difference(R_(-6, 46, 6, 60)),   # opens to the back garden
+    'villa': lambda: unary_union([R_(-31, 4, -19, 16), R_(-6, 2, 6, 14), R_(19, 4, 31, 16)]),
+    'pavilion': lambda: unary_union([R_(-28, 0, 10, 24), R_(10, 8, 28, 36)]),
+    'greenhouse': lambda: unary_union([R_(-30 + 13 * i, 0, -21 + 13 * i, 40) for i in range(5)]),
+    'hall': lambda: R_(-34, 6, 34, 46),
+    'office': lambda: unary_union([R_(-30, 0, 30, 14), R_(-30, 0, -16, 40), R_(16, 0, 30, 40)]),
+}
+STEP = {'bar': 86, 'L': 74, 'court': 82, 'villa': 74, 'pavilion': 70, 'greenhouse': 76, 'hall': 82, 'office': 74}
+zone_x = {k: g.buffer(16).intersection(dev) for k, g in zone.items() if not g.is_empty}
+road_block = unary_union([m.buffer(14) for m in mains] + [s.buffer(9) for s in secs] + [g.buffer(12) for g in greens] + [t.buffer(6) for t in tracks])
+keep_out = unary_union([road_block, spine.intersection(dev), buffer_zone, river_park]).buffer(0)
+BUILT = []
+def place(ln, off, row):
+    for side in ('left', 'right'):
+        try: o = ln.parallel_offset(off, side, join_style=2)
+        except Exception: continue
+        for o_ in getattr(o, 'geoms', [o]):
+            if o_.length < 40: continue
+            t = 20.0
+            while t < o_.length - 20:
+                q = o_.interpolate(t); q2 = o_.interpolate(min(t + 5, o_.length))
+                use = next((k for k, g in zone_x.items() if g.contains(q)), None)
+                shape = SK['rows'].get(use, (None, None))[row] if use else None
+                if not shape: t += 40; continue
+                a = math.degrees(math.atan2(q2.y - q.y, q2.x - q.x))
+                # the shape's back (+y) faces away from the street
+                nrm = ln.interpolate(ln.project(q)); away = (q.x - nrm.x, q.y - nrm.y)
+                yv = (-math.sin(math.radians(a)), math.cos(math.radians(a)))
+                ang = a if yv[0] * away[0] + yv[1] * away[1] >= 0 else a + 180
+                g = affinity.rotate(SHAPES[shape](), ang, origin=(0, 0))
+                g = affinity.translate(g, q.x, q.y)
+                ok = inside.contains(g) and not g.intersects(keep_out) and zone_x[use].buffer(4).contains(g) and not any(g.distance(b) < 9 for b in BUILT)
+                if ok: BUILT.append(g); t += STEP[shape]
+                else: t += 14
+for ln in mains + secs:
+    for l in getattr(ln, 'geoms', [ln]):
+        if l.length > 60: place(l, 24, 0)
+for ln in mains + secs:
+    for l in getattr(ln, 'geoms', [ln]):
+        if l.length > 60: place(l, 98, 1)
+print('sketch buildings', len(BUILT))
+
+# ---------------------------------------------------------------- draw
+im = Image.open(BASEPNG).convert('RGB'); dr = ImageDraw.Draw(im, 'RGBA')
+def poly(g, fill, out, w=2):
+    for p in getattr(g, 'geoms', [g]):
+        if p.geom_type == 'Polygon': dr.polygon([tp(c) for c in p.exterior.coords], fill=fill, outline=out, width=w)
+def pl(ln, col, w):
+    for l in getattr(ln, 'geoms', [ln]):
+        if l.geom_type == 'LineString' and l.length > 1: dr.line([tp(c) for c in l.coords], fill=col, width=w, joint='curve')
+def dots(ln, col, r, step):
+    for l in getattr(ln, 'geoms', [ln]):
+        if l.geom_type != 'LineString': continue
+        for t in np.arange(0, l.length, step):
+            x, y = tp(l.interpolate(float(t)).coords[0]); dr.ellipse((x - r, y - r, x + r, y + r), fill=col)
+for g in BUILT: poly(g, (252, 252, 250, 255), (60, 60, 60, 255), 3)
+for t in tracks: dots(t, (150, 120, 80, 255), 4, 12); pl(t.parallel_offset(7, 'left'), (120, 170, 210, 255), 3)   # farm track + acequia
+ORANGE = (222, 104, 58)
+for s in secs: pl(s, (255, 255, 255, 255), 17); pl(s, ORANGE + (255,), 9)
+for m in mains: pl(m, (255, 255, 255, 255), 30); pl(m, ORANGE + (255,), 20)
+for g in greens: dots(g, (255, 255, 255, 255), 10, 26); dots(g, (46, 112, 50, 255), 7, 26)
+for (u, v) in SK['nodes']:
+    x, y = tp(xy(u, v)); r = 34; dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255), outline=ORANGE + (255,), width=9)
+# the railway: a track with sleepers, on its bed (not a dotted line)
+def railway(ln):
+    for l in getattr(ln, 'geoms', [ln]):
+        if l.geom_type != 'LineString' or l.length < 5: continue
+        pl(l, (255, 255, 255, 255), 40); pl(l, (204, 198, 188, 255), 32)              # ballast bed (drawn wider than real, to read)
+        for t in np.arange(2, l.length, 9.0):                                          # sleepers (symbol)
+            a = l.interpolate(float(t)); b = l.interpolate(min(float(t) + 1, l.length))
+            dx, dy = b.x - a.x, b.y - a.y; n = math.hypot(dx, dy) or 1; nx, ny = -dy / n * 12, dx / n * 12
+            dr.line([tp((a.x + nx, a.y + ny)), tp((a.x - nx, a.y - ny))], fill=(120, 96, 72, 255), width=5)
+        for s in (-5.5, 5.5):                                                          # two rails (drawn wider than the gauge)
+            try: pl(l.parallel_offset(abs(s), 'left' if s > 0 else 'right'), (40, 40, 44, 255), 5)
+            except Exception: pass
+clipF = box(X0, Y0, X0 + 3500, Y1)
+rb = rail_branch.difference(rail_north.buffer(8))
+railway(rail_north.intersection(clipF)); railway(rb.intersection(clipF))
+def station(pt, ln, name):
+    s_ = ln.project(Point(pt)); a = ln.interpolate(max(0, s_ - 45)); b = ln.interpolate(min(ln.length, s_ + 45))
+    seg = LineString([a, b])
+    off = seg.parallel_offset(11, 'left'); plat = off.buffer(4.5, cap_style=2)
+    poly(plat, (30, 60, 150, 255), (255, 255, 255, 255), 3)
+    x, y = tp(ln.interpolate(s_).coords[0]); r = 26
+    dr.ellipse((x - r, y - r, x + r, y + r), fill=(30, 60, 150, 255), outline=(255, 255, 255, 255), width=6)
+    dr.text((x, y), 'S', font=F(30, 'B'), fill=(255, 255, 255), anchor='mm')
+    dr.text((x + 38, y - 36), name, font=F(30, 'b'), fill=(30, 60, 150), stroke_width=5, stroke_fill=(255, 255, 255))
+for st in SK['stations']:
+    if st[0] == 'b': ln = rail_branch; v_ = st[1]; pt = ln.interpolate(ln.project(Point(xy(1700 - v_ * 0.27, v_))))   # on the branch at depth v
+    else: ln = rail_north; pt = ln.interpolate(ln.project(Point(xy(st[0], -8))))
+    station(pt.coords[0], ln, st[-1])
+
+# ---- legend in the empty south-west corner of the map
+lx, ly, lw = MX + 40, MY + 2290, 1040
+dr.rectangle((lx, ly, lx + lw, ly + (640 if not tracks else 700)), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3)
+dr.text((lx + 30, ly + 22), 'STREET + BUILDING SKETCH (proposal, to discuss)', font=F(32, 'B'), fill=RED)
+y = ly + 82
+def item(draw_sym, txt):
+    global y
+    draw_sym(lx + 30, y + 20); dr.text((lx + 150, y), txt, font=F(29), fill=INK); y += 60
+item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Main town street (curved, through the centres)')
+item(lambda x, y_: dr.line((x, y_, x + 90, y_), fill=ORANGE, width=9), 'Neighbourhood street')
+item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=(46, 112, 50)) for i in range(4)], 'Car-free green path (river → centre)')
+item(lambda x, y_: dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=(255, 255, 255), outline=ORANGE, width=8), 'Centre / junction')
+def _rail(x, y_):
+    dr.line((x, y_, x + 90, y_), fill=(196, 190, 180), width=20)
+    for i in range(0, 90, 7): dr.line((x + i, y_ - 9, x + i, y_ + 9), fill=(110, 90, 70), width=3)
+    dr.line((x, y_ - 3, x + 90, y_ - 3), fill=(40, 40, 44), width=3); dr.line((x, y_ + 3, x + 90, y_ + 3), fill=(40, 40, 44), width=3)
+item(_rail, 'Railway: the track (ballast, sleepers, rails)')
+item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=(30, 60, 150)), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
+item(lambda x, y_: dr.rectangle((x + 10, y_ - 18, x + 80, y_ + 18), fill=(252, 252, 250), outline=(60, 60, 60), width=3), 'Buildings: simple shapes along the streets')
+if tracks:
+    item(lambda x, y_: ([dr.ellipse((x + i * 18 - 4, y_ - 4, x + i * 18 + 4, y_ + 4), fill=(150, 120, 80)) for i in range(6)], dr.line((x, y_ + 12, x + 90, y_ + 12), fill=(120, 170, 210), width=3)), 'Farm track + irrigation ditch')
+dr.text((lx + 30, y + 6), 'Street lines, stations and shapes are a sketch, not a design.', font=F(26), fill=INK2)
+os.makedirs(OUTD, exist_ok=True); out = os.path.join(OUTD, f'alt{A["n"]}_{ALT}_sketch.png'); im.save(out, dpi=(300, 300)); print('wrote', out)
