@@ -74,6 +74,30 @@ SK = {
     rows={'housing': ('court', 'court'), 'mixed': ('bar', 'court'), 'civic': ('pavilion', 'pavilion'), 'work': ('office', 'hall')}),
 }[ALT]
 
+# OWNERNET=1 (municipalities): the owner's own street markup (6 Dec 2026), redrawn smooth, plus our additions in another colour
+OWNERNET = bool(os.environ.get('OWNERNET')) and ALT == 'municipalities'
+if OWNERNET:
+    H = (396, 224)                                                 # the hub, moved ~30 m toward Las Gabias: the civic square stays pedestrian
+    SK = dict(
+     main=[[(2, -34), (172, 100), (307, 179), H],                                          # from Las Gabias station
+           [H, (470, 150), (495, 98), (503, -2)],                                          # north to the Churriana street
+           [(502, 97), (665, 101), (848, 125), (1020, 141), (1194, 151), (1380, 158)],     # quiet north street
+           [(1401, -16), (1380, 158), (1332, 326), (1284, 435), (1203, 536), (1090, 677), (1038, 808), (958, 957), (875, 1123)],   # east
+           [H, (509, 328), (708, 493), (916, 613), (1089, 682)],                           # diagonal to the east street
+           [H, (301, 315), (178, 395), (97, 442)]],                                        # south-west
+     sec=[[(851, -8), (850, 60), (848, 125)],                                              # + Churriana station → north street
+          [(1134, -4), (1138, 80), (1140, 148), (1132, 300), (1090, 470), (1000, 600), (916, 613)],   # + u≈1134 → north street → diagonal
+          [(1090, 677), (1180, 720), (1290, 780), (1400, 850)],                            # + east street → east station / buffer street
+          [(875, 1123), (800, 1075), (735, 1000), (660, 900), (580, 800), (480, 700), (400, 610), (320, 520), (240, 440), (178, 395)],   # + street on the river park's edge (~40 m in): closes the south dead end
+          BUFROAD],                                                                         # + service street on the buffer's edge
+     green=[[(395, 705), (470, 650), (580, 575), (708, 493)],                              # + car-free paths from the river park
+            [(650, 1010), (760, 880), (850, 760), (916, 613)],
+            [(900, 1400), (920, 1250), (875, 1123)],
+            [(851, 125), (851, 560)]],                                                      # the green link (spine) crossing
+     nodes=[H, (502, 97), (848, 125), (1380, 158), (1140, 148), (1203, 536), (1089, 682), (916, 613), (875, 1123), (178, 395)],
+     stations=[(90, 'Las Gabias'), (851, 'Churriana'), ('b', 880, 'Civic centre · employment'), ('b', 1480, 'River park south')],
+     rows={})
+
 mains = [curve(c) for c in SK['main']]
 if 'ring' in SK:
     (cu, cv), rr = SK['ring']; mains.append(LineString(W([(cu + rr * 1.15 * math.cos(t), cv + rr * 0.9 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 73)])))
@@ -143,14 +167,16 @@ def dots(ln, col, r, step):
             x, y = tp(l.interpolate(float(t)).coords[0]); dr.ellipse((x - r, y - r, x + r, y + r), fill=col)
 RAILONLY = bool(os.environ.get('RAILONLY'))                     # programme + railway only: no streets, no buildings
 if RAILONLY: BUILT, tracks, secs, mains, greens, SK['nodes'] = [], [], [], [], [], []
+if OWNERNET: BUILT = []
+ADD = (153, 43, 42)                                                # our additions (studio red) next to the owner's streets
 for g in BUILT: poly(g, (255, 255, 255, 255), INK + (255,), 3)
 for t in tracks: dots(t, (116, 54, 45, 255), 4, 12); pl(t.parallel_offset(7, 'left'), (79, 110, 128, 255), 3)   # farm track + acequia
 ORANGE = INK                                                       # streets in the studio's dark brown
-for s in secs: pl(s, (255, 255, 255, 255), 17); pl(s, ORANGE + (255,), 9)
+for s in secs: pl(s, (255, 255, 255, 255), 24 if OWNERNET else 17); pl(s, (ADD if OWNERNET else ORANGE) + (255,), 15 if OWNERNET else 9)
 for m in mains: pl(m, (255, 255, 255, 255), 30); pl(m, ORANGE + (255,), 20)
 for g in greens: dots(g, (255, 255, 255, 255), 10, 26); dots(g, PATH + (255,), 7, 26)
 for (u, v) in SK['nodes']:
-    x, y = tp(xy(u, v)); r = 34; dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255), outline=ORANGE + (255,), width=9)
+    x, y = tp(xy(u, v)); r = 46 if OWNERNET and (u, v) == SK['nodes'][0] else 34; dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255), outline=ORANGE + (255,), width=9)
 # the railway: a track with sleepers, on its bed (not a dotted line)
 def railway(ln):
     for l in getattr(ln, 'geoms', [ln]):
@@ -193,6 +219,16 @@ if RAILONLY:
     ly = MY + 2860; dr.rectangle((lx, ly, lx + lw, ly + 160), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3); y = ly + 30
     item(_rail, 'Railway: the track (ballast, sleepers, rails)')
     item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
+elif OWNERNET:
+    ly = MY + 2400; dr.rectangle((lx, ly, lx + lw, ly + 580), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3)
+    dr.text((lx + 30, ly + 22), 'STREET NETWORK (your sketch + additions)', font=F(32, 'B'), fill=RED); y = ly + 82
+    item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Your streets (redrawn smooth)')
+    item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=24), dr.line((x, y_, x + 90, y_), fill=ADD, width=15)), 'Added streets (links, river-park edge, buffer)')
+    item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=PATH) for i in range(4)], 'Added car-free green paths')
+    item(lambda x, y_: dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=(255, 255, 255), outline=ORANGE, width=8), 'Junction / node (large: the hub)')
+    item(_rail, 'Railway: the track (ballast, sleepers, rails)')
+    item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
+    dr.text((lx + 30, y + 6), 'A sketch for discussion, not a measured design.', font=F(26), fill=INK2)
 else:
     dr.rectangle((lx, ly, lx + lw, ly + (640 if not tracks else 700)), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3)
     dr.text((lx + 30, ly + 22), 'STREET + BUILDING SKETCH (proposal, to discuss)', font=F(32, 'B'), fill=RED)
@@ -214,4 +250,4 @@ else:
     if tracks:
         item(lambda x, y_: ([dr.ellipse((x + i * 18 - 4, y_ - 4, x + i * 18 + 4, y_ + 4), fill=(116, 54, 45)) for i in range(6)], dr.line((x, y_ + 12, x + 90, y_ + 12), fill=(79, 110, 128), width=3)), 'Farm track + irrigation ditch')
     dr.text((lx + 30, y + 6), 'Street lines, stations and shapes are a sketch, not a design.', font=F(26), fill=INK2)
-os.makedirs(OUTD, exist_ok=True); out = os.path.join(OUTD, f'alt{A["n"]}_{ALT}_' + ('programme_rail' if RAILONLY else 'sketch') + '.png'); im.save(out, dpi=(300, 300)); print('wrote', out)
+os.makedirs(OUTD, exist_ok=True); out = os.path.join(OUTD, f'alt{A["n"]}_{ALT}_' + ('programme_rail' if RAILONLY else 'owner_streets' if OWNERNET else 'sketch') + '.png'); im.save(out, dpi=(300, 300)); print('wrote', out)
