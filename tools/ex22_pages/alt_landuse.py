@@ -174,6 +174,7 @@ ALTS = {
 A = ALTS[ALT]
 NM = dict(civic='SHARED CIVIC CENTRE', work='EMPLOYMENT\n+ MUNICIPAL\nSERVICES', housing='HOUSING', mixed='MIXED-USE FRONT', park=None, agri=None, square='civic\nsquare')
 NM.update(A.get('names', {}))
+NOSPINE = bool(os.environ.get('NOSPINE'))                          # owner, 6 Dec 2026 (Alt 4): no green strip, only a street where the green link was
 COMMON = bool(os.environ.get('COMMON'))                            # owner, 6 Dec 2026: one base with only what every alternative shares
 if COMMON: NM = {k: '' for k in NM}; NM['mixed'] = 'MIXED-USE FRONT'
 for _k, _nm in A.get('key_names', {}).items(): KEY[_k] = (_nm, KEY[_k][1])
@@ -396,7 +397,7 @@ NOSCHOOL = bool(os.environ.get('NOSCHOOL'))                        # owner, 6 De
 SCHOOL = Polygon([(441303, 4110537), (441371, 4110541), (441363, 4110352), (441330, 4110345), (441303, 4110360)])  # PNOA aerial, ±3 m
 geo = {k: zone.get(k, Polygon()) for k in KEY}
 geo['river'] = river_park; geo['buffer'] = buffer_zone
-geo['park'] = unary_union([geo['park'], spine.intersection(dev)])
+if not NOSPINE: geo['park'] = unary_union([geo['park'], spine.intersection(dev)])
 streets_area = tot - sum(gm.area for gm in geo.values() if not gm.is_empty)
 rows = [(k, geo[k].area) for k in ('housing', 'mixed', 'civic', 'square', 'work', 'agri', 'park', 'river', 'buffer') if not geo[k].is_empty and geo[k].area > 1]
 rows.append(('streets', streets_area))
@@ -462,14 +463,21 @@ SITE.paste(KEY_HATCH + (255,), (0, 0), Image.fromarray(np.minimum(np.asarray(hat
 fill(ds, river_out, KEY['river'][1] + (255,))                     # river park between the fence and the river
 DRAWBASE = bool(os.environ.get('DRAWBASE'))                       # programme base for drawing the streets on: zones without streets
 if DRAWBASE:
-    _done = unary_union([river_park, buffer_zone, spine.intersection(dev)])
-    fill(ds, unary_union([river_park, spine.intersection(dev)]), KEY['river'][1] + (255,)); fill(ds, spine.intersection(dev), KEY['park'][1] + (255,))
+    _done = unary_union([river_park, buffer_zone] + ([] if NOSPINE else [spine.intersection(dev)]))
+    fill(ds, unary_union([river_park] + ([] if NOSPINE else [spine.intersection(dev)])), KEY['river'][1] + (255,))
+    if NOSPINE:                                                    # the green link's land joins the zones on either side
+        _sp = spine.intersection(dev)
+        for k in ('mixed', 'square', 'civic', 'work', 'housing', 'park'):
+            if zone[k].is_empty: continue
+            _g = _sp.intersection(zone[k].buffer(45, join_style=2)); zone[k] = unary_union([zone[k], _g]).buffer(0); _sp = _sp.difference(_g)
+    else: fill(ds, spine.intersection(dev), KEY['park'][1] + (255,))
     if COMMON: zone['mixed'] = Polygon([xy(-60, -30), xy(1800, -30), xy(1800, 66), xy(-60, 66)]).intersection(dev).difference(spine).buffer(0)   # the front along the whole north edge
     for k in (('mixed',) if COMMON else ('square', 'civic', 'park', 'mixed', 'work', 'housing', 'agri')):
         if zone[k].is_empty: continue
         g_ = zone[k].buffer(16, join_style=2, mitre_limit=3).intersection(dev).difference(_done).buffer(0)
         fill(ds, g_, KEY[k][1] + (255,)); _done = unary_union([_done, g_])
-    if not zone['square'].is_empty and not COMMON: fill(ds, zone['square'].buffer(16, join_style=2, mitre_limit=3).intersection(dev).difference(spine.intersection(dev)), KEY['square'][1] + (255,))   # a zone round the square leaves it as a hole: fill it again
+    for _k in ('park', 'square'):                                  # a zone round the square or a park leaves it as a hole: fill it again
+        if not zone[_k].is_empty and not COMMON: fill(ds, zone[_k].buffer(16, join_style=2, mitre_limit=3).intersection(dev).difference(Polygon() if NOSPINE else spine.intersection(dev)), KEY[_k][1] + (255,))
     if OWNERZ and not FARMH.is_empty:                              # farmers' houses among the fields: light-blue hatch on the farmland
         fm = Image.new('L', (MS, MS), 0); fill(ImageDraw.Draw(fm), FARMH.buffer(16, join_style=2).intersection(dev).difference(spine.buffer(32)), 255)
         h2 = Image.new('L', (MS, MS), 0); d2 = ImageDraw.Draw(h2)
@@ -582,7 +590,8 @@ if OWNERZ:
     _fh = Point(xy(1060, 1000)); lab((_fh.x, _fh.y), "FARMERS' HOUSES\namong the fields", 30, 'B', (40, 70, 90))
 mp = north_edge.interpolate(0.42, normalized=True); mv = xy(uv((mp.x, mp.y))[0], 38); lab(mv, NM['mixed'], 27, 'B', (130, 56, 26))
 rp = river_edge.interpolate(0.52, normalized=True); lab((rp.x - 95, rp.y - 75), 'LINEAR RIVER PARK', 30, 'B', (52, 96, 44))
-sp_ = spine_line.interpolate(0.36, normalized=True); lab((sp_.x + 8, sp_.y), 'green\nlink', 26, 'b', (52, 96, 44))
+sp_ = spine_line.interpolate(0.36, normalized=True)
+if not NOSPINE: lab((sp_.x + 8, sp_.y), 'green\nlink', 26, 'b', (52, 96, 44))
 bz = BND.interpolate(0.55, normalized=True); lab((bz.x - 86, bz.y), 'BUFFER', 30, 'B', (60, 96, 50))
 tl = north_edge.interpolate(0.63, normalized=True); lab(xy(uv((tl.x, tl.y))[0], -38), 'train', 26, 'b', NAVY)
 ly_, lx_ = ndimage.center_of_mass(low); lab((lx_ - 175, ly_ + 40), 'aircraft height\nlimit < 30 m\n(approach, runway 36)', 24, 'b', (130, 36, 34))
@@ -638,14 +647,14 @@ if DRAWBASE:                                                       # the list of
                ('work', 'Business park: offices by the train, showrooms + light industry', '%.2f km²' % ar('work')),
                ('civic', 'Public reserve: school, health centre, sports hall (legal shares to check)', '%.2f km²' % ar('civic')),
                ('square', 'Central plaza', '%.3f km²' % ar('square')),
-               ('park', 'Small parks (2)', '%.2f km² with the green link' % ar('park'))]}[ALT]
+               ('park', 'Small parks (2)', '%.2f km²' % ar('park') + ('' if NOSPINE else ' with the green link'))]}[ALT]
     common = [('streets', 'STREETS: main streets + local streets — please draw them on the map', 'from Churriana’s grid? widths?'),
               ('path', 'Foot + cycle links between the towns', ''),
-              ('park', 'Green link from Churriana to the river', 'drawn ≈ 64 m wide'),
               ('river', 'Linear river park + river path', '%.2f km² inside + %.2f km² outside the base' % (geo['river'].area / 1e6, river_out.area / 1e6)),
               ('buffer', 'Buffer to the base: sports fields, allotments, solar field', '%.2f km²' % (buffer_zone.area / 1e6)),
               ('train', 'Train line + stations', 'stations: where? replaces or adds to the metro?'),
               ('fence', 'New base fence on the new boundary; shelters + apron moved east', '')]
+    if not NOSPINE: common.insert(2, ('park', 'Green link from Churriana to the river', 'drawn ≈ 64 m wide'))
     if not NOSCHOOL: common.insert(6, ('civic', 'New school on the vacant plot in Las Gabias', '≈ %s m²' % format(round(SCHOOL.area, -2), ',.0f')))
     D.text((px, y - 6), 'COMMON BASE · ALL ALTERNATIVES' if COMMON else A['title'], font=F(64, 'B'), fill=RED); y += 92
     D.text((px, y), 'What every alternative keeps' if COMMON else 'Programme base · draw the streets on the map', font=F(40, 'b'), fill=INK); y += 62

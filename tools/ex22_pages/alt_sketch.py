@@ -122,13 +122,13 @@ if OWNERNET and ALT == 'investors':                                # the owner's
      main=[[(133, 223), (699, 288), (1440, 361)],                                          # across, south of the shopping street
            [(1534, 3), (1445, 361), (1372, 726), (1228, 1373), (1127, 1825)],              # along the business park, by the buffer
            [(133, 223), (332, 482), (576, 839), (841, 1227), (1146, 1680)],                # diagonal along the river park
-           [(133, 223), (123, 324), (110, 443)],                                           # to the gate to the river
+           [(70, -8), (100, 100), (133, 223), (123, 324), (110, 443)],                    # (owner) from Las Gabias station through the gate to the river
            [(627, 281), (601, 545), (568, 835)],
-           [(846, 18), (859, 305), (869, 499), (881, 747), (875, 1017), (848, 1230)],      # beside the green link, from the station
-           [(1150, 333), (1106, 528), (1074, 792), (1067, 1063), (1048, 1330), (1080, 1585)]],
+           [(846, 18), (848, 1230)],                                                       # (owner) straight, from the station, where the green link was
+           [(1150, 333), (1080, 1585)]],                                                   # (owner) straight
      sec=[], ped=[[(332, 19), (309, 245)], [(740, 47), (721, 288)], [(1142, 101), (1126, 330)]],   # pedestrian streets through the shopping street
      green=[], nodes=[],
-     junc=[(133, 223), (627, 281), (859, 305), (1150, 333), (1445, 361), (568, 835), (848, 1230), (1080, 1585), (1150, 1680)],
+     junc=[(133, 223), (627, 281), (847, 304), (1150, 333), (1445, 361), (568, 835), (848, 1230), (1080, 1585), (1150, 1680)],
      stations=[(90, 'Las Gabias'), (851, 'Shopping street'), ('b', 200, 'Business park'), ('b', 820, 'Business park south'), ('b', 1480, 'South')],
      rows={})
 if OWNERNET and ALT == 'residents':                                # the owner's markup on Alt 2 (6 Dec 2026)
