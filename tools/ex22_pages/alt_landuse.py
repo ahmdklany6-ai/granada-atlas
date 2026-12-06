@@ -558,43 +558,43 @@ if DRAWBASE:                                                       # the list of
     HOMES = {'municipalities': '≈ 5,100', 'residents': '≈ 7,000', 'farmers': '≈ 2,000', 'investors': '≈ 13,100'}[ALT]
     FLO = {'low': '2 floors', 'mid': '4–5 floors', 'high': '6–7 floors'}[A['house']]
     own = {'municipalities': [
-               ('Housing', '%.2f km² · %s · %s homes (estimate)' % (ar('housing'), FLO, HOMES)),
-               ('Mixed-use front: shops below, homes above', '%.2f km²' % ar('mixed')),
-               ('Civic centre: library + culture hall, health centre, sports hall + pool, sports ground + track, training centre, youth + senior centres', '%.2f km²' % ar('civic')),
-               ('Civic square', '%.3f km²' % ar('square')),
-               ('Employment + municipal services: fire station, municipal depot, recycling point, offices + workshop halls', '%.2f km²' % ar('work')),
-               ('Neighbourhood parks (2)', '%.2f km² with the green link' % ar('park'))],
+               ('housing', 'Housing', '%.2f km² · %s · %s homes (estimate)' % (ar('housing'), FLO, HOMES)),
+               ('mixed', 'Mixed-use front: shops below, homes above', '%.2f km²' % ar('mixed')),
+               ('civic', 'Civic centre: library + culture hall, health centre, sports hall + pool, sports ground + track, training centre, youth + senior centres', '%.2f km²' % ar('civic')),
+               ('square', 'Civic square', '%.3f km²' % ar('square')),
+               ('work', 'Employment + municipal services: fire station, municipal depot, recycling point, offices + workshop halls', '%.2f km²' % ar('work')),
+               ('park', 'Neighbourhood parks (2)', '%.2f km² with the green link' % ar('park'))],
            'residents': [
-               ('Housing: affordable rented + cooperative', '%.2f km² · %s · %s homes (estimate)' % (ar('housing'), FLO, HOMES)),
-               ('Central park on the green link', 'with 2 small parks: %.2f km²' % ar('park')),
-               ('School: primary + secondary', ''), ('Health centre', ''), ('Community centre + library', ''),
-               ('Sports ground', ''), ('Senior centre + youth centre', ''),
-               ('Neighbourhood square', '%.3f km²' % ar('square')),
-               ('Mixed-use front: small shops + cafés, homes above', '%.2f km²' % ar('mixed')),
-               ('Workshops + small business units', '%.2f km²' % ar('work'))],
+               ('housing', 'Housing: affordable rented + cooperative', '%.2f km² · %s · %s homes (estimate)' % (ar('housing'), FLO, HOMES)),
+               ('park', 'Central park on the green link', 'with 2 small parks: %.2f km²' % ar('park')),
+               ('civic', 'School: primary + secondary', ''), ('civic', 'Health centre', ''), ('civic', 'Community centre + library', ''),
+               ('civic', 'Sports ground', ''), ('civic', 'Senior centre + youth centre', ''),
+               ('square', 'Neighbourhood square', '%.3f km²' % ar('square')),
+               ('mixed', 'Mixed-use front: small shops + cafés, homes above', '%.2f km²' % ar('mixed')),
+               ('work', 'Workshops + small business units', '%.2f km²' % ar('work'))],
            'farmers': [
-               ('Farmland: irrigated fields, vegetable plots, orchards', '%.2f km² · acequias + farm tracks (to be checked)' % ar('agri')),
-               ('Agri-food hub: cooperative + packing house, market hall, cold store by the train', '%.2f km²' % ar('work')),
-               ('Farm school: greenhouses + test fields', ''), ('Health centre + community centre', ''), ('Sports ground', ''),
-               ('Market square (weekly farmers’ market)', '%.3f km²' % ar('square')),
-               ('Low-rise housing for farming families', '%.2f km² · %s · %s homes (estimate)' % (ar('housing'), FLO, HOMES)),
-               ('Mixed-use front: shops for local produce, homes above', '%.2f km²' % ar('mixed')),
-               ('Neighbourhood park', '')],
+               ('agri', 'Farmland: irrigated fields, vegetable plots, orchards', '%.2f km² · acequias + farm tracks (to be checked)' % ar('agri')),
+               ('work', 'Agri-food hub: cooperative + packing house, market hall, cold store by the train', '%.2f km²' % ar('work')),
+               ('civic', 'Farm school: greenhouses + test fields', ''), ('civic', 'Health centre + community centre', ''), ('civic', 'Sports ground', ''),
+               ('square', 'Market square (weekly farmers’ market)', '%.3f km²' % ar('square')),
+               ('housing', 'Low-rise housing for farming families', '%.2f km² · %s · %s homes (estimate)' % (ar('housing'), FLO, HOMES)),
+               ('mixed', 'Mixed-use front: shops for local produce, homes above', '%.2f km²' % ar('mixed')),
+               ('park', 'Neighbourhood park', '')],
            'investors': [
-               ('Housing for sale and rent: courtyard blocks', '%.2f km² · %s · %s homes with the shopping street (estimate)' % (ar('housing'), FLO, HOMES)),
-               ('Shopping street: two rows, shops + offices below, flats above', '%.2f km²' % ar('mixed')),
-               ('Business park: offices by the train, showrooms + light industry', '%.2f km²' % ar('work')),
-               ('Public reserve: school, health centre, sports hall (legal shares to check)', '%.2f km²' % ar('civic')),
-               ('Central plaza', '%.3f km²' % ar('square')),
-               ('Small parks (2)', '%.2f km² with the green link' % ar('park'))]}[ALT]
-    common = [('STREETS: main streets + local streets — please draw them on the map', 'from Churriana’s grid? widths?'),
-              ('Foot + cycle links between the towns', ''),
-              ('Green link from Churriana to the river', 'drawn ≈ 64 m wide'),
-              ('Linear river park + river path', '%.2f km² inside + %.2f km² outside the base' % (geo['river'].area / 1e6, river_out.area / 1e6)),
-              ('Buffer to the base: sports fields, allotments, solar field', '%.2f km²' % (buffer_zone.area / 1e6)),
-              ('Train line + stations', 'stations: where? replaces or adds to the metro?'),
-              ('New school on the vacant plot in Las Gabias', '≈ %s m²' % format(round(SCHOOL.area, -2), ',.0f')),
-              ('New base fence on the new boundary; shelters + apron moved east', '')]
+               ('housing', 'Housing for sale and rent: courtyard blocks', '%.2f km² · %s · %s homes with the shopping street (estimate)' % (ar('housing'), FLO, HOMES)),
+               ('mixed', 'Shopping street: two rows, shops + offices below, flats above', '%.2f km²' % ar('mixed')),
+               ('work', 'Business park: offices by the train, showrooms + light industry', '%.2f km²' % ar('work')),
+               ('civic', 'Public reserve: school, health centre, sports hall (legal shares to check)', '%.2f km²' % ar('civic')),
+               ('square', 'Central plaza', '%.3f km²' % ar('square')),
+               ('park', 'Small parks (2)', '%.2f km² with the green link' % ar('park'))]}[ALT]
+    common = [('streets', 'STREETS: main streets + local streets — please draw them on the map', 'from Churriana’s grid? widths?'),
+              ('path', 'Foot + cycle links between the towns', ''),
+              ('park', 'Green link from Churriana to the river', 'drawn ≈ 64 m wide'),
+              ('river', 'Linear river park + river path', '%.2f km² inside + %.2f km² outside the base' % (geo['river'].area / 1e6, river_out.area / 1e6)),
+              ('buffer', 'Buffer to the base: sports fields, allotments, solar field', '%.2f km²' % (buffer_zone.area / 1e6)),
+              ('train', 'Train line + stations', 'stations: where? replaces or adds to the metro?'),
+              ('civic', 'New school on the vacant plot in Las Gabias', '≈ %s m²' % format(round(SCHOOL.area, -2), ',.0f')),
+              ('fence', 'New base fence on the new boundary; shelters + apron moved east', '')]
     D.text((px, y - 6), A['title'], font=F(64, 'B'), fill=RED); y += 92
     D.text((px, y), 'Programme base · draw the streets on the map', font=F(40, 'b'), fill=INK); y += 62
     for s_ in ('The zones are drawn WITHOUT streets: draw the main and local streets on the map,',
@@ -613,16 +613,22 @@ if DRAWBASE:                                                       # the list of
         global y
         D.line((px, y, px + pw, y), fill=(200, 196, 188), width=2); y += 22
         D.text((px, y), head, font=F(30, 'b'), fill=INK2); y += 50
-        for j, (name, size) in enumerate(items):
+        for j, (zk, name, size) in enumerate(items):
             n = n0 + j; r = 21
-            D.ellipse((px, y, px + 2 * r, y + 2 * r), outline=INK, width=3, fill=(255, 255, 255))
-            D.text((px + r, y + r), str(n), font=F(24, 'b'), fill=INK, anchor='mm')
+            col = {'streets': (120, 120, 120), 'path': PATH, 'buffer': (234, 239, 224), 'train': NAVY, 'fence': RED}.get(zk) or KEY[zk][1]
+            h_ = 38 * len(wrapw(name, F(29, 'b'), pw - 64)) + (36 if size else 0) + 50          # the row, tinted in its zone's colour
+            tint = tuple(int(c_ * 0.38 + 255 * 0.62) for c_ in (col if zk != 'buffer' else KEY_HATCH))
+            D.rectangle((px - 22, y - 10, px + pw, y + h_), fill=tint)
+            D.rectangle((px - 22, y - 10, px - 8, y + h_), fill=col if zk != 'buffer' else KEY_HATCH)
+            D.ellipse((px, y, px + 2 * r, y + 2 * r), outline=INK if zk != 'buffer' else KEY_HATCH, width=3, fill=col)
+            lum = 0.3 * col[0] + 0.59 * col[1] + 0.11 * col[2]
+            D.text((px + r, y + r), str(n), font=F(24, 'b'), fill=INK if lum > 140 else (255, 255, 255), anchor='mm')
             for k_, s_ in enumerate(wrapw(name, F(29, 'b'), pw - 64)): D.text((px + 62, y + 2 + k_ * 38), s_, font=F(29, 'b'), fill=INK)
             y += 38 * len(wrapw(name, F(29, 'b'), pw - 64))
             if size: D.text((px + 62, y + 2), size, font=F(26), fill=INK2); y += 36
             D.text((px + 62, y + 6), 'where:', font=F(25), fill=(150, 146, 140)); D.line((px + 160, y + 34, px + pw * 0.52, y + 34), fill=(190, 186, 180), width=2)
             D.text((px + pw * 0.55, y + 6), 'how:', font=F(25), fill=(150, 146, 140)); D.line((px + pw * 0.55 + 74, y + 34, px + pw, y + 34), fill=(190, 186, 180), width=2)
-            y += 58
+            y += 66
         return n0 + len(items)
     n_ = block('THIS ALTERNATIVE', own, 1)
     block('COMMON TO EVERY ALTERNATIVE', common, n_)
