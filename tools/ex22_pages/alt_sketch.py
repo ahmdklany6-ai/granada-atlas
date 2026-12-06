@@ -85,8 +85,7 @@ if OWNERNET:
            [(1401, -16), (1380, 158), (1332, 326), (1284, 435), (1203, 536), (1090, 677), (1038, 808), (958, 957), (875, 1123)],   # east
            [H, (509, 328), (708, 493), (916, 613), (1089, 682)],                           # diagonal to the east street
            [H, (301, 315), (178, 395), (97, 442)]],                                        # south-west
-     sec=[[(851, -8), (850, 60), (848, 125)],                                              # + Churriana station → north street
-          [(1134, -4), (1138, 80), (1140, 148), (1132, 300), (1090, 470), (1000, 600), (916, 613)],   # + u≈1134 → north street → diagonal
+     sec=[[(1134, -4), (1138, 80), (1140, 148), (1132, 300), (1090, 470), (1000, 600), (916, 613)],   # + u≈1134 → north street → diagonal
           [(1090, 677), (1180, 720), (1290, 780), (1400, 850)],                            # + east street → east station / buffer street
           [(875, 1123), (800, 1075), (735, 1000), (660, 900), (580, 800), (480, 700), (400, 610), (320, 520), (240, 440), (178, 395)],   # + street on the river park's edge (~40 m in): closes the south dead end
           BUFROAD],                                                                         # + service street on the buffer's edge
@@ -95,7 +94,7 @@ if OWNERNET:
             [(900, 1400), (920, 1250), (875, 1123)],
             [(851, 125), (851, 560)]],                                                      # the green link (spine) crossing
      nodes=[H, (1380, 158), (1089, 682)],                                                    # roundabouts: 3-4 streets meet
-     junc=[(502, 97), (848, 125), (1140, 148), (916, 613), (178, 395), (1400, 850), (875, 1123)],  # plain junctions (T / +)
+     junc=[(502, 97), (1140, 148), (916, 613), (178, 395), (1400, 850), (875, 1123)],  # plain junctions (T / +)
      stations=[(90, 'Las Gabias'), (851, 'Churriana'), ('b', 880, 'Civic centre · employment'), ('b', 1480, 'River park south')],
      rows={})
 
