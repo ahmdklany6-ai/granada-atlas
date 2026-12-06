@@ -94,8 +94,8 @@ if OWNERNET:
             [(650, 1010), (760, 880), (850, 760), (916, 613)],
             [(900, 1400), (920, 1250), (875, 1123)],
             [(851, 125), (851, 560)]],                                                      # the green link (spine) crossing
-     nodes=[H, (1380, 158), (1089, 682), (875, 1123)],                                      # roundabouts: 3-4 streets meet
-     junc=[(502, 97), (848, 125), (1140, 148), (916, 613), (178, 395), (1400, 850)],        # plain junctions (T / +)
+     nodes=[H, (1380, 158), (1089, 682)],                                                    # roundabouts: 3-4 streets meet
+     junc=[(502, 97), (848, 125), (1140, 148), (916, 613), (178, 395), (1400, 850), (875, 1123)],  # plain junctions (T / +)
      stations=[(90, 'Las Gabias'), (851, 'Churriana'), ('b', 880, 'Civic centre · employment'), ('b', 1480, 'River park south')],
      rows={})
 
