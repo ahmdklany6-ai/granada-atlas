@@ -432,6 +432,8 @@ for nm, a in ((('02_Industrial_zone', 0.5), ('03_Parks', 0.6), ('05_Streets', 1)
     elif nm != '08_Metro': rgb[..., :3] = 150 + gry / 255 * 100                          # the rest: quiet grey, lifted towards white
     base_ = np.asarray(ctx, float); base_[..., :3] = base_[..., :3] * (1 - al) + rgb[..., :3] * al
     ctx = Image.fromarray(base_.clip(0, 255).astype('uint8'))
+if os.environ.get('FADE'):                                         # owner, 6 Dec 2026: the surrounding map faded so the programme stands out
+    _f = float(os.environ['FADE']); ctx = Image.blend(ctx.convert('RGBA'), Image.new('RGBA', ctx.size, (255, 255, 255, 255)), _f)
 M = ctx
 dr = ImageDraw.Draw(M, 'RGBA')
 # water from the 1:2500 data
