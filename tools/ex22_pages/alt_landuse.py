@@ -32,19 +32,21 @@ def F(sz, w='r'):
 
 # ---------------------------------------------------------------- one colour key for every alternative
 KEY = {  # id: (label, fill rgb) — the masterplan sheet (alt_masterplan.py) reads the same colours
-    'housing':  ('Housing (incl. affordable homes)', (244, 216, 180)),
-    'mixed':    ('Mixed use: shops on the ground floor, homes above', (233, 164, 128)),
-    'civic':    ('Shared public facilities: education, health, culture, sport', (240, 190, 197)),
-    'square':   ('Civic square', (214, 124, 136)),
-    'work':     ('Employment, offices + municipal services', (176, 206, 226)),
-    'agri':     ('Agriculture + food production', (206, 204, 160)),
-    'park':     ('Parks + green spaces', (152, 172, 108)),
-    'river':    ('Linear river park (common to all alternatives)', (112, 142, 70)),
+    'housing':  ('Housing (incl. affordable homes)', (169, 192, 203)),
+    'mixed':    ('Mixed use: shops on the ground floor, homes above', (153, 43, 42)),
+    'civic':    ('Shared public facilities: education, health, culture, sport', (79, 110, 128)),
+    'square':   ('Civic square', (90, 29, 34)),
+    'work':     ('Employment, offices + municipal services', (116, 54, 45)),
+    'agri':     ('Agriculture + food production', (191, 176, 101)),
+    'park':     ('Parks + green spaces', (164, 146, 80)),
+    'river':    ('Linear river park (common to all alternatives)', (83, 70, 28)),
     'buffer':   ('Buffer to the base: open, noise-tolerant uses', None),   # hatched
 }
-KEY_HATCH, KEY_STREETS, RIVER_BLUE, NAVY, CIVIC_INK, METRO_C = (140, 164, 100), (206, 206, 206), (52, 132, 204), (30, 60, 150), (132, 46, 66), (172, 84, 82)
-RED, INK, INK2, BLUE = (153, 43, 42), (41, 16, 12), (95, 85, 80), (37, 99, 214)
-ROAD, PATH = (70, 66, 64), (60, 120, 60)
+# the studio palette (owner, 6 Dec 2026: "use our colour palette in the programme"): red, oxblood, burgundy, khaki, chartreuse,
+# olive, deep blue, light blue, dark brown, white — the same values as js/palette.js BASE
+KEY_HATCH, KEY_STREETS, RIVER_BLUE, NAVY, CIVIC_INK, METRO_C = (164, 146, 80), (255, 255, 255), (79, 110, 128), (41, 16, 12), (90, 29, 34), (153, 43, 42)
+RED, INK, INK2, BLUE = (153, 43, 42), (41, 16, 12), (95, 85, 80), (79, 110, 128)
+ROAD, PATH = (41, 16, 12), (83, 70, 28)
 
 # zoning rule of each alternative: block → use, from its position (u along the north edge, v into the site), its distance to
 # the new base boundary (dB) and to the alternative's core (dc); in_ow: the block lies in the owner's drawn employment outline
@@ -424,7 +426,7 @@ RWY = [T.transform(-3.635537, 37.139086), T.transform(-3.636024, 37.127378)]
 SITE = Image.new('RGBA', (MS, MS), (0, 0, 0, 0)); ds = ImageDraw.Draw(SITE, 'RGBA')
 fill(ds, P, (250, 249, 246, 255))
 # buffer: pale green with diagonal hatch
-fill(ds, buffer_zone, (234, 239, 224, 255))
+fill(ds, buffer_zone, (255, 255, 255, 255))
 hat = Image.new('L', (MS, MS), 0); dh = ImageDraw.Draw(hat)
 for k in range(-MS, MS, 16): dh.line([(k, MS), (k + MS, 0)], fill=255, width=3)
 bm = Image.new('L', (MS, MS), 0); fill(ImageDraw.Draw(bm), buffer_zone, 255)
@@ -615,11 +617,11 @@ if DRAWBASE:                                                       # the list of
         D.text((px, y), head, font=F(30, 'b'), fill=INK2); y += 50
         for j, (zk, name, size) in enumerate(items):
             n = n0 + j; r = 21
-            col = {'streets': (120, 120, 120), 'path': PATH, 'buffer': (234, 239, 224), 'train': NAVY, 'fence': RED}.get(zk) or KEY[zk][1]
+            col = {'streets': (255, 255, 255), 'path': PATH, 'buffer': (255, 255, 255), 'train': NAVY, 'fence': CIVIC_INK}.get(zk) or KEY[zk][1]
             h_ = 38 * len(wrapw(name, F(29, 'b'), pw - 64)) + (36 if size else 0) + 50          # the row, tinted in its zone's colour
-            tint = tuple(int(c_ * 0.38 + 255 * 0.62) for c_ in (col if zk != 'buffer' else KEY_HATCH))
+            tint = tuple(int(c_ * 0.30 + 255 * 0.70) for c_ in (col if zk not in ('buffer', 'streets') else (KEY_HATCH if zk == 'buffer' else (200, 196, 188))))
             D.rectangle((px - 22, y - 10, px + pw, y + h_), fill=tint)
-            D.rectangle((px - 22, y - 10, px - 8, y + h_), fill=col if zk != 'buffer' else KEY_HATCH)
+            D.rectangle((px - 22, y - 10, px - 8, y + h_), fill=col if zk not in ('buffer', 'streets') else (KEY_HATCH if zk == 'buffer' else INK))
             D.ellipse((px, y, px + 2 * r, y + 2 * r), outline=INK if zk != 'buffer' else KEY_HATCH, width=3, fill=col)
             lum = 0.3 * col[0] + 0.59 * col[1] + 0.11 * col[2]
             D.text((px + r, y + r), str(n), font=F(24, 'b'), fill=INK if lum > 140 else (255, 255, 255), anchor='mm')
@@ -647,7 +649,7 @@ for k, a in rows:
         D.rectangle((px, y + 4, px + sw_, y + 44), outline=(190, 186, 180), width=2)
         name = 'Main roads + train reserve (local streets inside each zone)'
     elif k == 'buffer':
-        D.rectangle((px, y + 4, px + sw_, y + 44), fill=(234, 239, 224), outline=KEY_HATCH, width=2)
+        D.rectangle((px, y + 4, px + sw_, y + 44), fill=(255, 255, 255), outline=KEY_HATCH, width=2)
         for t_ in range(-44, sw_, 12): D.line((max(px, px + t_), y + 44 - max(0, -t_), min(px + sw_, px + t_ + 40), y + 4 + max(0, t_ + 40 - sw_)), fill=KEY_HATCH, width=3)
         name = KEY[k][0]
     else:
@@ -716,7 +718,7 @@ y += 18; D.line((px, y, px + pw, y), fill=(200, 196, 188), width=2); y += 30
 D.text((px, y), 'PROGRAMME (hypothesis)', font=F(30, 'b'), fill=INK2); y += 52
 for k, h, t_ in A['programme']:
     if KEY[k][1]: D.rectangle((px, y + 8, px + 26, y + 34), fill=KEY[k][1])
-    else: D.rectangle((px, y + 8, px + 26, y + 34), fill=(234, 239, 224), outline=KEY_HATCH, width=2)
+    else: D.rectangle((px, y + 8, px + 26, y + 34), fill=(255, 255, 255), outline=KEY_HATCH, width=2)
     D.text((px + 44, y), h, font=F(28, 'b'), fill=INK); hw = D.textlength(h + '  ', font=F(28, 'b'))
     words = t_.split(); line_, xw, first = '', px + 44 + hw, True
     for wd in words:

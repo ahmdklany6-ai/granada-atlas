@@ -141,25 +141,25 @@ def dots(ln, col, r, step):
         if l.geom_type != 'LineString': continue
         for t in np.arange(0, l.length, step):
             x, y = tp(l.interpolate(float(t)).coords[0]); dr.ellipse((x - r, y - r, x + r, y + r), fill=col)
-for g in BUILT: poly(g, (252, 252, 250, 255), (60, 60, 60, 255), 3)
-for t in tracks: dots(t, (150, 120, 80, 255), 4, 12); pl(t.parallel_offset(7, 'left'), (120, 170, 210, 255), 3)   # farm track + acequia
-ORANGE = (222, 104, 58)
+for g in BUILT: poly(g, (255, 255, 255, 255), INK + (255,), 3)
+for t in tracks: dots(t, (116, 54, 45, 255), 4, 12); pl(t.parallel_offset(7, 'left'), (79, 110, 128, 255), 3)   # farm track + acequia
+ORANGE = INK                                                       # streets in the studio's dark brown
 for s in secs: pl(s, (255, 255, 255, 255), 17); pl(s, ORANGE + (255,), 9)
 for m in mains: pl(m, (255, 255, 255, 255), 30); pl(m, ORANGE + (255,), 20)
-for g in greens: dots(g, (255, 255, 255, 255), 10, 26); dots(g, (46, 112, 50, 255), 7, 26)
+for g in greens: dots(g, (255, 255, 255, 255), 10, 26); dots(g, PATH + (255,), 7, 26)
 for (u, v) in SK['nodes']:
     x, y = tp(xy(u, v)); r = 34; dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255), outline=ORANGE + (255,), width=9)
 # the railway: a track with sleepers, on its bed (not a dotted line)
 def railway(ln):
     for l in getattr(ln, 'geoms', [ln]):
         if l.geom_type != 'LineString' or l.length < 5: continue
-        pl(l, (255, 255, 255, 255), 40); pl(l, (204, 198, 188, 255), 32)              # ballast bed (drawn wider than real, to read)
+        pl(l, (41, 16, 12, 255), 40); pl(l, (255, 255, 255, 255), 34)              # ballast bed (drawn wider than real, to read)
         for t in np.arange(2, l.length, 9.0):                                          # sleepers (symbol)
             a = l.interpolate(float(t)); b = l.interpolate(min(float(t) + 1, l.length))
             dx, dy = b.x - a.x, b.y - a.y; n = math.hypot(dx, dy) or 1; nx, ny = -dy / n * 12, dx / n * 12
-            dr.line([tp((a.x + nx, a.y + ny)), tp((a.x - nx, a.y - ny))], fill=(120, 96, 72, 255), width=5)
+            dr.line([tp((a.x + nx, a.y + ny)), tp((a.x - nx, a.y - ny))], fill=(164, 146, 80, 255), width=5)
         for s in (-5.5, 5.5):                                                          # two rails (drawn wider than the gauge)
-            try: pl(l.parallel_offset(abs(s), 'left' if s > 0 else 'right'), (40, 40, 44, 255), 5)
+            try: pl(l.parallel_offset(abs(s), 'left' if s > 0 else 'right'), (41, 16, 12, 255), 5)
             except Exception: pass
 clipF = box(X0, Y0, X0 + 3500, Y1)
 rb = rail_branch.difference(rail_north.buffer(8))
@@ -168,11 +168,11 @@ def station(pt, ln, name):
     s_ = ln.project(Point(pt)); a = ln.interpolate(max(0, s_ - 45)); b = ln.interpolate(min(ln.length, s_ + 45))
     seg = LineString([a, b])
     off = seg.parallel_offset(11, 'left'); plat = off.buffer(4.5, cap_style=2)
-    poly(plat, (30, 60, 150, 255), (255, 255, 255, 255), 3)
+    poly(plat, RED + (255,), (255, 255, 255, 255), 3)
     x, y = tp(ln.interpolate(s_).coords[0]); r = 26
-    dr.ellipse((x - r, y - r, x + r, y + r), fill=(30, 60, 150, 255), outline=(255, 255, 255, 255), width=6)
+    dr.ellipse((x - r, y - r, x + r, y + r), fill=RED + (255,), outline=(255, 255, 255, 255), width=6)
     dr.text((x, y), 'S', font=F(30, 'B'), fill=(255, 255, 255), anchor='mm')
-    dr.text((x + 38, y - 36), name, font=F(30, 'b'), fill=(30, 60, 150), stroke_width=5, stroke_fill=(255, 255, 255))
+    dr.text((x + 38, y - 36), name, font=F(30, 'b'), fill=RED, stroke_width=5, stroke_fill=(255, 255, 255))
 for st in SK['stations']:
     if st[0] == 'b': ln = rail_branch; v_ = st[1]; pt = ln.interpolate(ln.project(Point(xy(1700 - v_ * 0.27, v_))))   # on the branch at depth v
     else: ln = rail_north; pt = ln.interpolate(ln.project(Point(xy(st[0], -8))))
@@ -188,16 +188,16 @@ def item(draw_sym, txt):
     draw_sym(lx + 30, y + 20); dr.text((lx + 150, y), txt, font=F(29), fill=INK); y += 60
 item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Main town street (curved, through the centres)')
 item(lambda x, y_: dr.line((x, y_, x + 90, y_), fill=ORANGE, width=9), 'Neighbourhood street')
-item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=(46, 112, 50)) for i in range(4)], 'Car-free green path (river → centre)')
+item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=PATH) for i in range(4)], 'Car-free green path (river → centre)')
 item(lambda x, y_: dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=(255, 255, 255), outline=ORANGE, width=8), 'Centre / junction')
 def _rail(x, y_):
-    dr.line((x, y_, x + 90, y_), fill=(196, 190, 180), width=20)
-    for i in range(0, 90, 7): dr.line((x + i, y_ - 9, x + i, y_ + 9), fill=(110, 90, 70), width=3)
-    dr.line((x, y_ - 3, x + 90, y_ - 3), fill=(40, 40, 44), width=3); dr.line((x, y_ + 3, x + 90, y_ + 3), fill=(40, 40, 44), width=3)
+    dr.line((x, y_, x + 90, y_), fill=INK, width=22); dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=16)
+    for i in range(0, 90, 7): dr.line((x + i, y_ - 9, x + i, y_ + 9), fill=(164, 146, 80), width=3)
+    dr.line((x, y_ - 3, x + 90, y_ - 3), fill=INK, width=3); dr.line((x, y_ + 3, x + 90, y_ + 3), fill=INK, width=3)
 item(_rail, 'Railway: the track (ballast, sleepers, rails)')
-item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=(30, 60, 150)), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
-item(lambda x, y_: dr.rectangle((x + 10, y_ - 18, x + 80, y_ + 18), fill=(252, 252, 250), outline=(60, 60, 60), width=3), 'Buildings: simple shapes along the streets')
+item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
+item(lambda x, y_: dr.rectangle((x + 10, y_ - 18, x + 80, y_ + 18), fill=(255, 255, 255), outline=INK, width=3), 'Buildings: simple shapes along the streets')
 if tracks:
-    item(lambda x, y_: ([dr.ellipse((x + i * 18 - 4, y_ - 4, x + i * 18 + 4, y_ + 4), fill=(150, 120, 80)) for i in range(6)], dr.line((x, y_ + 12, x + 90, y_ + 12), fill=(120, 170, 210), width=3)), 'Farm track + irrigation ditch')
+    item(lambda x, y_: ([dr.ellipse((x + i * 18 - 4, y_ - 4, x + i * 18 + 4, y_ + 4), fill=(116, 54, 45)) for i in range(6)], dr.line((x, y_ + 12, x + 90, y_ + 12), fill=(79, 110, 128), width=3)), 'Farm track + irrigation ditch')
 dr.text((lx + 30, y + 6), 'Street lines, stations and shapes are a sketch, not a design.', font=F(26), fill=INK2)
 os.makedirs(OUTD, exist_ok=True); out = os.path.join(OUTD, f'alt{A["n"]}_{ALT}_sketch.png'); im.save(out, dpi=(300, 300)); print('wrote', out)
