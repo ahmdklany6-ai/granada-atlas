@@ -1503,6 +1503,15 @@ all traced from a hand sketch, ±15 m).
 - **Inputs are not in the repo:** `A1F.json` (frame data of the 1:2500 base: buildings, parcels, streets, water, base),
   `bau_solids.json` (`west_plan.py BASELINE=1 DUMP_SOLIDS`), the scheme geojson and the flat base. Outputs are never committed.
   Images sent to the owner in the app must be at most 8000 px on the long side (A1 at 300 dpi is 9933 px: send a PDF and a reduced JPEG).
+- **All four alternatives (owner, 6 Dec: "make all the groups: residents, farmers, investors"):** each entry of `ALTS` in
+  `alt_landuse.py` has a zoning rule `rule_<alt>(u, v, dB, dc, in_ow)` (block position in the local frame, distance to the new
+  boundary and to the alternative's core), its density (`house`: low 2 / mid 4–5 / high 6–7 floors), names, key labels, map-label
+  positions (`lab_uv`, `mp_labels`), the public facilities to place (`civic_fns`, each on the largest public plot that holds it;
+  plots left over are drawn as "public land kept as park") and the names of the largest work plots (`work_names`). Outputs are
+  `alt<n>_<alt>_landuse.png` / `_masterplan.png`. 2 residents: central park on the green link, local facilities round it,
+  workshops by the buffer. 3 farmers: all land south of the boulevard back to fields and orchards (crop strips, furrows, hedgerows,
+  ditches — schematic), agri-food hub by the train, farm school, low-rise homes. 4 investors: 6–7-floor courtyard blocks, a double
+  row of shops, a business park, only the public reserve (legal shares to check). Homes figures are estimates (rounded to 100).
 - **Map Studio** (the owner's private artifact) carries the land-use sheet as a built-in map with coordinates (`geo.aff`: z16
   Web-Mercator pixels relative to its tile origin → sheet pixels; fit it from the map frame's corners); the masterplan goes in the same way.
 - **Still open:** the other three alternatives (only when the owner asks); a section (no line or heights agreed); stations.

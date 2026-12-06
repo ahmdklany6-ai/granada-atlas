@@ -55,6 +55,8 @@ SAND, WATER, TRACK, PITCH, SOLAR = (241, 224, 198), (176, 210, 232), (237, 198, 
 PATH, ROOF_F, ROOF_L, INK_B, ACCENT = (241, 229, 223), (243, 247, 251), (196, 206, 217), (56, 58, 62), (206, 62, 56)
 # RIVER_BLUE (the river, marked in blue on every drawing: owner, Dec 2026) and NAVY (the train) come from alt_landuse.py
 D = 12.5                                                          # depth of a housing bar (m)
+DITCH_C = (150, 196, 230)
+ALLOT_COLS = [(192, 204, 152), (210, 206, 166), (178, 194, 140), (222, 214, 184), (198, 202, 154)]
 
 def add(parts, fl, use, kind='res', num=None, h=None):
     """parts: polygons in the local frame; one building per connected piece"""
@@ -162,8 +164,12 @@ n_homes_fp = 0.0
 for i, q in enumerate(sorted(plots['housing'], key=lambda q: (round(Lc(q).centroid.y / 140), Lc(q).centroid.x))):
     R = rect_of(q, 4.0); l = Lc(q); c = l.centroid; col_, row_ = int(round(c.x / 135)), int(round(c.y / 140))
     by_river = q.distance(river_park) < 45
-    if R is None or by_river:
+    if A['house'] == 'low':                                       # farmers: homes with gardens, 2 floors
+        parts, doors = t_villas(l); fl = 2
+    elif R is None or by_river:
         parts, doors = t_villas(l); fl = 4
+    elif A['house'] == 'high':                                    # investors: courtyard blocks, 6-7 floors
+        parts, doors = t_court(R, flip=row_ % 2 == 0) if (col_ + row_) % 2 == 0 else t_twinu(R); fl = 7 if (col_ + row_) % 2 == 0 else 6
     else:
         t = (col_ + 2 * row_) % 3
         if q.intersects(near_main) and (col_ + row_) % 2 == 0: parts, doors = t_court(R, flip=row_ % 2 == 0); fl = 5
@@ -178,10 +184,12 @@ for i, q in enumerate(sorted(plots['mixed'], key=lambda q: Lc(q).centroid.x)):
     R = rect_of(q, 2.5); l = Lc(q)
     if R is None: parts = [l.buffer(-3).difference(l.buffer(-16))] if l.buffer(-16).area > 200 else [l.buffer(-4)]
     else: parts, _ = t_comb(R)
-    built = add(parts, 5, 'mixed'); mixed_fp += sum(b.area for b in built) * 4          # 4 floors of flats over the shop floor
+    MFL = {'low': 3, 'mid': 5, 'high': 7}[A['house']]
+    built = add(parts, MFL, 'mixed'); mixed_fp += sum(b.area for b in built) * (MFL - 1)   # flats over the shop floor
     garden(q, built, col=COURTG, apron=4.0, soft=4.0, trees=1 / 140, cross=False)
 # ---------------------------------------------------------------- employment
-SPECIAL_W = {(1336, 596): (11, 'Fire + emergency station'), (1206, 737): (12, 'Municipal depot'), (1206, 882): (13, 'Recycling point')}
+SPECIAL_W = {(1336, 596): (11, 'Fire + emergency station'), (1206, 737): (12, 'Municipal depot'), (1206, 882): (13, 'Recycling point')} if A['n'] == 1 else {}
+WORK_BIG = sorted(plots['work'], key=lambda q: -q.area)[:len(A.get('work_names', []))]
 for i, q in enumerate(sorted(plots['work'], key=lambda q: (round(Lc(q).centroid.y / 140), Lc(q).centroid.x))):
     R = rect_of(q, 6.0); l = Lc(q); c = l.centroid; in_ow = OW is not None and OW.contains(q.representative_point())
     halls, offices = [], []
@@ -199,10 +207,18 @@ for i, q in enumerate(sorted(plots['work'], key=lambda q: (round(Lc(q).centroid.
     for (su, sv), (num, name) in SPECIAL_W.items():
         if abs(c.x - su) < 30 and abs(c.y - sv) < 30 and (b1 or b2):
             big = max(b1 + b2, key=lambda b: b.area); NUMS.append((num, W(big).representative_point().coords[0], name))
+    if q in WORK_BIG and (b1 or b2):
+        big = max(b1 + b2, key=lambda b: b.area); NUMS.append((11 + WORK_BIG.index(q) * 0.1, W(big).representative_point().coords[0], A['work_names'][WORK_BIG.index(q)]))
 
 # ---------------------------------------------------------------- shared civic centre (bespoke, schematic)
 def civic_sports_ground(R, q):
     u0, v0, u1, v1 = R; cu, cv = (u0 + u1) / 2, (v0 + v1) / 2; ax = LineString([(cu - 42.2, cv), (cu + 42.2, cv)])
+    if u1 - u0 < 180:                                              # a smaller plot: the pitch alone, no running track
+        pf = bx(cu - 50, cv - 32, cu + 50, cv + 32); ground(q.buffer(-1.6), LAWN, 1.0, world=True); ground(pf, PITCH, 0.6)
+        DETAIL.append((W(pf).exterior, (255, 255, 255), 2)); DETAIL.append((W(LineString([(cu, cv - 32), (cu, cv + 32)])), (255, 255, 255), 2))
+        DETAIL.append((W(Point(cu, cv).buffer(9.15)).exterior, (255, 255, 255), 2))
+        scatter(q.buffer(-4).difference(W(pf.buffer(8))), 1 / 110, 7, 'park')
+        NUMS.append((5, W(Point(cu, cv)).coords[0], 'Sports ground: football pitch')); return
     ground(q.buffer(-1.6), LAWN, 1.0, world=True)
     ground(ax.buffer(46.3).difference(ax.buffer(36.5)), TRACK, 0); ground(bx(cu - 50, cv - 32, cu + 50, cv + 32), PITCH, 0.6)
     DETAIL.append((W(bx(cu - 50, cv - 32, cu + 50, cv + 32)).exterior, (255, 255, 255), 2)); DETAIL.append((W(LineString([(cu, cv - 32), (cu, cv + 32)])), (255, 255, 255), 2))
@@ -215,8 +231,10 @@ def civic_sports_hall(R, q):
     u0, v0, u1, v1 = R
     hall = bx(u0 + 6, v0 + 10, u0 + 76, v0 + 58); pool = bx(u1 - 66, v0 + 10, u1 - 6, v0 + 46); foyer = bx(u0 + 76, v0 + 22, u1 - 66, v0 + 40)
     annex = bx(u1 - 66, v0 + 46, u1 - 30, v0 + 62)
+    if u1 - u0 < 150:                                              # a narrower plot: the pool behind the hall
+        pool = bx(u0 + 6, v0 + 66, u0 + 66, v0 + 102); foyer = bx(u0 + 30, v0 + 58, u0 + 50, v0 + 66); annex = bx(u0 + 66, v0 + 66, u0 + 90, v0 + 90)
     b = add([hall], 3, 'civic', 'hall', h=12) + add([pool, annex], 2, 'civic', 'hall', h=9) + add([foyer], 1, 'civic', 'civic', h=5)
-    ground(bx(u0 + 6, v0 + 66, u1 - 6, v1 - 4), PAVE, 0)
+    if u1 - u0 >= 150: ground(bx(u0 + 6, v0 + 66, u1 - 6, v1 - 4), PAVE, 0)
     garden(q, b, col=LAWN, apron=4, soft=4, trees=1 / 130, cross=False)
     NUMS.append((4, W(hall).centroid.coords[0], 'Indoor sports hall + swimming pool'))
 def civic_training(R, q):
@@ -230,9 +248,10 @@ def civic_library(R, q):
     u0, v0, u1, v1 = R
     lib = bx(u0 + 8, v1 - 56, u0 + 62, v1 - 6).difference(bx(u0 + 26, v1 - 40, u0 + 44, v1 - 22))
     hallc = bx(u1 - 72, v1 - 52, u1 - 8, v1 - 6); tower = bx(u1 - 40, v1 - 48, u1 - 12, v1 - 14)
+    if u1 - u0 < 140: hallc = bx(u0 + 8, v0 + 6, u0 + 72, v0 + 52); tower = bx(u0 + 40, v0 + 10, u0 + 68, v0 + 44)
     b = add([lib], 3, 'civic', 'civic') + add([hallc], 3, 'civic', 'hall', h=12)
     ROOF.append((W(tower).exterior, (120, 120, 120), 2))
-    ground(bx(u0 + 62, v1 - 52, u1 - 72, v1 - 2), PAVE, 0)
+    if u1 - u0 >= 140: ground(bx(u0 + 62, v1 - 52, u1 - 72, v1 - 2), PAVE, 0)
     garden(q, b, col=LAWN, apron=5, soft=5, trees=1 / 110, cross=False)
     NUMS.append((1, W(bx(u0 + 8, v1 - 56, u0 + 26, v1 - 6)).centroid.coords[0], 'Library')); NUMS.append((2, W(hallc).centroid.coords[0], 'Culture hall'))
 def civic_health(R, q):
@@ -277,14 +296,46 @@ def civic_park(q, seed, kind='grove'):
     else: scatter(free.difference(cl), 1 / 135, 6.5, 'park', (3.2, 5.0))
     if q.area > 9000 and r_.uniform() < .6:
         pg = Point(cl.centroid.x + 4, cl.centroid.y - 3).buffer(7.5).intersection(lawn); ground(pg, SAND, 0, world=True)
+def civic_school(R, q):
+    u0, v0, u1, v1 = R
+    cls_ = [bx(u0 + 6, v0 + 6, u0 + 96, v0 + 20), bx(u0 + 6, v0 + 20, u0 + 20, v0 + 74)]; gym = bx(u1 - 44, v0 + 6, u1 - 6, v0 + 38)
+    b = add(cls_, 2, 'civic', 'civic') + add([gym], 1, 'civic', 'hall', h=9)
+    ground(bx(u0 + 26, v0 + 26, u1 - 50, v0 + 74), PAVE, 0)
+    pf = bx(u0 + 26, v0 + 80, u0 + 86, v0 + 108); ground(pf, PITCH, 0.6); DETAIL.append((W(pf).exterior, (255, 255, 255), 2))
+    garden(q, b, col=LAWN, apron=4, soft=4, trees=1 / 140, cross=False)
+    NUMS.append((0.5, W(cls_[0]).centroid.coords[0], 'School: primary + secondary'))
+def civic_community(R, q):
+    civic_library(R, q); NUMS.pop(); _, pt, _ = NUMS.pop(); NUMS.append((1, pt, 'Community centre + library'))
+def civic_agschool(R, q):
+    u0, v0, u1, v1 = R
+    main = [bx(u0 + 6, v0 + 6, u0 + 70, v0 + 20), bx(u0 + 6, v0 + 20, u0 + 20, v0 + 50)]
+    gh = [bx(u0 + 82 + i * 15, v0 + 8, u0 + 92 + i * 15, v0 + 48) for i in range(int((u1 - u0 - 92) // 15))]
+    b = add(main, 2, 'civic', 'civic') + add(gh, 1, 'civic', 'hall', h=4.5)
+    for g in gh: ROOF.append((W(LineString([((g.bounds[0] + g.bounds[2]) / 2, g.bounds[1]), ((g.bounds[0] + g.bounds[2]) / 2, g.bounds[3])])), (150, 160, 172), 1))
+    for j, u in enumerate(np.arange(u0 + 6, u1 - 6, 12.0)):
+        ground(bx(u, v0 + 60, min(u + 11, u1 - 6), v1 - 6), ALLOT_COLS[j % 5], 0.5)
+    garden(q, b, col=LAWN, apron=4, soft=4, trees=1 / 300, cross=False)
+    NUMS.append((0.5, W(main[0]).centroid.coords[0], 'Farm school: greenhouses + test fields'))
+NEED = dict(sports_ground=(108, 72), sports_hall=(100, 106), training=(120, 66), library=(80, 116), community=(80, 116), health=(70, 60),
+            senior=(60, 60), youth=(70, 76), school=(120, 112), agschool=(140, 90))
 CIVIC = {(217, 150): civic_sports_ground, (217, 290): civic_sports_hall, (408, 150): civic_training, (408, 290): civic_library,
          (573, 435): civic_health, (573, 290): civic_senior, (573, 150): civic_youth}
 civic_parks = []
+CIVIC_FOR, _todo = {}, list(A.get('civic_fns', []))
+if A['n'] != 1:
+    for q in sorted(plots['civic'], key=lambda q: -q.area):        # each facility on the largest public plot that holds it
+        R = rect_of(q, 4.0)
+        if not R: continue
+        fn_ = next((f for f in _todo if R[2] - R[0] >= NEED[f][0] and R[3] - R[1] >= NEED[f][1]), None)
+        if fn_: CIVIC_FOR[id(q)] = globals()['civic_' + fn_]; _todo.remove(fn_)
+    if _todo: print('facilities without a plot:', _todo, [tuple(round(t) for t in (lambda R: (R[2]-R[0], R[3]-R[1]))(rect_of(q, 4.0) or (0,0,0,0))) for q in plots['civic']])
 for i, q in enumerate(sorted(plots['civic'], key=lambda q: (round(Lc(q).centroid.y / 140), Lc(q).centroid.x))):
     R = rect_of(q, 4.0); c = Lc(q).centroid
-    fn = next((f for (su, sv), f in CIVIC.items() if R and abs(c.x - su) < 40 and abs(c.y - sv) < 40), None)
+    if A['n'] == 1: fn = next((f for (su, sv), f in CIVIC.items() if R and abs(c.x - su) < 40 and abs(c.y - sv) < 40), None)
+    else: fn = CIVIC_FOR.get(id(q))
     if fn: fn(R, q)
     else: civic_park(q, 100 + i, ('grove', 'meadow', 'orchard', 'grove', 'meadow')[i % 5] if q.area > 9000 else 'grove'); civic_parks.append(q)
+    if not fn and A['n'] != 1: NUMS.append((8.5, q.centroid.coords[0], 'Public land kept as park (reserve for public buildings)'))
 # ---------------------------------------------------------------- civic square
 for q in plots['square']:
     R = rect_of(q, 0) or Lc(q).bounds; u0, v0, u1, v1 = R; ground(q, PLAZA, 0, world=True)
@@ -294,10 +345,31 @@ for q in plots['square']:
     for u in np.arange(u1 - 62, u1 - 8, 9.0):
         for v in np.arange(v0 + 14, v0 + 78, 9.0): TREES.append((*W(Point(u, v)).coords[0], 3.1, 'blossom'))
     add([bx(u0 + 18, v0 + 16, u0 + 40, v0 + 28)], 1, 'civic', 'civic', h=4.5)
-    NUMS.append((9, W(Point((u0 + u1) / 2 - 6, (v0 + v1) / 2 + 4)).coords[0], 'Civic square'))
+    NUMS.append((9, W(Point((u0 + u1) / 2 - 6, (v0 + v1) / 2 + 4)).coords[0], A.get('square_name', 'Civic square')))
 # ---------------------------------------------------------------- neighbourhood parks
-for i, q in enumerate(plots['park']):
-    civic_park(q, 300 + i); NUMS.append((18, q.centroid.coords[0], 'Neighbourhood park'))
+for i, q in enumerate(sorted(plots['park'], key=lambda q: -q.area)):
+    civic_park(q, 300 + i); NUMS.append((9.5, q.centroid.coords[0], 'Central park: lawns, grove, play') if ALT == 'residents' and q.area > 20000 else (18, q.centroid.coords[0], 'Neighbourhood park'))
+# ---------------------------------------------------------------- farmland (farmers): crop strips, furrows, orchards, hedgerows, farm tracks
+for i, q in enumerate(sorted(plots['agri'], key=lambda q: Lc(q).centroid.x)):
+    l = Lc(q); u0, v0, u1, v1 = l.bounds; inner = l.buffer(-4)
+    if inner.is_empty: continue
+    ground(q, (214, 208, 170), 0.4, world=True)
+    if i % 3 == 1:                                                 # an orchard, rows 7 m apart
+        for u in np.arange(u0 + 6, u1 - 3, 7.0):
+            for v in np.arange(v0 + 6, v1 - 3, 7.0):
+                if inner.contains(Point(u, v)): TREES.append((*W(Point(u, v)).coords[0], 2.6, 'park'))
+        if not any(t[2].startswith('Orchards') for t in NUMS): NUMS.append((12.5, W(inner.representative_point()).coords[0], 'Orchards (olive, almond, fruit)'))
+    else:                                                          # irrigated strips, 24 m wide, furrows along them
+        for j, u in enumerate(np.arange(u0, u1, 24.0)):
+            st = bx(u + 1.5, v0, u + 22.5, v1).intersection(inner)
+            if st.is_empty: continue
+            ground(st, ALLOT_COLS[(j + i) % 5], 0.5)
+            for uf in np.arange(u + 5, u + 21, 4.0):
+                fl_ = LineString([(uf, v0), (uf, v1)]).intersection(st.buffer(-1.5))
+                if not fl_.is_empty: DETAIL.append((W(fl_), (186, 182, 140), 1))
+        if not any(t[2].startswith('Irrigated') for t in NUMS): NUMS.append((12, W(inner.representative_point()).coords[0], 'Irrigated fields + vegetable plots'))
+    row(q.buffer(-2.0).exterior, 9.0, 'park', 2.6)                 # hedgerow on the field edge
+    DETAIL.append((q.buffer(-0.8).exterior, DITCH_C, 2))            # irrigation ditch round the field (schematic)
 
 # ---------------------------------------------------------------- streets: carriageways, street trees
 SPG = spine.intersection(dev)
@@ -348,7 +420,7 @@ scatter(river_all.intersection(RIVER.buffer(18)).difference(RIVER.buffer(6.5)).d
 # the strip between the owner's park line and the fence near the west tip: today's track, kept as a river promenade
 _U = unary_union([river_all, P]); PROMENADE = _U.buffer(10).buffer(-10).difference(_U).buffer(0.6)
 scatter(river_all.buffer(-3).difference(RIVER.buffer(18)).difference(rp_line.buffer(3.5)), 1 / 95, 6.5, 'park', (3.2, 5.0))
-NUMS.append((19, rp_line.interpolate(0.47, normalized=True).coords[0], 'Linear river park (owner’s line)'))
+NUMS.append((19, rp_line.interpolate(0.47, normalized=True).coords[0], 'Linear river park (our line)'))
 
 # ---------------------------------------------------------------- buffer to the base: tree screen, sports fields, allotments, solar field
 b0, b1 = (np.array(c) for c in sorted(BND.coords, key=lambda c: -c[1])); bt = (b1 - b0) / np.linalg.norm(b1 - b0)
@@ -373,7 +445,6 @@ for i in range(3):
         ct = bbx(330 + i * 24, t0, 348 + i * 24, t0 + 34).intersection(bzf); ground(ct, TRACK, 0, world=True); DETAIL.append((ct.exterior, (255, 255, 255), 2))
 bb = bbx(178, F0 + 4, 196, F0 + 30); BLD.append(dict(g=bb, fl=1, use='civic', kind='civic', h=4.5))
 NUMS.append((14, BF(122, F0 + 34), 'Sports fields in the buffer'))
-ALLOT_COLS = [(192, 204, 152), (210, 206, 166), (178, 194, 140), (222, 214, 184), (198, 202, 154)]
 for s in np.arange(440, 1010, 12.5):
     for t0 in np.arange(F0, 126, 19.0):
         cell = bbx(s, t0, s + 11, t0 + 17.5).intersection(bzf)
@@ -394,6 +465,11 @@ crt = box(sx0 + 30, sy0 + 22, sx1 - 10, sy0 + 50).intersection(SCHOOL.buffer(-3)
 yard = SCHOOL.buffer(-2).difference(unary_union(sch).buffer(3.5)).difference(crt.buffer(2)).buffer(-3).buffer(2.4)
 NUMS.append((10, (sx0 + 13, sy1 - 60), 'New school on the vacant plot in Las Gabias'))
 
+# ---------------------------------------------------------------- numbered places: 1, 2, 3 … in the order of the programme, one number per name
+_order = []
+for num, pt, name in sorted(NUMS, key=lambda t: t[0]):
+    if name not in _order: _order.append(name)
+NUMS[:] = [(_order.index(name) + 1, pt, name) for num, pt, name in NUMS]
 # ---------------------------------------------------------------- numbers of the hypothesis
 fp = {k: sum(b['g'].area for b in BLD if b['use'] == k) for k in ('housing', 'mixed', 'work', 'civic')}
 gfa_flats = n_homes_fp + mixed_fp; homes = gfa_flats * 0.85 / 90
@@ -610,9 +686,10 @@ def annotate(M):
         x, y = tp(pt); r = px(30)
         dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255), outline=(30, 30, 30), width=px(4))
         dr.text((x, y - px(1)), str(num), font=F(px(35 if num < 10 else 30), 'b'), fill=(30, 30, 30), anchor='mm')
-    for uvp, text, size, ang in (((700, 36), 'MIXED-USE FRONT', 36, GRID_A), ((205, 438), 'SHARED CIVIC CENTRE', 46, GRID_A),
-                                 ((1062, 590), 'HOUSING', 46, GRID_A), ((1458, 300), 'EMPLOYMENT', 40, GRID_A - 90), ((1215, 1010), 'EMPLOYMENT', 40, GRID_A - 90)):
-        rot_label(M, xy(*uvp), text, size, ang, gap=5)
+    if A['n'] == 1: ZL = (((700, 36), 'MIXED-USE FRONT', 36, GRID_A), ((205, 438), 'SHARED CIVIC CENTRE', 46, GRID_A),
+                          ((1062, 590), 'HOUSING', 46, GRID_A), ((1458, 300), 'EMPLOYMENT', 40, GRID_A - 90), ((1215, 1010), 'EMPLOYMENT', 40, GRID_A - 90))
+    else: ZL = tuple((uvp, NM[k_].replace('\n', ' ').upper(), sz, GRID_A + rot) for k_, uvp, sz, rot in A['mp_labels'])
+    for uvp, text, size, ang in ZL: rot_label(M, xy(*uvp), text, size, ang, gap=5)
     rot_label(M, BF(900, F0 + 36), 'BUFFER TO THE BASE', 40, BND_A, gap=5)
     rot_label(M, xy(1235, -36), 'TRAIN', 34, GRID_A, NAVY, HALO, 10); rot_label(M, BF(585, RAIL_T - 17), 'TRAIN', 34, BND_A, NAVY, HALO, 10)
     rot_label(M, BF(1290, -24), 'NEW BASE BOUNDARY · PARALLEL TO THE RUNWAY, %d m FROM ITS AXIS' % round(RWY_DIST), 27, BND_A, (168, 72, 66), HALO, 4, 'm')
@@ -677,13 +754,14 @@ def diagrams(w, keys):
         for g, col, tex in GROUND:
             if col in (LAWN, COURTG, PITCH) or col in ALLOT_COLS: paint(im, g, OLIVE_L, T)
         for g in [SPG.buffer(-2)] + list(plots['park']) + civic_parks + [MEDIAN]: paint(im, g, OLIVE_M, T)
+        for g in plots['agri']: paint(im, g, MKEY['agri'], T)
         paint(im, river_all, OLIVE_D, T); stroke(d, riv, RIVER_BLUE, rw, T)
         site_outline(d); out['green'] = im
     if 'landuse' in keys:                                          # land use (the zones of the land-use diagram, same colours)
         im = base.copy(); d = ImageDraw.Draw(im); paint(im, P, (252, 251, 248), T)
         hatch(im, buffer_zone, MKEY['buffer'])
         paint(im, river_all, MKEY['river'], T); stroke(d, riv, RIVER_BLUE, rw, T); paint(im, SPG, MKEY['park'], T)
-        for k_ in ('park', 'housing', 'mixed', 'civic', 'square', 'work'):
+        for k_ in ('park', 'housing', 'mixed', 'civic', 'square', 'work', 'agri'):
             if not zone[k_].is_empty: paint(im, zone[k_], MKEY[k_], T); stroke(d, zone[k_], (255, 255, 255), lw, T)
         paint(im, SCHOOL, MKEY['civic'], T); site_outline(d); out['landuse'] = im
     if 'public' in keys:                                           # public facilities
@@ -717,15 +795,16 @@ def diagrams(w, keys):
     return out
 
 # ---------------------------------------------------------------- the sheet: A1 portrait, 300 dpi
-CELLS = {'streets': ('streets + connections', [('line', (20, 20, 20), 'main streets'), ('thin', (120, 120, 120), 'local streets'), ('dots', ACCENT, 'foot + cycle links'), ('arrow', (20, 20, 20), 'Churriana’s streets carry on'), ('bigdots', NAVY, 'train line (owner’s sketch)'), ('line', (196, 196, 196), 'main roads today'), ('thin', ACCENT, 'base that stays'), ('dash', (140, 140, 140), 'runway axis')]),
-         'green': ('green network', [('sw', OLIVE_D, 'river park'), ('sw', OLIVE_M, 'green link + parks'), ('sw', OLIVE_L, 'gardens + fields'), ('hatch', MKEY['buffer'], 'buffer to the base')]),
-         'landuse': ('land use', [('sw', MKEY['housing'], 'housing'), ('sw', MKEY['mixed'], 'mixed use'), ('sw', MKEY['civic'], 'public'), ('sw', MKEY['square'], 'square'), ('sw', MKEY['work'], 'employment'), ('sw', MKEY['park'], 'parks'), ('sw', MKEY['river'], 'river park'), ('hatch', MKEY['buffer'], 'buffer')]),
+CELLS = {'streets': ('streets + connections', [('line', (20, 20, 20), 'main streets'), ('thin', (120, 120, 120), 'local streets'), ('dots', ACCENT, 'foot + cycle links'), ('arrow', (20, 20, 20), 'Churriana’s streets carry on'), ('bigdots', NAVY, 'train line (our sketch)'), ('line', (196, 196, 196), 'main roads today'), ('thin', ACCENT, 'base that stays'), ('dash', (140, 140, 140), 'runway axis')]),
+         'green': ('green network', [('sw', OLIVE_D, 'river park'), ('sw', OLIVE_M, 'green link + parks'), ('sw', OLIVE_L, 'gardens + fields')] + ([('sw', MKEY['agri'], 'farmland')] if ALT == 'farmers' else []) + [ ('hatch', MKEY['buffer'], 'buffer to the base')]),
+         'landuse': ('land use', [('sw', MKEY['housing'], 'housing'), ('sw', MKEY['mixed'], 'mixed use'), ('sw', MKEY['civic'], 'public'), ('sw', MKEY['square'], 'square'), ('sw', MKEY['work'], A.get('short', {}).get('work', 'employment').lower()), ('sw', MKEY['park'], 'parks')] + ([('sw', MKEY['agri'], 'farmland')] if ALT == 'farmers' else []) + [ ('sw', MKEY['river'], 'river park'), ('hatch', MKEY['buffer'], 'buffer')]),
          'public': ('public facilities', [('sw', ROSE, 'public buildings'), ('sw', TRACK, 'sports grounds'), ('sw', (249, 231, 233), 'public land'), ('dash', TEAL, '400 m from the square')]),
          'built': ('built form', [('sw', (34, 34, 34), 'new buildings (schematic)'), ('sw', (222, 222, 219), 'existing buildings')]),
          'limits': ('limits to building', [('line', ACCENT, 'active base'), ('dash', (60, 60, 60), 'runway axis'), ('hatch', MKEY['buffer'], 'buffer'), ('sw', (226, 164, 156), 'height limit < 30 m'), ('sw', (246, 226, 214), '30–60 m')])}
 SHORT = {'housing': 'Housing', 'mixed': 'Mixed use: shops below, homes above', 'civic': 'Shared public facilities', 'square': 'Civic square',
          'work': 'Employment + municipal services', 'agri': 'Agriculture', 'park': 'Parks + green link', 'river': 'River park inside the planning area',
          'buffer': 'Buffer to the base (with the train line)', 'streets': 'Main roads + train reserve'}
+SHORT.update(A.get('short', {}))
 def wrap(D_, text, font, width):
     out, cur = [], ''
     for word in text.split():
@@ -773,9 +852,7 @@ def sheet():
     y = mg - px(24)
     D_.text((mx, y), A['title'], font=F(px(120), 'B'), fill=INK_)
     D_.text((mx, y + px(160)), 'Schematic masterplan · 1:%d' % MAP_SCALE, font=F(px(64), 'm'), fill=INK_)
-    intro = ('The land-use diagram of Alternative 1 drawn as one possible layout: the same streets, zones, river park and buffer, now with building '
-             'footprints, gardens and trees. The five towns share a civic centre round a square; homes sit farthest from the runway, '
-             'employment and the buffer face the base.')
+    intro = A['mp_intro']
     f_ = F(px(38)); tx = mx + int(MW * 0.48)
     for i_, s_ in enumerate(wrap(D_, intro, f_, mx + MW - tx)): D_.text((tx, y + px(30) + i_ * px(54)), s_, font=f_, fill=INK2_)
     # ---- the map
@@ -787,7 +864,7 @@ def sheet():
     syms = [('exist', None, 'Existing buildings: today + planned to 2040'), ('new', None, 'New buildings (schematic footprints)'),
             ('green', None, 'Gardens, parks and trees'), ('sw', PAVE, 'Paved ground: square, promenades, pavements'), ('sw', ASPH, 'Carriageway'),
             ('sport', None, 'Sports fields + courts'), ('dash', (48, 48, 48), 'Planning area'), ('line', ACCENT, 'Air base that stays active (fence)'),
-            ('bigdots', NAVY, 'Train line: the owner’s sketch (schematic, no stations fixed)'), ('line', RIVER_BLUE, 'Río Dílar'), ('thin', DITCH, 'Streams + irrigation ditches'), ('thin', (200, 200, 194), 'Field boundaries (rustic parcels)')]
+            ('bigdots', NAVY, 'Train line: our sketch (schematic, no stations fixed)'), ('line', RIVER_BLUE, 'Río Dílar'), ('thin', DITCH, 'Streams + irrigation ditches'), ('thin', (200, 200, 194), 'Field boundaries (rustic parcels)')]
     for j, (sym, col, txt) in enumerate(syms):
         cy = yk + px(70) + j * rowh; symbol(sh, D_, sym, col, mx, cy + px(21)); D_.text((mx + px(62), cy), txt, font=f_, fill=INK_)
     names = {}
@@ -840,15 +917,15 @@ def sheet():
     end2 = yy
     x3 = x2 + colw + cg; heading(x3, yb, 'PLANNING HYPOTHESIS — NOT A DESIGN', ACCENT); yy = yb + px(72)
     facts = ['Built footprint (schematic): housing %s m² · mixed use %s m² · employment %s m² · public %s m².' % tuple(format(round(fp[k_], -2), ',.0f') for k_ in ('housing', 'mixed', 'work', 'civic')),
-             'Flats: about %s m² of floor area → about %s homes. An ESTIMATE: footprint × floors (4–5, assumed) × 0.85 ÷ 90 m² per home.' % (format(round(gfa_flats, -3), ',.0f'), format(round(homes, -2), ',.0f'))]
+             'Flats: about %s m² of floor area → about %s homes. An ESTIMATE: footprint × floors (%s, assumed) × 0.85 ÷ 90 m² per home.' % (format(round(gfa_flats, -3), ',.0f'), format(round(homes, -2), ',.0f'), {'low': '2–3', 'mid': '4–5', 'high': '6–7'}[A['house']])]
     for t_ in facts:
         for s_ in wrap(D_, t_, F(px(31), 'm'), colw): D_.text((x3, yy), s_, font=F(px(31), 'm'), fill=INK_); yy += px(42)
         yy += px(8)
     notes = ['Footprints, floors, gardens and trees are schematic: one possible reading of the land-use diagram, for discussion.',
-             'Homes, schools and health uses are not cleared yet: Defence safety zones (a 300 m band in the 1981 BOE — still in force? to confirm), helicopter noise and the RD 118/2019 height limits must be checked first.',
-             'Existing buildings: Catastro + OpenStreetMap contributors (ODbL), plus our projection of the plans in force to 2040 (an estimate), drawn like today’s buildings: the owner counts them as the present state. Streets, water and field parcels: OSM + Catastro.',
-             'Planning boundary: owner’s map, ±15 m. Its east side, the new base boundary, is redrawn parallel to the runway axis, %d m from it (owner, Dec 2026): the traced line turned about its midpoint, so the planning area keeps its size. The shelters and apron that stand in the planning area today move east into the base that stays (owner’s scheme).' % round(RWY_DIST),
-             'Train line: the owner’s sketch, schematic — on the existing road outside the planning area, on a reserve inside it and in the buffer, then between the river and the base fence (a gap of about 18–21 m); no stations fixed yet. River park and north-east employment: outlines drawn by the owner (Map Studio, Dec 2026). School plot traced on the PNOA aerial (±3 m); ownership to check.']
+             'Areas are gross: local streets are counted inside each zone. Homes, schools and health uses are not cleared yet: Defence safety zones (a 300 m band in the 1981 BOE — still in force? to confirm), helicopter noise and the RD 118/2019 height limits must be checked first.',
+             'Existing buildings: Catastro + OpenStreetMap contributors (ODbL), plus our projection of the plans in force to 2040 (an estimate), drawn like today’s buildings and counted as the present state. Streets, water and field parcels: OSM + Catastro.',
+             'Planning boundary: our map, ±15 m. Its east side, the new base boundary, is redrawn parallel to the runway axis, %d m from it (Dec 2026): the traced line turned about its midpoint, so the planning area keeps its size. The shelters and apron that stand in the planning area today move east into the base that stays (our scheme).' % round(RWY_DIST),
+             'Train line: our sketch, schematic — on the existing road outside the planning area, on a reserve inside it and in the buffer, then between the river and the base fence (about 18–21 m between the river’s centre line and the fence); no stations fixed yet. ' + ('River park and north-east employment: outlines drawn by us' if A['n'] == 1 else 'River park: outline drawn by us') + ' (Map Studio, Dec 2026). School plot traced on the PNOA aerial (±3 m); ownership to check.']
     for t_ in notes:
         for s_ in wrap(D_, t_, F(px(29)), colw): D_.text((x3, yy), s_, font=F(px(29)), fill=INK2_); yy += px(39)
         yy += px(9)
@@ -868,9 +945,9 @@ if __name__ == '__main__':
     if os.environ.get('ONLY_MAP'):
         M = annotate(render_map()); M.save(os.path.join(OUT, 'mp_map_preview.jpg'), quality=90); print('map', M.size)
     else:
-        sh, (mx, my) = sheet(); out = os.path.join(OUT, f'alt1_{ALT}_masterplan.png'); sh.save(out, dpi=(300 * SCALE, 300 * SCALE))
+        sh, (mx, my) = sheet(); out = os.path.join(OUT, f'alt{A["n"]}_{ALT}_masterplan.png'); sh.save(out, dpi=(300 * SCALE, 300 * SCALE))
         json.dump({'alt': ALT, 'crs': 'EPSG:25830', 'scale': MAP_SCALE, 'map_frame': [X0, Y0, X1, Y1], 'map_px': [mx, my, MW, MH], 'sheet_px': list(sh.size),
                    'layers': LAYERS, 'buildings': len(BLD), 'footprint_m2': {k_: round(v) for k_, v in fp.items()},
-                   'flats_floor_area_m2_estimate': round(gfa_flats), 'homes_estimate': int(round(homes, -1))},
+                   'flats_floor_area_m2_estimate': round(gfa_flats), 'homes_estimate': int(round(homes, -2))},
                   open(out.replace('.png', '.json'), 'w'), indent=1)
         print('wrote', out, sh.size)

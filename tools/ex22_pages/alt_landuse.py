@@ -46,14 +46,41 @@ KEY_HATCH, KEY_STREETS, RIVER_BLUE, NAVY, CIVIC_INK, METRO_C = (140, 164, 100), 
 RED, INK, INK2, BLUE = (153, 43, 42), (41, 16, 12), (95, 85, 80), (37, 99, 214)
 ROAD, PATH = (70, 66, 64), (60, 120, 60)
 
+# zoning rule of each alternative: block → use, from its position (u along the north edge, v into the site), its distance to
+# the new base boundary (dB) and to the alternative's core (dc); in_ow: the block lies in the owner's drawn employment outline
+def rule_municipalities(u, v, dB, dc, in_ow):
+    if in_ow: return 'work'
+    if dB < A['work_d'] and not (A.get('owner_work') and v < BOULEVARD): return 'work'
+    if v < A['mixed_v']: return 'mixed'
+    return 'civic' if dc < A['core_r'] else 'housing'
+def rule_residents(u, v, dB, dc, in_ow):        # a central park on the green link, local facilities round it, workshops by the buffer
+    if dB < 260: return 'work'
+    if v < A['mixed_v']: return 'mixed'
+    if dc < 200: return 'park'
+    return 'civic' if dc < 330 else 'housing'
+def rule_farmers(u, v, dB, dc, in_ow):          # the land south of the boulevard back to farming; a farming quarter to the north
+    if v >= BOULEVARD: return 'agri'
+    if v < A['mixed_v']: return 'mixed'
+    if dB < 300: return 'work'
+    return 'civic' if dc < 230 else 'housing'
+def rule_investors(u, v, dB, dc, in_ow):        # a business park by the train, a double row of shops, the legal public reserve
+    if dB < 330 and v < 900: return 'work'
+    if v < 220: return 'mixed'
+    return 'civic' if dc < 175 else 'housing'
+
 ALTS = {
     'municipalities': dict(
+        n=1, rule=rule_municipalities, house='mid',
         title='ALTERNATIVE 1 · MUNICIPALITIES',
         sub='A shared civic centre for the five towns',
         idea=['The five municipalities pool land and money for what none of them',
               'can build alone: a new school, a health centre, culture and sport.',
-              'Homes and services sit farthest from the runway; offices and',
-              'municipal services take the north-east corner and the buffer strip.'],
+              'The civic centre sits farthest from the runway, by the river and',
+              'Las Gabias; homes fill the middle; offices and municipal services',
+              'take the north-east corner next to the buffer strip.'],
+        mp_intro=('The land-use diagram of Alternative 1 drawn as one possible layout: the same streets, zones, river park and buffer, now with '
+                  'building footprints, gardens and trees. The five towns share a civic centre round a square, farthest from the runway; '
+                  'homes fill the middle; employment and the buffer face the base.'),
         core=(441930, 4109930), core_r=470, work_d=340, mixed_v=80, parks=2,
         # employment north of the boulevard: one piece, the outline the owner drew in Map Studio (Dec 2026)
         owner_work=[(443061.3, 4110699.2), (442860.2, 4110650.7), (442906.9, 4110442.4), (442910.4, 4110429.8), (442793.7, 4110404.7),
@@ -64,9 +91,88 @@ ALTS = {
                    ('housing', 'Housing', 'mainly affordable homes for young couples and families; the protected-housing quota of Andalusian law to be checked'),
                    ('mixed', 'Mixed-use front', 'shops and cafés on the ground floor, homes above, facing Churriana'),
                    ('buffer', 'Buffer', 'open sports fields, solar panels, allotments: no homes, no schools'),
-                   ('park', 'Parks', 'river park along the owner’s line (mostly between the fence and the river), a green link from Churriana to the river, two neighbourhood parks')]),
+                   ('park', 'Parks', 'river park along our drawn line (mostly between the fence and the river), a green link from Churriana to the river, two neighbourhood parks')]),
+    'residents': dict(
+        mp_labels=[('mixed', (700, 36), 36, 0), ('housing', (300, 200), 46, 0), ('park', (905, 560), 40, 0), ('civic', (1009, 900), 36, 0), ('work', (1390, 330), 40, -90), ('work', (1160, 1010), 40, -90)],
+        n=2, rule=rule_residents, house='mid', lab_uv={'civic': (1009, 869), 'housing': (280, 120)}, mixed_v=80, parks=2, core_uv=(905, 640),
+        title='ALTERNATIVE 2 · RESIDENTS',
+        sub='Homes and a central park for the people of the five towns',
+        idea=['The residents of the five towns ask for homes they can afford near',
+              'their families, everyday services within a short walk and a big park:',
+              'a central park on the green link, with a school, a health centre and',
+              'a community centre round it; small workshops face the buffer.'],
+        mp_intro=('The land-use diagram of Alternative 2 drawn as one possible layout: the same streets, river park and buffer as every '
+                  'alternative. A central park on the green link is the heart of the quarter; school, health and community centre stand '
+                  'round it; homes of 4–5 floors fill the rest; workshops face the base.'),
+        names={'civic': 'LOCAL FACILITIES', 'work': 'WORKSHOPS', 'housing': 'HOUSING', 'mixed': 'MIXED-USE FRONT', 'park': 'CENTRAL PARK', 'square': 'neighbourhood\nsquare'},
+        key_names={'civic': 'Local public facilities: school, health, community, sport', 'work': 'Workshops + small business units', 'square': 'Neighbourhood square'},
+        short={'civic': 'Local public facilities', 'work': 'Workshops + small business', 'square': 'Neighbourhood square', 'park': 'Central park + parks + green link'},
+        square_name='Neighbourhood square', civic_fns=['school', 'sports_ground', 'health', 'community', 'senior', 'youth'],
+        work_names=['Workshops + maker spaces', 'Small business units'],
+        programme=[('housing', 'Housing', 'affordable rented + cooperative homes, 4–5 floors round shared gardens'),
+                   ('park', 'Central park', 'on the green link: lawns, a grove, play areas'),
+                   ('civic', 'Local facilities', 'primary + secondary school, health centre, community centre with a library, sports ground, senior and youth centres'),
+                   ('square', 'Neighbourhood square', 'market days and cafés at the entrance to the park'),
+                   ('mixed', 'Mixed-use front', 'small shops and cafés on the ground floor, homes above, facing Churriana'),
+                   ('work', 'Workshops', 'small workshops and business units along the buffer'),
+                   ('buffer', 'Buffer', 'open sports fields, solar panels, allotments: no homes, no schools'),
+                   ('park', 'River park', 'along our drawn line (mostly between the fence and the river), with the green link and two small parks')]),
+    'farmers': dict(
+        mp_labels=[('mixed', (700, 36), 36, 0), ('civic', (361, 420), 40, 0), ('housing', (900, 260), 46, 0), ('work', (1330, 200), 36, 0), ('agri', (900, 760), 50, 0)],
+        n=3, rule=rule_farmers, house='low', lab_uv={'civic': (361, 401), 'agri': (598, 854)}, mixed_v=80, parks=1, core_uv=(520, 300),
+        title='ALTERNATIVE 3 · FARMERS',
+        sub='The Vega comes back: farmland, food and a farming quarter',
+        idea=['The farmers of the Vega ask to give the land back to farming: all',
+              'of the site south of the boulevard becomes irrigated fields and',
+              'orchards again; a cooperative and a market hall stand by the train,',
+              'a farm school and low-rise homes for farming families by Churriana.'],
+        mp_intro=('The land-use diagram of Alternative 3 drawn as one possible layout: the same streets, river park and buffer as every '
+                  'alternative. South of the boulevard the land returns to irrigated fields and orchards; to the north a low-rise farming '
+                  'quarter, a farm school and an agri-food hub by the train.'),
+        names={'civic': 'FARM SCHOOL', 'work': 'AGRI-FOOD HUB', 'housing': 'HOUSING', 'mixed': 'MIXED-USE FRONT', 'agri': 'FARMLAND\nfields + orchards', 'square': 'market\nsquare'},
+        key_names={'civic': 'Farm school + local public facilities', 'work': 'Agri-food hub: cooperative, market hall, cold store', 'square': 'Market square',
+                   'housing': 'Low-rise housing for farming families'},
+        short={'civic': 'Farm school + local facilities', 'work': 'Agri-food hub', 'square': 'Market square', 'agri': 'Farmland: fields + orchards', 'housing': 'Low-rise housing'},
+        square_name='Market square', civic_fns=['agschool', 'health', 'community', 'sports_ground'],
+        work_names=['Farmers’ cooperative + packing house', 'Farmers’ market hall', 'Cold store + logistics by the train'],
+        programme=[('agri', 'Farmland', 'irrigated fields, vegetable plots and orchards; water from the acequias round the site (to be checked)'),
+                   ('work', 'Agri-food hub', 'farmers’ cooperative + packing house, cold store, market hall: by the train line, for transport'),
+                   ('civic', 'Farm school + local facilities', 'training school with test fields + greenhouses, health centre, community centre'),
+                   ('square', 'Market square', 'weekly farmers’ market, cafés'),
+                   ('housing', 'Low-rise housing', 'homes with gardens for farming families and farm workers, 2 floors, next to Churriana'),
+                   ('mixed', 'Mixed-use front', 'shops for local produce on the ground floor, homes above'),
+                   ('buffer', 'Buffer', 'open sports fields, solar panels, allotments: no homes, no schools'),
+                   ('park', 'River park', 'along our drawn line (mostly between the fence and the river), with the green link')]),
+    'investors': dict(
+        mp_labels=[('mixed', (700, 110), 40, 0), ('civic', (330, 420), 40, 0), ('housing', (900, 900), 46, 0), ('work', (1390, 330), 40, -90), ('work', (1230, 800), 40, -90)],
+        n=4, rule=rule_investors, house='high', mixed_v=80, parks=2, core_uv=(470, 420),
+        title='ALTERNATIVE 4 · INVESTORS',
+        sub='A new town quarter by the train: flats, offices and shops',
+        idea=['Private investors and developers ask for as much floor area as the',
+              'rules allow: a dense quarter of flats, a shopping street facing',
+              'Churriana and a business park by the train; public land and parks',
+              'only as much as the planning law requires (the shares to be checked).'],
+        mp_intro=('The land-use diagram of Alternative 4 drawn as one possible layout: the same streets, river park and buffer as every '
+                  'alternative. Courtyard blocks of 6–7 floors, a double row of shops facing Churriana, a business park by the train and '
+                  'the public reserve for a school and a health centre.'),
+        names={'civic': 'PUBLIC RESERVE', 'work': 'BUSINESS PARK', 'housing': 'HOUSING', 'mixed': 'SHOPPING STREET', 'square': 'central\nplaza'},
+        key_names={'civic': 'Public reserve required by law: school, health', 'work': 'Business park: offices, showrooms, light industry',
+                   'mixed': 'Shopping street: shops + offices below, flats above', 'square': 'Central plaza', 'housing': 'Housing for sale and rent'},
+        short={'civic': 'Public reserve (school, health)', 'work': 'Business park', 'mixed': 'Shopping street: shops below, flats above', 'square': 'Central plaza', 'housing': 'Housing for sale and rent'},
+        square_name='Central plaza', civic_fns=['school', 'health', 'sports_hall'],
+        work_names=['Office buildings by the train', 'Showrooms + light industry'],
+        programme=[('housing', 'Housing for sale and rent', 'courtyard blocks of 6–7 floors; the share of protected housing Andalusian law requires (to be checked)'),
+                   ('mixed', 'Shopping street', 'two rows of blocks facing Churriana: shops, cafés and offices on the lower floors, flats above'),
+                   ('work', 'Business park', 'offices, showrooms and light industry by the train line and the north-east corner'),
+                   ('civic', 'Public reserve', 'a school and a health centre on the land the planning law requires for public use'),
+                   ('square', 'Central plaza', 'the head of the shopping street'),
+                   ('buffer', 'Buffer', 'open sports fields, solar panels, allotments: no homes, no schools'),
+                   ('park', 'Parks', 'river park along our drawn line, the green link and two small parks')]),
 }
 A = ALTS[ALT]
+NM = dict(civic='SHARED CIVIC CENTRE', work='EMPLOYMENT\n+ MUNICIPAL\nSERVICES', housing='HOUSING', mixed='MIXED-USE FRONT', park=None, agri=None, square='civic\nsquare')
+NM.update(A.get('names', {}))
+for _k, _nm in A.get('key_names', {}).items(): KEY[_k] = (_nm, KEY[_k][1])
 
 # ---------------------------------------------------------------- geometry
 g = json.load(open(SCHEME)); P = shape(g['west']).buffer(0); EAST = shape(g['east']); BND = shape(g['boundary'])
@@ -211,17 +317,13 @@ MAIN = unary_union(main_roads).intersection(dev.buffer(1)).buffer(0)
 LAND = dev.difference(MAIN).difference(spine).buffer(0)          # land for the zones: all but main roads + the green link
 
 # ---------------------------------------------------------------- zoning rules (the alternative's programme)
-core = Point(A['core'])
+core = Point(xy(*A['core_uv'])) if 'core_uv' in A else Point(A['core'])
 OW = Polygon(A['owner_work']).buffer(0) if A.get('owner_work') else None
 OWg = OW.intersection(LAND).buffer(0) if OW else Polygon()
 cls = {}
 for i, b in enumerate(blocks):
     c = b.representative_point(); u, v = uv((c.x, c.y)); dB = BND.distance(c)
-    if OW and b.intersection(OW).area > 0.5 * b.area: cls[i] = 'work'
-    elif dB < A['work_d'] and not (OW and v < BOULEVARD): cls[i] = 'work'
-    elif v < A['mixed_v']: cls[i] = 'mixed'
-    elif core.distance(c) < A['core_r']: cls[i] = 'civic'
-    else: cls[i] = 'housing'
+    cls[i] = A['rule'](u, v, dB, core.distance(c), bool(OW and b.intersection(OW).area > 0.5 * b.area))
 # civic square: the civic block nearest the core
 ci = min((i for i in cls if cls[i] == 'civic'), key=lambda i: blocks[i].distance(core))
 cls[ci] = 'square'
@@ -239,7 +341,7 @@ if H:
 # ---------------------------------------------------------------- zones: each use as whole pieces, not blocks (owner, Dec 2026)
 # local streets (14-15 m) are taken into the zones on either side; main roads and the green link stay open
 parts_ = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and not q.is_empty]
-ORDER = ['square', 'park', 'civic', 'mixed', 'work', 'housing']
+ORDER = ['square', 'park', 'civic', 'mixed', 'work', 'housing', 'agri']
 src = {k: [blocks[i] for i in cls if cls[i] == k] for k in ORDER}
 for b in sliv:                                                     # leftover slivers join the nearest block's use
     j = min(cls, key=lambda i: blocks[i].distance(b)); src[cls[j]].append(b)
@@ -250,7 +352,10 @@ for k in ORDER:
     zone[k] = g; taken = unary_union([taken, g])
 def give(piece):                                                   # a loose piece joins the zone it shares most edge with
     best = max(ORDER, key=lambda k: piece.buffer(2).intersection(zone[k]).area if not zone[k].is_empty else 0)
-    if piece.buffer(2).intersection(zone[best]).area > 0: zone[best] = unary_union([zone[best], piece]).buffer(0.01).buffer(-0.01)
+    if piece.buffer(2).intersection(zone[best]).area > 0:
+        z = unary_union([zone[best], piece]).buffer(0.01).buffer(-0.01)
+        if z.area < zone[best].area + piece.area - 50: z = unary_union([zone[best], piece.buffer(0.02)]).buffer(0)   # GEOS dropped a part: plain union
+        zone[best] = z
 for q in parts_(LAND.difference(taken).buffer(-0.05).buffer(0.05)):
     if q.area > 5: give(q)
 for k in ORDER:                                                    # tiny bits cut off by the owner's outline
@@ -411,11 +516,18 @@ lab((444330, 4108450), 'OGÍJARES  →', 40, 'b', (90, 80, 76), (246, 246, 244))
 sc = SCHOOL.centroid; a0, a1 = tp((441205, 4110640)), tp((sc.x - 20, sc.y + 40)); dr.line([a0, a1], fill=CIVIC_INK, width=4); dr.ellipse((a1[0] - 7, a1[1] - 7, a1[0] + 7, a1[1] + 7), fill=CIVIC_INK)
 lab((441150, 4110690), 'NEW SCHOOL\nvacant plot today\n≈ %s m²' % format(round(SCHOOL.area, -3), ',.0f'), 28, 'B', CIVIC_INK)
 cc = unary_union([geo['civic'], geo['square']]).centroid
-lab((cc.x, cc.y + 20), 'SHARED CIVIC CENTRE', 38, 'B', CIVIC_INK)
-sq = geo['square'].representative_point(); lab((sq.x, sq.y), 'civic\nsquare', 26, 'b', (96, 28, 44))
-wk = (OWg if not OWg.is_empty else geo['work']).representative_point(); lab((wk.x + 8, wk.y), 'EMPLOYMENT\n+ MUNICIPAL\nSERVICES', 26, 'B', (30, 62, 88))
-hs = geo['housing']; hp = max(getattr(hs, 'geoms', [hs]), key=lambda p: p.area).representative_point(); lab((hp.x, hp.y), 'HOUSING', 34, 'B', (128, 84, 30))
-mp = north_edge.interpolate(0.42, normalized=True); mv = xy(uv((mp.x, mp.y))[0], 38); lab(mv, 'MIXED-USE FRONT', 27, 'B', (130, 56, 26))
+_cv = unary_union([geo['civic'], geo['square']]); _cp = max(getattr(_cv, 'geoms', [_cv]), key=lambda p: p.area)
+_cc = cc if A['n'] == 1 else _cp.representative_point()
+LU = A.get('lab_uv', {})
+if 'civic' in LU: _cc = Point(xy(*LU['civic']))
+lab((_cc.x, _cc.y + 20), NM['civic'], 38 if A['n'] == 1 else 32, 'B', CIVIC_INK)
+def biggest(gm): return max(getattr(gm, 'geoms', [gm]), key=lambda p: p.area)
+if NM['park'] and not zone['park'].is_empty: _pp = biggest(zone['park']).representative_point(); lab((_pp.x, _pp.y), NM['park'], 30, 'B', (52, 96, 44))
+if NM['agri'] and not geo['agri'].is_empty: _ap = Point(xy(*LU['agri'])) if 'agri' in LU else biggest(geo['agri']).representative_point(); lab((_ap.x, _ap.y), NM['agri'], 32, 'B', (96, 92, 40))
+sq = geo['square'].representative_point(); lab((sq.x, sq.y), NM['square'], 26, 'b', (96, 28, 44))
+wk = (OWg if not OWg.is_empty else biggest(geo['work'])).representative_point(); lab((wk.x + 8, wk.y), NM['work'], 26, 'B', (30, 62, 88))
+hs = geo['housing']; hp = Point(xy(*LU['housing'])) if 'housing' in LU else max(getattr(hs, 'geoms', [hs]), key=lambda p: p.area).representative_point(); lab((hp.x, hp.y), NM['housing'], 34, 'B', (128, 84, 30))
+mp = north_edge.interpolate(0.42, normalized=True); mv = xy(uv((mp.x, mp.y))[0], 38); lab(mv, NM['mixed'], 27, 'B', (130, 56, 26))
 rp = river_edge.interpolate(0.52, normalized=True); lab((rp.x - 95, rp.y - 75), 'LINEAR RIVER PARK', 30, 'B', (52, 96, 44))
 sp_ = spine_line.interpolate(0.36, normalized=True); lab((sp_.x + 8, sp_.y), 'green\nlink', 26, 'b', (52, 96, 44))
 bz = BND.interpolate(0.55, normalized=True); lab((bz.x - 86, bz.y), 'BUFFER', 30, 'B', (60, 96, 50))
@@ -455,7 +567,7 @@ for k, a in rows:
     D.text((px + pw - 330, y + 2), '%.2f' % (a / 1e6), font=F(29, 'm'), fill=INK, anchor='ra')
     D.text((px + pw, y + 2), '%d %%' % round(a / tot * 100), font=F(29, 'm'), fill=INK, anchor='ra'); y += 55
 D.line((px, y + 4, px + pw, y + 4), fill=INK, width=2); y += 18
-D.text((px, y), 'Planning area (owner’s boundary)', font=F(30, 'b'), fill=INK)
+D.text((px, y), 'Planning area (our boundary)', font=F(30, 'b'), fill=INK)
 D.text((px + pw - 330, y), '%.2f' % (tot / 1e6), font=F(30, 'b'), fill=INK, anchor='ra'); D.text((px + pw, y), '100 %', font=F(30, 'b'), fill=INK, anchor='ra'); y += 58
 D.rectangle((px, y + 4, px + sw_, y + 44), fill=KEY['river'][1], outline=(255, 255, 255))
 D.text((px + sw_ + 26, y + 2), '+ River park between the fence and the river (outside the base)', font=F(29), fill=INK)
@@ -469,7 +581,7 @@ D.text((px + pw - 330, y + 2), '%.2f' % (pub / 1e6), font=F(29, 'b'), fill=CIVIC
 # line symbols
 for sym, txt in (('bld', 'Buildings: the existing situation (today + planned to 2040)'), ('blue', 'Planning area (open to civil use in this scenario)'), ('red', 'Air base that stays active (fence)'),
                  ('rwy', 'Runway axis between its thresholds (RD 118/2019)'), ('path', 'Foot + cycle links between the towns'),
-                 ('train', 'Train line: the owner’s sketch (schematic, no stations fixed)'), ('metro', 'Planned metro extension (route in OpenStreetMap)'), ('river', 'Río Dílar'),
+                 ('train', 'Train line: our sketch (schematic, no stations fixed)'), ('metro', 'Planned metro extension (route in OpenStreetMap)'), ('river', 'Río Dílar'),
                  ('low', 'Aircraft height limit under 30 m above ground')):
     yy = y + 24
     if sym == 'bld': [D.rectangle((px + i * 23, yy - 12, px + i * 23 + 17, yy + 12), fill=(200, 198, 192), outline=(152, 148, 142), width=2) for i in range(3)]
@@ -485,10 +597,10 @@ for sym, txt in (('bld', 'Buildings: the existing situation (today + planned to 
 y += 26; D.line((px, y, px + pw, y), fill=(200, 196, 188), width=2); y += 30
 D.text((px, y), 'PLANNING HYPOTHESIS — NOT A DESIGN', font=F(30, 'b'), fill=RED); y += 50
 notes = ['Shares, positions and street lines are assumptions for discussion,',
-         'measured on this diagram. Homes, schools and health are placed',
-         'farthest from the runway, but none is cleared yet: Defence safety',
-         'zones (a 300 m band in the 1981 BOE — still in force? to confirm),',
-         'helicopter noise and the RD 118/2019 height limits must be checked.',
+         'measured on this diagram. No home, school or health centre here is',
+         'cleared yet: Defence safety zones (a 300 m band in the 1981 BOE —',
+         'still in force? to confirm), helicopter noise and the RD 118/2019',
+         'height limits must be checked.',
          'Height limit drawn from our approximation of the RD 118/2019',
          'surfaces (data/ex21), not the legal value.',
          '',
@@ -497,17 +609,17 @@ notes = ['Shares, positions and street lines are assumptions for discussion,',
          'the base, ecological continuity from the town to the river.',
          '',
          'Each use is drawn as whole zones (gross areas, local streets inside).',
-         'River park and north-east employment: outlines drawn by the owner',
-         'in Map Studio (Dec 2026); the park edge smoothed along the river.',
+         ('River park and north-east employment: outlines drawn by us' if A['n'] == 1 else 'River park: outline drawn by us in Map Studio (Dec 2026),'),
+         ('in Map Studio (Dec 2026); the park edge smoothed along the river.' if A['n'] == 1 else 'its edge smoothed along the river.'),
          '',
-         'New base boundary: parallel to the runway axis, %d m from it (owner,' % round(RWY_DIST),
-         'Dec 2026): the traced line turned about its midpoint, same area.',
-         'Train line: the owner’s sketch, schematic; no stations fixed yet;',
+         'New base boundary: parallel to the runway axis, %d m from it (Dec' % round(RWY_DIST),
+         '2026): the traced line turned about its midpoint, same area.',
+         'Train line: our sketch, schematic; no stations fixed yet;',
          'drawn from today’s metro terminus (Armilla station).',
-         'Shelters + apron in the planning area today: moved east (owner’s scheme).',
+         'Shelters + apron in the planning area today: moved east (our scheme).',
          '',
          'Base: own 1:2500 base (OSM contributors, ODbL; IGN, CC BY 4.0).',
-         'Planning boundary: owner’s map, ±15 m. School plot: vacant on the',
+         'Planning boundary: our map, ±15 m. School plot: vacant on the',
          'PNOA aerial and in OSM + Catastro (traced ±3 m); ownership + zoning to check.',
          'EPSG:25830.']
 for s in notes: D.text((px, y), s, font=F(26), fill=INK2); y += 34 if s else 18
@@ -528,7 +640,7 @@ rw = LineString(RWY); dmin = BND.distance(rw); dcc = unary_union([geo['civic'], 
 y += 6; D.text((px, y), 'Runway axis → planning boundary %d m · → nearest civic block ≈ %d m · height limit < 30 m on %.2f km² of the site' % (round(RWY_DIST), round(dcc, -1), lowA / 1e6), font=F(25), fill=INK2); y += 40
 print('panel bottom', y, 'of', SH)
 os.makedirs(OUT, exist_ok=True)
-out = os.path.join(OUT, f'alt1_{ALT}_landuse.png')
+out = os.path.join(OUT, f'alt{A["n"]}_{ALT}_landuse.png')
 sheet.save(out, dpi=(300, 300), optimize=True)
 json.dump({'alt': ALT, 'crs': 'EPSG:25830', 'planning_area_km2': round(tot / 1e6, 3),
            'uses_km2': {k: round(a / 1e6, 3) for k, a in rows}, 'height_limit_lt30m_km2': round(lowA / 1e6, 3),
