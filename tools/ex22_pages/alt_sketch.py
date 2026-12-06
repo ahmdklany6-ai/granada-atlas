@@ -105,17 +105,17 @@ if OWNERNET and ALT == 'residents':                                # the owner's
            [(498, -30), (514, 128), (557, 241), H],                                       # from the Churriana street
            [H, (387, 321), (223, 368), (103, 429)],                                       # to the river (gate to the river)
            [(1399, 18), (1381, 125), (1328, 438), (1291, 720), (1258, 883), (1202, 1007), (1132, 1128), (1063, 1249), (986, 1367), (946, 1400)]],   # east, through the workshops
-     sec=[[(223, 368), (260, 450), (330, 550), (415, 650), (515, 750), (618, 850), (705, 950), (776, 1050), (838, 1150), (890, 1250), (920, 1330), (946, 1400)],   # + river-park edge street (~40 m in)
-          [H, (625, 520), (640, 700), (680, 860), (760, 962)],                            # + west edge of the central park
-          [(625, 520), (760, 528), (851, 525), (1000, 520), (1134, 515), (1317, 505)],    # + north edge of the park (civic fronts, neighbourhood square)
-          [(1225, 960), (1134, 962), (1000, 965), (851, 965), (760, 962)],                # + south of the local facilities
+     sec=[[(705, 950), (776, 1050), (838, 1150), (890, 1250), (920, 1330), (946, 1400)],   # + river-park edge street, south part (owner: not the north-west part)
+          [H, (625, 520), (640, 700), (670, 850), (705, 950)],                            # + west edge of the central park
+          [(1225, 960), (1134, 962), (1000, 965), (851, 965), (705, 950)],    # + south of the local facilities to the river street
           [(1305, 640), (1400, 680), (1480, 715)],                                        # + east street → Workshops station / buffer street
-          BUFROAD],
+          [(1225, 960), (1290, 962), (1330, 962)],                                        # + (owner) east street → buffer edge
+          [(946, 1400), (1080, 1400), (1215, 1400)]],                                     # + (owner) south junction → buffer edge, toward River park south
      green=[[(415, 650), (500, 610), (600, 600), (700, 640)],                             # + car-free paths: river → central park
             [(618, 850), (700, 800), (760, 720)],
             [(851, 965), (851, 1200)]],                                                    # the green link down to the river
      nodes=[H],
-     junc=[(223, 368), (625, 520), (851, 525), (1317, 505), (1305, 640), (1480, 715), (1225, 960), (851, 965), (760, 962), (946, 1400)],
+     junc=[(1305, 640), (1225, 960), (851, 965), (705, 950), (946, 1400)],
      stations=[(90, 'Las Gabias'), (851, 'Central park'), ('b', 730, 'Workshops'), ('b', 1480, 'River park south')],
      rows={})
 

@@ -368,6 +368,7 @@ for k in ORDER:                                                    # tiny bits c
 
 # ---------------------------------------------------------------- areas (km², share of the planning area)
 tot = P.area
+NOSCHOOL = bool(os.environ.get('NOSCHOOL'))                        # owner, 6 Dec 2026: the Las Gabias school plot left out of a sheet
 SCHOOL = Polygon([(441303, 4110537), (441371, 4110541), (441363, 4110352), (441330, 4110345), (441303, 4110360)])  # PNOA aerial, ±3 m
 geo = {k: zone.get(k, Polygon()) for k in KEY}
 geo['river'] = river_park; geo['buffer'] = buffer_zone
@@ -444,7 +445,7 @@ if DRAWBASE:
 for k in ('river', 'park', 'housing', 'mixed', 'civic', 'square', 'work', 'agri'):
     if geo[k].is_empty or DRAWBASE: continue
     fill(ds, geo[k], KEY[k][1] + (255,))
-fill(ds, SCHOOL, KEY['civic'][1] + (255,), CIVIC_INK + (255,), 6)
+if not NOSCHOOL: fill(ds, SCHOOL, KEY['civic'][1] + (255,), CIVIC_INK + (255,), 6)
 # zone edges: thin white, one outline per piece
 for k in (() if DRAWBASE else ('park', 'housing', 'mixed', 'civic', 'square', 'work')):
     for ext, holes in rings(geo[k]):
@@ -526,8 +527,8 @@ lab((METRO_NOW[0] - 10, METRO_NOW[1] - 62), 'Armilla station\n(metro today)', 24
 lab((441140, 4110150), 'LAS GABIAS', 42, 'b', (90, 80, 76), (246, 246, 244))
 lab((442560, 4107930), 'ALHENDÍN  ↓', 42, 'b', (90, 80, 76), (246, 246, 244))
 lab((444330, 4108450), 'OGÍJARES  →', 40, 'b', (90, 80, 76), (246, 246, 244))
-sc = SCHOOL.centroid; a0, a1 = tp((441205, 4110640)), tp((sc.x - 20, sc.y + 40)); dr.line([a0, a1], fill=CIVIC_INK, width=4); dr.ellipse((a1[0] - 7, a1[1] - 7, a1[0] + 7, a1[1] + 7), fill=CIVIC_INK)
-lab((441150, 4110690), 'NEW SCHOOL\nvacant plot today\n≈ %s m²' % format(round(SCHOOL.area, -3), ',.0f'), 28, 'B', CIVIC_INK)
+if not NOSCHOOL: sc = SCHOOL.centroid; a0, a1 = tp((441205, 4110640)), tp((sc.x - 20, sc.y + 40)); dr.line([a0, a1], fill=CIVIC_INK, width=4); dr.ellipse((a1[0] - 7, a1[1] - 7, a1[0] + 7, a1[1] + 7), fill=CIVIC_INK)
+if not NOSCHOOL: lab((441150, 4110690), 'NEW SCHOOL\nvacant plot today\n≈ %s m²' % format(round(SCHOOL.area, -3), ',.0f'), 28, 'B', CIVIC_INK)
 cc = unary_union([geo['civic'], geo['square']]).centroid
 _cv = unary_union([geo['civic'], geo['square']]); _cp = max(getattr(_cv, 'geoms', [_cv]), key=lambda p: p.area)
 _cc = cc if A['n'] == 1 else _cp.representative_point()
@@ -598,8 +599,8 @@ if DRAWBASE:                                                       # the list of
               ('river', 'Linear river park + river path', '%.2f km² inside + %.2f km² outside the base' % (geo['river'].area / 1e6, river_out.area / 1e6)),
               ('buffer', 'Buffer to the base: sports fields, allotments, solar field', '%.2f km²' % (buffer_zone.area / 1e6)),
               ('train', 'Train line + stations', 'stations: where? replaces or adds to the metro?'),
-              ('civic', 'New school on the vacant plot in Las Gabias', '≈ %s m²' % format(round(SCHOOL.area, -2), ',.0f')),
               ('fence', 'New base fence on the new boundary; shelters + apron moved east', '')]
+    if not NOSCHOOL: common.insert(6, ('civic', 'New school on the vacant plot in Las Gabias', '≈ %s m²' % format(round(SCHOOL.area, -2), ',.0f')))
     D.text((px, y - 6), A['title'], font=F(64, 'B'), fill=RED); y += 92
     D.text((px, y), 'Programme base · draw the streets on the map', font=F(40, 'b'), fill=INK); y += 62
     for s_ in ('The zones are drawn WITHOUT streets: draw the main and local streets on the map,',
