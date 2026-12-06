@@ -78,7 +78,7 @@ SK = {
 }[ALT]
 
 # OWNERNET=1 (municipalities): the owner's own street markup (6 Dec 2026), redrawn smooth, plus our additions in another colour
-OWNERNET = bool(os.environ.get('OWNERNET')) and ALT in ('municipalities', 'residents', 'farmers')
+OWNERNET = bool(os.environ.get('OWNERNET')) and ALT in ('municipalities', 'residents', 'farmers', 'investors')
 if OWNERNET and ALT == 'municipalities':
     H = (396, 224)                                                 # the hub, moved ~30 m toward Las Gabias: the civic square stays pedestrian
     SK = dict(
@@ -116,6 +116,20 @@ if OWNERNET and ALT == 'farmers':                                  # the owner's
      nodes=[],
      junc=[(302, 407), (796, 490), (901, 501), (1526, 241), (1175, 1460), (776, 905), (912, 905), (1326, 905), (1258, 262)],
      stations=[(90, 'Las Gabias'), ('b', 260, 'Agri-food hub'), ('b', 1480, 'Farmland south')],
+     rows={})
+if OWNERNET and ALT == 'investors':                                # the owner's markup on Alt 4 (6 Dec 2026): black = streets for cars, blue = on foot
+    SK = dict(
+     main=[[(133, 223), (699, 288), (1440, 361)],                                          # across, south of the shopping street
+           [(1534, 3), (1445, 361), (1372, 726), (1228, 1373), (1127, 1825)],              # along the business park, by the buffer
+           [(133, 223), (332, 482), (576, 839), (841, 1227), (1146, 1680)],                # diagonal along the river park
+           [(133, 223), (123, 324), (110, 443)],                                           # to the gate to the river
+           [(627, 281), (601, 545), (568, 835)],
+           [(846, 18), (859, 305), (869, 499), (881, 747), (875, 1017), (848, 1230)],      # beside the green link, from the station
+           [(1150, 333), (1106, 528), (1074, 792), (1067, 1063), (1048, 1330), (1080, 1585)]],
+     sec=[], ped=[[(332, 19), (309, 245)], [(740, 47), (721, 288)], [(1142, 101), (1126, 330)]],   # pedestrian streets through the shopping street
+     green=[], nodes=[],
+     junc=[(133, 223), (627, 281), (859, 305), (1150, 333), (1445, 361), (568, 835), (848, 1230), (1080, 1585), (1150, 1680)],
+     stations=[(90, 'Las Gabias'), (851, 'Shopping street'), ('b', 200, 'Business park'), ('b', 820, 'Business park south'), ('b', 1480, 'South')],
      rows={})
 if OWNERNET and ALT == 'residents':                                # the owner's markup on Alt 2 (6 Dec 2026)
     H = (600, 316)                                                 # hub west of the central park: 4 streets meet
@@ -219,6 +233,8 @@ ORANGE = INK                                                       # streets in 
 for s in secs: pl(s, (255, 255, 255, 255), 24 if OWNERNET else 17); pl(s, (ADD if OWNERNET else ORANGE) + (255,), 15 if OWNERNET else 9)
 for m in mains: pl(m, (255, 255, 255, 255), 30); pl(m, ORANGE + (255,), 20)
 for g in greens: dots(g, (255, 255, 255, 255), 10, 26); dots(g, PATH + (255,), 7, 26)
+PED = (79, 110, 128)                                               # pedestrian streets (owner's blue lines)
+for p_ in SK.get('ped', []): c_ = curve(p_); pl(c_, (255, 255, 255, 255), 24); pl(c_, PED + (255,), 14); dots(c_, (255, 255, 255, 255), 3, 14)
 OLIVE = (83, 70, 28)
 def roundabout(x, y, r):                                           # ring road round a planted island
     dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255), outline=ORANGE + (255,), width=10)
@@ -275,10 +291,14 @@ if RAILONLY:
     item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
 elif OWNERNET:
     ly = MY + 2340; dr.rectangle((lx, ly, lx + lw, ly + 640), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3)
-    dr.text((lx + 30, ly + 22), 'STREET NETWORK (your sketch + additions)', font=F(32, 'B'), fill=RED); y = ly + 82
-    item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Your streets (redrawn smooth)')
-    item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=24), dr.line((x, y_, x + 90, y_), fill=ADD, width=15)), 'Added streets (links, river-park edge, buffer)')
-    item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=PATH) for i in range(4)], 'Added car-free green paths')
+    dr.text((lx + 30, ly + 22), 'STREET NETWORK (your sketch)' if SK.get('ped') else 'STREET NETWORK (your sketch + additions)', font=F(32, 'B'), fill=RED); y = ly + 82
+    if SK.get('ped'):
+        item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Streets for cars (your black lines)')
+        item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=24), dr.line((x, y_, x + 90, y_), fill=(79, 110, 128), width=14)), 'Pedestrian streets (your blue lines)')
+    else:
+        item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Your streets (redrawn smooth)')
+        item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=24), dr.line((x, y_, x + 90, y_), fill=ADD, width=15)), 'Added streets (links, river-park edge, buffer)')
+        item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=PATH) for i in range(4)], 'Added car-free green paths')
     if SK['nodes']: item(lambda x, y_: roundabout(x + 49, y_, 28), 'Roundabout (large: the hub)')
     item(lambda x, y_: junction(x + 49, y_, 13), 'Junction (T / crossing)')
     item(_rail, 'Railway: the track (ballast, sleepers, rails)')
