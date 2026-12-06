@@ -141,6 +141,8 @@ def dots(ln, col, r, step):
         if l.geom_type != 'LineString': continue
         for t in np.arange(0, l.length, step):
             x, y = tp(l.interpolate(float(t)).coords[0]); dr.ellipse((x - r, y - r, x + r, y + r), fill=col)
+RAILONLY = bool(os.environ.get('RAILONLY'))                     # programme + railway only: no streets, no buildings
+if RAILONLY: BUILT, tracks, secs, mains, greens, SK['nodes'] = [], [], [], [], [], []
 for g in BUILT: poly(g, (255, 255, 255, 255), INK + (255,), 3)
 for t in tracks: dots(t, (116, 54, 45, 255), 4, 12); pl(t.parallel_offset(7, 'left'), (79, 110, 128, 255), 3)   # farm track + acequia
 ORANGE = INK                                                       # streets in the studio's dark brown
@@ -180,24 +182,36 @@ for st in SK['stations']:
 
 # ---- legend in the empty south-west corner of the map
 lx, ly, lw = MX + 40, MY + 2290, 1040
-dr.rectangle((lx, ly, lx + lw, ly + (640 if not tracks else 700)), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3)
-dr.text((lx + 30, ly + 22), 'STREET + BUILDING SKETCH (proposal, to discuss)', font=F(32, 'B'), fill=RED)
-y = ly + 82
 def item(draw_sym, txt):
     global y
     draw_sym(lx + 30, y + 20); dr.text((lx + 150, y), txt, font=F(29), fill=INK); y += 60
-item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Main town street (curved, through the centres)')
-item(lambda x, y_: dr.line((x, y_, x + 90, y_), fill=ORANGE, width=9), 'Neighbourhood street')
-item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=PATH) for i in range(4)], 'Car-free green path (river → centre)')
-item(lambda x, y_: dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=(255, 255, 255), outline=ORANGE, width=8), 'Centre / junction')
 def _rail(x, y_):
     dr.line((x, y_, x + 90, y_), fill=INK, width=22); dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=16)
     for i in range(0, 90, 7): dr.line((x + i, y_ - 9, x + i, y_ + 9), fill=(164, 146, 80), width=3)
     dr.line((x, y_ - 3, x + 90, y_ - 3), fill=INK, width=3); dr.line((x, y_ + 3, x + 90, y_ + 3), fill=INK, width=3)
-item(_rail, 'Railway: the track (ballast, sleepers, rails)')
-item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
-item(lambda x, y_: dr.rectangle((x + 10, y_ - 18, x + 80, y_ + 18), fill=(255, 255, 255), outline=INK, width=3), 'Buildings: simple shapes along the streets')
-if tracks:
-    item(lambda x, y_: ([dr.ellipse((x + i * 18 - 4, y_ - 4, x + i * 18 + 4, y_ + 4), fill=(116, 54, 45)) for i in range(6)], dr.line((x, y_ + 12, x + 90, y_ + 12), fill=(79, 110, 128), width=3)), 'Farm track + irrigation ditch')
-dr.text((lx + 30, y + 6), 'Street lines, stations and shapes are a sketch, not a design.', font=F(26), fill=INK2)
-os.makedirs(OUTD, exist_ok=True); out = os.path.join(OUTD, f'alt{A["n"]}_{ALT}_sketch.png'); im.save(out, dpi=(300, 300)); print('wrote', out)
+if RAILONLY:
+    ly = MY + 2860; dr.rectangle((lx, ly, lx + lw, ly + 160), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3); y = ly + 30
+    item(_rail, 'Railway: the track (ballast, sleepers, rails)')
+    item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
+else:
+    dr.rectangle((lx, ly, lx + lw, ly + (640 if not tracks else 700)), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3)
+    dr.text((lx + 30, ly + 22), 'STREET + BUILDING SKETCH (proposal, to discuss)', font=F(32, 'B'), fill=RED)
+    y = ly + 82
+    def item(draw_sym, txt):
+        global y
+        draw_sym(lx + 30, y + 20); dr.text((lx + 150, y), txt, font=F(29), fill=INK); y += 60
+    item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Main town street (curved, through the centres)')
+    item(lambda x, y_: dr.line((x, y_, x + 90, y_), fill=ORANGE, width=9), 'Neighbourhood street')
+    item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=PATH) for i in range(4)], 'Car-free green path (river → centre)')
+    item(lambda x, y_: dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=(255, 255, 255), outline=ORANGE, width=8), 'Centre / junction')
+    def _rail(x, y_):
+        dr.line((x, y_, x + 90, y_), fill=INK, width=22); dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=16)
+        for i in range(0, 90, 7): dr.line((x + i, y_ - 9, x + i, y_ + 9), fill=(164, 146, 80), width=3)
+        dr.line((x, y_ - 3, x + 90, y_ - 3), fill=INK, width=3); dr.line((x, y_ + 3, x + 90, y_ + 3), fill=INK, width=3)
+    item(_rail, 'Railway: the track (ballast, sleepers, rails)')
+    item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
+    item(lambda x, y_: dr.rectangle((x + 10, y_ - 18, x + 80, y_ + 18), fill=(255, 255, 255), outline=INK, width=3), 'Buildings: simple shapes along the streets')
+    if tracks:
+        item(lambda x, y_: ([dr.ellipse((x + i * 18 - 4, y_ - 4, x + i * 18 + 4, y_ + 4), fill=(116, 54, 45)) for i in range(6)], dr.line((x, y_ + 12, x + 90, y_ + 12), fill=(79, 110, 128), width=3)), 'Farm track + irrigation ditch')
+    dr.text((lx + 30, y + 6), 'Street lines, stations and shapes are a sketch, not a design.', font=F(26), fill=INK2)
+os.makedirs(OUTD, exist_ok=True); out = os.path.join(OUTD, f'alt{A["n"]}_{ALT}_' + ('programme_rail' if RAILONLY else 'sketch') + '.png'); im.save(out, dpi=(300, 300)); print('wrote', out)

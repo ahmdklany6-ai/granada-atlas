@@ -396,7 +396,7 @@ def fill(dr, gm, col, outline=None, w=1):
 fx0, fy1, fx1 = 439800, 4112200, 446800
 LD = os.path.join(os.path.dirname(FLAT), 'layers_png')       # base_psd_2500.py layers; town names + air base left out
 ctx = Image.new('RGBA', (MS, MS), (247, 246, 243, 255))
-for nm, a in (('02_Industrial_zone', 0.5), ('03_Parks', 0.6), ('05_Streets', 1), ('06_Buildings_today', 1), ('07_Buildings_by_2040', 1), ('08_Metro', 0.8)):
+for nm, a in ((('02_Industrial_zone', 0.5), ('03_Parks', 0.6)) if os.environ.get('CLEAN') else (('02_Industrial_zone', 0.5), ('03_Parks', 0.6), ('05_Streets', 1), ('06_Buildings_today', 1), ('07_Buildings_by_2040', 1), ('08_Metro', 0.8))):   # CLEAN: no houses, no streets
     im = Image.open(os.path.join(LD, nm + '.png')); s0 = (fx1 - fx0) / im.width
     c = im.crop((round((X0 - fx0) / s0), round((fy1 - Y1) / s0), round((X1 - fx0) / s0), round((fy1 - Y0) / s0))).resize((MS, MS), Image.LANCZOS)
     del im
@@ -477,7 +477,8 @@ def line(ln, col, w):
     for l in getattr(ln, 'geoms', [ln]):
         if l.length > 0: dr.line([tp(q) for q in l.coords], fill=col, width=w, joint='curve')
 for ln in ([] if DRAWBASE else main_lines): line(ln.intersection(dev.buffer(2)), ROAD, 6)
-line(north_edge, ROAD, 7)
+CLEAN = bool(os.environ.get('CLEAN'))                             # programme only: no streets, no paths (owner, 6 Dec 2026)
+if not CLEAN: line(north_edge, ROAD, 7)
 def dotted(ln, col, r=4, step=20):
     for l in getattr(ln, 'geoms', [ln]):
         for t in np.arange(0, l.length, step * MPP):
@@ -489,9 +490,10 @@ def outside_offset(ln, d):
 rp_line = outside_offset(river_edge, 14)
 rp_line = max(getattr(rp_line, 'geoms', [rp_line]), key=lambda l: l.length)
 rp_line = LineString(chaikin(list(rp_line.simplify(6).coords), 3)[1:-1]).intersection(river_all.buffer(-3))
-dotted(rp_line, PATH)
-dotted(spine_line.intersection(P), PATH)
-dotted(inside_offset(BND, BUF_W * 0.5).intersection(P), PATH)
+if not CLEAN:
+    dotted(rp_line, PATH)
+    dotted(spine_line.intersection(P), PATH)
+    dotted(inside_offset(BND, BUF_W * 0.5).intersection(P), PATH)
 # train line (owner's sketch): navy dots; the turn-out starts where it leaves the main line
 for ln in (rail_north, rail_branch):
     for l in getattr(ln.intersection(box(X0, Y0, X1, Y1)), 'geoms', [ln.intersection(box(X0, Y0, X1, Y1))]):
