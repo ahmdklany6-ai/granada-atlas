@@ -94,7 +94,8 @@ if OWNERNET:
             [(650, 1010), (760, 880), (850, 760), (916, 613)],
             [(900, 1400), (920, 1250), (875, 1123)],
             [(851, 125), (851, 560)]],                                                      # the green link (spine) crossing
-     nodes=[H, (502, 97), (848, 125), (1380, 158), (1140, 148), (1203, 536), (1089, 682), (916, 613), (875, 1123), (178, 395)],
+     nodes=[H, (1380, 158), (1089, 682), (875, 1123)],                                      # roundabouts: 3-4 streets meet
+     junc=[(502, 97), (848, 125), (1140, 148), (916, 613), (178, 395), (1400, 850)],        # plain junctions (T / +)
      stations=[(90, 'Las Gabias'), (851, 'Churriana'), ('b', 880, 'Civic centre · employment'), ('b', 1480, 'River park south')],
      rows={})
 
@@ -175,8 +176,18 @@ ORANGE = INK                                                       # streets in 
 for s in secs: pl(s, (255, 255, 255, 255), 24 if OWNERNET else 17); pl(s, (ADD if OWNERNET else ORANGE) + (255,), 15 if OWNERNET else 9)
 for m in mains: pl(m, (255, 255, 255, 255), 30); pl(m, ORANGE + (255,), 20)
 for g in greens: dots(g, (255, 255, 255, 255), 10, 26); dots(g, PATH + (255,), 7, 26)
+OLIVE = (83, 70, 28)
+def roundabout(x, y, r):                                           # ring road round a planted island
+    dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255), outline=ORANGE + (255,), width=10)
+    ri = r * 0.5; dr.ellipse((x - ri, y - ri, x + ri, y + ri), fill=OLIVE + (255,))
+def junction(x, y, r):                                             # plain junction: a solid square on the crossing
+    dr.rectangle((x - r - 5, y - r - 5, x + r + 5, y + r + 5), fill=(255, 255, 255, 255)); dr.rectangle((x - r, y - r, x + r, y + r), fill=ORANGE + (255,))
 for (u, v) in SK['nodes']:
-    x, y = tp(xy(u, v)); r = 46 if OWNERNET and (u, v) == SK['nodes'][0] else 34; dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255), outline=ORANGE + (255,), width=9)
+    x, y = tp(xy(u, v))
+    if OWNERNET: roundabout(x, y, 50 if (u, v) == SK['nodes'][0] else 38)
+    else: r = 34; dr.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255), outline=ORANGE + (255,), width=9)
+for (u, v) in SK.get('junc', []):
+    x, y = tp(xy(u, v)); junction(x, y, 15)
 # the railway: a track with sleepers, on its bed (not a dotted line)
 def railway(ln):
     for l in getattr(ln, 'geoms', [ln]):
@@ -220,12 +231,13 @@ if RAILONLY:
     item(_rail, 'Railway: the track (ballast, sleepers, rails)')
     item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
 elif OWNERNET:
-    ly = MY + 2400; dr.rectangle((lx, ly, lx + lw, ly + 580), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3)
+    ly = MY + 2340; dr.rectangle((lx, ly, lx + lw, ly + 640), fill=(255, 255, 255, 236), outline=(120, 120, 120, 255), width=3)
     dr.text((lx + 30, ly + 22), 'STREET NETWORK (your sketch + additions)', font=F(32, 'B'), fill=RED); y = ly + 82
     item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=30), dr.line((x, y_, x + 90, y_), fill=ORANGE, width=20)), 'Your streets (redrawn smooth)')
     item(lambda x, y_: (dr.line((x, y_, x + 90, y_), fill=(255, 255, 255), width=24), dr.line((x, y_, x + 90, y_), fill=ADD, width=15)), 'Added streets (links, river-park edge, buffer)')
     item(lambda x, y_: [dr.ellipse((x + i * 26 - 7, y_ - 7, x + i * 26 + 7, y_ + 7), fill=PATH) for i in range(4)], 'Added car-free green paths')
-    item(lambda x, y_: dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=(255, 255, 255), outline=ORANGE, width=8), 'Junction / node (large: the hub)')
+    item(lambda x, y_: roundabout(x + 49, y_, 28), 'Roundabout (large: the hub)')
+    item(lambda x, y_: junction(x + 49, y_, 13), 'Junction (T / crossing)')
     item(_rail, 'Railway: the track (ballast, sleepers, rails)')
     item(lambda x, y_: (dr.ellipse((x + 25, y_ - 24, x + 73, y_ + 24), fill=RED), dr.text((x + 49, y_), 'S', font=F(28, 'B'), fill=(255, 255, 255), anchor='mm')), 'Station with platform (position proposed)')
     dr.text((lx + 30, y + 6), 'A sketch for discussion, not a measured design.', font=F(26), fill=INK2)
