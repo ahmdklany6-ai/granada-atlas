@@ -430,12 +430,20 @@ for k in range(-MS, MS, 16): dh.line([(k, MS), (k + MS, 0)], fill=255, width=3)
 bm = Image.new('L', (MS, MS), 0); fill(ImageDraw.Draw(bm), buffer_zone, 255)
 SITE.paste(KEY_HATCH + (255,), (0, 0), Image.fromarray(np.minimum(np.asarray(hat), np.asarray(bm))))
 fill(ds, river_out, KEY['river'][1] + (255,))                     # river park between the fence and the river
+DRAWBASE = bool(os.environ.get('DRAWBASE'))                       # programme base for drawing the streets on: zones without streets
+if DRAWBASE:
+    _done = unary_union([river_park, buffer_zone, spine.intersection(dev)])
+    fill(ds, unary_union([river_park, spine.intersection(dev)]), KEY['river'][1] + (255,)); fill(ds, spine.intersection(dev), KEY['park'][1] + (255,))
+    for k in ('square', 'civic', 'park', 'mixed', 'work', 'housing', 'agri'):
+        if zone[k].is_empty: continue
+        g_ = zone[k].buffer(16, join_style=2, mitre_limit=3).intersection(dev).difference(_done).buffer(0)
+        fill(ds, g_, KEY[k][1] + (255,)); _done = unary_union([_done, g_])
 for k in ('river', 'park', 'housing', 'mixed', 'civic', 'square', 'work', 'agri'):
-    if geo[k].is_empty: continue
+    if geo[k].is_empty or DRAWBASE: continue
     fill(ds, geo[k], KEY[k][1] + (255,))
 fill(ds, SCHOOL, KEY['civic'][1] + (255,), CIVIC_INK + (255,), 6)
 # zone edges: thin white, one outline per piece
-for k in ('park', 'housing', 'mixed', 'civic', 'square', 'work'):
+for k in (() if DRAWBASE else ('park', 'housing', 'mixed', 'civic', 'square', 'work')):
     for ext, holes in rings(geo[k]):
         for r in [ext] + holes: ds.line(r + [r[0]], fill=(255, 255, 255, 255), width=4, joint='curve')
 M = Image.alpha_composite(M, SITE); dr = ImageDraw.Draw(M, 'RGBA')
@@ -466,7 +474,7 @@ print('height limit < 30 m over %.3f km2 of the site' % (lowA / 1e6))
 def line(ln, col, w):
     for l in getattr(ln, 'geoms', [ln]):
         if l.length > 0: dr.line([tp(q) for q in l.coords], fill=col, width=w, joint='curve')
-for ln in main_lines: line(ln.intersection(dev.buffer(2)), ROAD, 6)
+for ln in ([] if DRAWBASE else main_lines): line(ln.intersection(dev.buffer(2)), ROAD, 6)
 line(north_edge, ROAD, 7)
 def dotted(ln, col, r=4, step=20):
     for l in getattr(ln, 'geoms', [ln]):
@@ -545,6 +553,81 @@ sheet.paste(M.convert('RGB'), (MX, MY))
 
 # ---------------------------------------------------------------- side panel
 D = ImageDraw.Draw(sheet); px = MX + MS + 110; pw = SW - px - 110; y = MY
+if DRAWBASE:                                                       # the list of things to build: where? how? (owner, 6 Dec 2026)
+    ar = lambda k: geo[k].area / 1e6
+    HOMES = {'municipalities': '≈ 5,100', 'residents': '≈ 7,000', 'farmers': '≈ 2,000', 'investors': '≈ 13,100'}[ALT]
+    FLO = {'low': '2 floors', 'mid': '4–5 floors', 'high': '6–7 floors'}[A['house']]
+    own = {'municipalities': [
+               ('Housing', '%.2f km² · %s · %s homes (estimate)' % (ar('housing'), FLO, HOMES)),
+               ('Mixed-use front: shops below, homes above', '%.2f km²' % ar('mixed')),
+               ('Civic centre: library + culture hall, health centre, sports hall + pool, sports ground + track, training centre, youth + senior centres', '%.2f km²' % ar('civic')),
+               ('Civic square', '%.3f km²' % ar('square')),
+               ('Employment + municipal services: fire station, municipal depot, recycling point, offices + workshop halls', '%.2f km²' % ar('work')),
+               ('Neighbourhood parks (2)', '%.2f km² with the green link' % ar('park'))],
+           'residents': [
+               ('Housing: affordable rented + cooperative', '%.2f km² · %s · %s homes (estimate)' % (ar('housing'), FLO, HOMES)),
+               ('Central park on the green link', 'with 2 small parks: %.2f km²' % ar('park')),
+               ('School: primary + secondary', ''), ('Health centre', ''), ('Community centre + library', ''),
+               ('Sports ground', ''), ('Senior centre + youth centre', ''),
+               ('Neighbourhood square', '%.3f km²' % ar('square')),
+               ('Mixed-use front: small shops + cafés, homes above', '%.2f km²' % ar('mixed')),
+               ('Workshops + small business units', '%.2f km²' % ar('work'))],
+           'farmers': [
+               ('Farmland: irrigated fields, vegetable plots, orchards', '%.2f km² · acequias + farm tracks (to be checked)' % ar('agri')),
+               ('Agri-food hub: cooperative + packing house, market hall, cold store by the train', '%.2f km²' % ar('work')),
+               ('Farm school: greenhouses + test fields', ''), ('Health centre + community centre', ''), ('Sports ground', ''),
+               ('Market square (weekly farmers’ market)', '%.3f km²' % ar('square')),
+               ('Low-rise housing for farming families', '%.2f km² · %s · %s homes (estimate)' % (ar('housing'), FLO, HOMES)),
+               ('Mixed-use front: shops for local produce, homes above', '%.2f km²' % ar('mixed')),
+               ('Neighbourhood park', '')],
+           'investors': [
+               ('Housing for sale and rent: courtyard blocks', '%.2f km² · %s · %s homes with the shopping street (estimate)' % (ar('housing'), FLO, HOMES)),
+               ('Shopping street: two rows, shops + offices below, flats above', '%.2f km²' % ar('mixed')),
+               ('Business park: offices by the train, showrooms + light industry', '%.2f km²' % ar('work')),
+               ('Public reserve: school, health centre, sports hall (legal shares to check)', '%.2f km²' % ar('civic')),
+               ('Central plaza', '%.3f km²' % ar('square')),
+               ('Small parks (2)', '%.2f km² with the green link' % ar('park'))]}[ALT]
+    common = [('STREETS: main streets + local streets — please draw them on the map', 'from Churriana’s grid? widths?'),
+              ('Foot + cycle links between the towns', ''),
+              ('Green link from Churriana to the river', 'drawn ≈ 64 m wide'),
+              ('Linear river park + river path', '%.2f km² inside + %.2f km² outside the base' % (geo['river'].area / 1e6, river_out.area / 1e6)),
+              ('Buffer to the base: sports fields, allotments, solar field', '%.2f km²' % (buffer_zone.area / 1e6)),
+              ('Train line + stations', 'stations: where? replaces or adds to the metro?'),
+              ('New school on the vacant plot in Las Gabias', '≈ %s m²' % format(round(SCHOOL.area, -2), ',.0f')),
+              ('New base fence on the new boundary; shelters + apron moved east', '')]
+    D.text((px, y - 6), A['title'], font=F(64, 'B'), fill=RED); y += 92
+    D.text((px, y), 'Programme base · draw the streets on the map', font=F(40, 'b'), fill=INK); y += 62
+    for s_ in ('The zones are drawn WITHOUT streets: draw the main and local streets on the map,',
+               'then write for each item WHERE it goes and HOW it should look. Areas measured on',
+               'the land-use diagram; homes are estimates. A planning hypothesis — not a design.'):
+        D.text((px, y), s_, font=F(28), fill=INK2); y += 38
+    y += 20
+    def wrapw(t, f, w):
+        out, cur = [], ''
+        for wd in t.split():
+            tt = (cur + ' ' + wd).strip()
+            if D.textlength(tt, font=f) <= w or not cur: cur = tt
+            else: out.append(cur); cur = wd
+        return out + [cur]
+    def block(head, items, n0):
+        global y
+        D.line((px, y, px + pw, y), fill=(200, 196, 188), width=2); y += 22
+        D.text((px, y), head, font=F(30, 'b'), fill=INK2); y += 50
+        for j, (name, size) in enumerate(items):
+            n = n0 + j; r = 21
+            D.ellipse((px, y, px + 2 * r, y + 2 * r), outline=INK, width=3, fill=(255, 255, 255))
+            D.text((px + r, y + r), str(n), font=F(24, 'b'), fill=INK, anchor='mm')
+            for k_, s_ in enumerate(wrapw(name, F(29, 'b'), pw - 64)): D.text((px + 62, y + 2 + k_ * 38), s_, font=F(29, 'b'), fill=INK)
+            y += 38 * len(wrapw(name, F(29, 'b'), pw - 64))
+            if size: D.text((px + 62, y + 2), size, font=F(26), fill=INK2); y += 36
+            D.text((px + 62, y + 6), 'where:', font=F(25), fill=(150, 146, 140)); D.line((px + 160, y + 34, px + pw * 0.52, y + 34), fill=(190, 186, 180), width=2)
+            D.text((px + pw * 0.55, y + 6), 'how:', font=F(25), fill=(150, 146, 140)); D.line((px + pw * 0.55 + 74, y + 34, px + pw, y + 34), fill=(190, 186, 180), width=2)
+            y += 58
+        return n0 + len(items)
+    n_ = block('THIS ALTERNATIVE', own, 1)
+    block('COMMON TO EVERY ALTERNATIVE', common, n_)
+    print('panel bottom', y, 'of', SH)
+    os.makedirs(OUT, exist_ok=True); out = os.path.join(OUT, f'alt{A["n"]}_{ALT}_programme_base.png'); sheet.save(out, dpi=(300, 300)); print('wrote', out); sys.exit(0)
 D.text((px, y), A['title'], font=F(64, 'B'), fill=RED); y += 92
 D.text((px, y), A['sub'], font=F(46, 'm'), fill=INK); y += 78
 D.text((px, y), 'Programmatic land-use diagram · Armilla air base, west part', font=F(30), fill=INK2); y += 64
