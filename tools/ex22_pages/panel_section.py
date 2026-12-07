@@ -20,7 +20,7 @@ on the panel by the light engraved guide (group GUIDE; leave it off if not wante
 Usage: python3 tools/ex22_pages/panel_section.py data/ex22/frame_NW.json <panel_<name>.svg> <sol.json> <occluders.json> <out> <name>
   env MODEL · PANEL_X0 441040 · PANEL_X1 442240 · SECT_Y 4110205 · SCALE 2500 · VEXAG 1.5 · DEPTH 60 · TREE_DEPTH 35
       PRINT_T 0.6 · RED_W 0.5 · WIN_W 0.8 · WIN_H 0.9 (mm)
-Writes <out>/cut_<name>.svg (red hairline = cut, black = engrave, blue = alignment marks), red_<name>.stl (+ _left/_right halves)
+Writes <out>/cut_<name>.svg (red hairline = cut, black = engrave, blue = alignment marks) and the same as cut_<name>.dxf (ezdxf), red_<name>.stl (+ _left/_right halves)
 and preview_<name>.png. Not part of the site or of the tests."""
 import os, sys, re, json, struct
 import numpy as np
@@ -86,7 +86,7 @@ def lines_of(g):
     return [l for p in getattr(g, 'geoms', []) for l in lines_of(p)]
 def polys(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 0.02]
 DW = E('DETAIL_W', 0.4); WOW, WOH = E('WIN_OUT_W', 1.0), E('WIN_OUT_H', 1.1)      # detail lines and a window's outer size, mm
-body, sect_l, cover, NWIN = [box(0, 0, PW, PH)], [], Polygon(), 0
+body, sect_l, cover, cover_b, cover_t, NWIN = [box(0, 0, PW, PH)], [], Polygon(), Polygon(), Polygon(), 0
 def ring_lines(g, inset):
     g = g.buffer(-inset, join_style=2)
     return [LineString(r.coords) for q in polys(g) for r in [q.exterior] + list(q.interiors)]
@@ -95,29 +95,34 @@ for y, kind, it in evs:
     if kind == 't':                                               # a tree: the outline of its crown and its trunk, down to the ground line
         c, tr = it; vc = c.difference(cover)
         if not vc.is_empty:
-            body.append(vc.union(tr.buffer(RW / 2 + 0.25, cap_style=2).difference(cover)))
+            body.append(vc.union(tr.buffer(RW / 2 + 0.05, cap_style=2).difference(cover)))
             sect_l += [(l, RW) for l in ring_lines(vc, RW / 2)] + [(l, RW) for l in lines_of(tr.difference(cover.union(c.buffer(-RW))))]
-        cover = cover.union(c); continue
+        cover = cover.union(c); cover_t = cover_t.union(c); continue
     _, rc, isnew = it; x0, _, x1, z1 = rc.bounds; vis = rc.difference(cover)
-    if vis.is_empty: cover = cover.union(rc); continue
+    if vis.is_empty: cover = cover.union(rc); cover_b = cover_b.union(rc); continue
     body.append(vis); sect_l += [(l, RW) for l in ring_lines(vis, RW / 2)]
     if isnew:                                                     # windows: a sill line per floor carrying one window per 4 m bay
-        inner, fit = vis.buffer(-RW / 2), vis.buffer(-RW * 0.9)
+        # a tree in front no longer takes whole windows away: they are tested against the buildings in front only and then
+        # trimmed where a crown passes (the crown's outline holds the cut ends) — owner, 7 Dec: "why are the windows chopped?"
+        vb = rc.difference(cover_b); inner, fit = vb.buffer(-RW / 2), vb.buffer(-RW * 0.9); trim = cover_t.buffer(RW * 0.2)
         nb = max(1, round((x1 - x0) / BAY)); step = (x1 - x0) / nb; z = PH
         while z + FLH <= z1 + 0.01:
             zs = z + FLH * 0.18
             sill = LineString([(x0, zs), (x1, zs)]).intersection(inner)
-            for l in lines_of(sill): sect_l.append((l, DW))
+            for l in lines_of(sill.difference(trim)): sect_l.append((l, DW))
             for i in range(nb):
                 cx = x0 + (i + 0.5) * step
                 w = box(cx - WOW / 2, zs, cx + WOW / 2, zs + WOH)
-                if step >= WOW + 0.4 and w.within(fit.buffer(0.01)): sect_l.append((LineString(w.exterior.coords), DW)); NWIN += 1
+                if step >= WOW + 0.4 and w.within(fit.buffer(0.01)):
+                    for l in lines_of(LineString(w.exterior.coords).difference(trim)): sect_l.append((l, DW))
+                    NWIN += 1
             z += FLH
-    cover = cover.union(rc)
+    cover = cover.union(rc); cover_b = cover_b.union(rc)
 sect_l.append((LineString([(0, PH - RW / 2), (PW, PH - RW / 2)]), RW))     # the ground line, just on the panel: it holds the section together
 BODY = unary_union(body).buffer(0.05).buffer(-0.05)
 BODY = BODY.intersection(box(0, -1, PW, 1e3))
-PIECE = BODY                                          # owner, 7 Dec: nothing but the outline is laser cut
+PIECE = unary_union([Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 20]) for q in getattr(BODY, 'geoms', [BODY])
+                     if q.geom_type == 'Polygon'])        # owner, 7 Dec: nothing but the outline is cut — small gaps closed in between trees and buildings are filled
 
 PERS_R = unary_union([l.buffer(RW / 2, cap_style=1, join_style=1, resolution=4) for l in PERSP]).buffer(0)
 PERS_R = unary_union([q for q in polys(PERS_R.intersection(box(0, 0, PW, PH - RW - 0.3)))])   # the perspective lines, on the panel
@@ -140,6 +145,17 @@ svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="%.1fmm" height="%.1fmm" v
        '<g id="GUIDE" fill="none" stroke="#000000" stroke-width="0.1">' + pl([LineString(q.exterior.coords) for q in polys(RED)]) + '</g>',
        '</svg>']
 open(os.path.join(OUTD, 'cut_%s.svg' % NAME), 'w').write('\n'.join(svg))
+try:                                                                  # the same laser file as DXF (mm, y up): layers CUT, MARKS, GUIDE
+    import ezdxf
+    doc = ezdxf.new('R2010', units=4); msp = doc.modelspace()
+    for nm, col in (('CUT', 1), ('MARKS', 5), ('GUIDE', 7)): doc.layers.add(nm, color=col)
+    for q in polys(PIECE):
+        for r in [q.exterior] + list(q.interiors): msp.add_lwpolyline(list(r.coords)[:-1], close=True, dxfattribs={'layer': 'CUT'})
+    for l in MARKS: msp.add_lwpolyline(list(l.coords), dxfattribs={'layer': 'MARKS'})
+    for q in polys(RED): msp.add_lwpolyline(list(q.exterior.coords)[:-1], close=True, dxfattribs={'layer': 'GUIDE'})
+    doc.saveas(os.path.join(OUTD, 'cut_%s.dxf' % NAME))
+except ImportError:
+    print('ezdxf not installed: no DXF written')
 
 def stl(path, g):
     T = []
