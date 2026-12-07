@@ -20,8 +20,8 @@ on the panel by the light engraved guide (group GUIDE; leave it off if not wante
 Usage: python3 tools/ex22_pages/panel_section.py data/ex22/frame_NW.json <panel_<name>.svg> <sol.json> <occluders.json> <out> <name>
   env MODEL · PANEL_X0 441040 · PANEL_X1 442240 · SECT_Y 4110205 · SCALE 2500 · VEXAG 1.5 · DEPTH 60 · TREE_DEPTH 35
       PRINT_T 0.6 · RED_W 0.5 · WIN_W 0.8 · WIN_H 0.9 (mm)
-Writes <out>/cut_<name>.svg (red hairline = cut, black = engrave, blue = alignment marks) and the same as cut_<name>.dxf (ezdxf), red_<name>.stl (+ _left/_right halves)
-and preview_<name>.png. Not part of the site or of the tests."""
+Writes one folder <out>/<name>/: laser_panel.dxf and .svg (CUT red, MARKS blue, GUIDE black), print_section_part1/2.stl and
+print_perspective_part1/2.stl (each half fits a 256 mm bed — BED — cut where the least material crosses), preview.png. Not part of the site or of the tests."""
 import os, sys, re, json, struct
 import numpy as np
 import shapely
@@ -134,7 +134,7 @@ _parts = sorted(polys(SECT_R), key=lambda q: -q.area)
 LOOSE = len(_parts) - 1
 SECT_R = _parts[0] if _parts else Polygon()                       # one piece: anything not joined to it is left out (counted)
 RED = unary_union([PERS_R, SECT_R]).buffer(0)
-os.makedirs(OUTD, exist_ok=True)
+OUTD = os.path.join(OUTD, NAME); os.makedirs(OUTD, exist_ok=True)     # one tidy folder per alternative
 TOP = BODY.bounds[3]; SH = TOP
 f = lambda c: (c[0], TOP - c[1])
 ring = lambda r: 'M' + 'L'.join('%.3f %.3f' % f(c) for c in r.coords) + 'Z'
@@ -144,7 +144,7 @@ svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="%.1fmm" height="%.1fmm" v
        '<g id="MARKS" fill="none" stroke="#0000FF" stroke-width="0.1">' + pl(MARKS) + '</g>',
        '<g id="GUIDE" fill="none" stroke="#000000" stroke-width="0.1">' + pl([LineString(q.exterior.coords) for q in polys(RED)]) + '</g>',
        '</svg>']
-open(os.path.join(OUTD, 'cut_%s.svg' % NAME), 'w').write('\n'.join(svg))
+open(os.path.join(OUTD, 'laser_panel.svg'), 'w').write('\n'.join(svg))
 try:                                                                  # the same laser file as DXF (mm, y up): layers CUT, MARKS, GUIDE
     import ezdxf
     doc = ezdxf.new('R2010', units=4); msp = doc.modelspace()
@@ -153,7 +153,7 @@ try:                                                                  # the same
         for r in [q.exterior] + list(q.interiors): msp.add_lwpolyline(list(r.coords)[:-1], close=True, dxfattribs={'layer': 'CUT'})
     for l in MARKS: msp.add_lwpolyline(list(l.coords), dxfattribs={'layer': 'MARKS'})
     for q in polys(RED): msp.add_lwpolyline(list(q.exterior.coords)[:-1], close=True, dxfattribs={'layer': 'GUIDE'})
-    doc.saveas(os.path.join(OUTD, 'cut_%s.dxf' % NAME))
+    doc.saveas(os.path.join(OUTD, 'laser_panel.dxf'))
 except ImportError:
     print('ezdxf not installed: no DXF written')
 
@@ -175,11 +175,21 @@ def stl(path, g):
             a, b, c = np.array(a), np.array(b), np.array(c); n = np.cross(b - a, c - a); l = np.linalg.norm(n) or 1
             fh.write(struct.pack('<12fH', *(n / l), *a, *b, *c, 0))
     return len(T)
-nT = stl(os.path.join(OUTD, 'red_%s.stl' % NAME), RED)
-stl(os.path.join(OUTD, 'red_%s_left.stl' % NAME), RED.intersection(box(-1, -1, PW / 2, 1e3)))
-stl(os.path.join(OUTD, 'red_%s_right.stl' % NAME), RED.intersection(box(PW / 2, -1, PW + 1, 1e3)))
-stl(os.path.join(OUTD, 'red_%s_section.stl' % NAME), SECT_R)                     # the section alone: one piece
-stl(os.path.join(OUTD, 'red_%s_perspective.stl' % NAME), PERS_R)
+BED = E('BED', 256)                                                 # Bambu Lab A1: 256 x 256 mm
+def split_x(g):
+    """where to cut a 480 mm print in two so both halves fit the bed: the place in the middle band crossing the least material"""
+    lo, hi = PW - BED + 4, BED - 4
+    xs = np.arange(lo, hi, 0.25)
+    return min(xs, key=lambda x: (round(g.intersection(box(x - 0.3, -1, x + 0.3, 1e3)).area, 2), abs(x - PW / 2)))
+XS, XP = split_x(SECT_R), split_x(PERS_R)
+nT = stl(os.path.join(OUTD, 'print_section_part1.stl'), SECT_R.intersection(box(-1, -1, XS, 1e3)))
+nT += stl(os.path.join(OUTD, 'print_section_part2.stl'), SECT_R.intersection(box(XS, -1, PW + 1, 1e3)))
+nT += stl(os.path.join(OUTD, 'print_perspective_part1.stl'), PERS_R.intersection(box(-1, -1, XP, 1e3)))
+nT += stl(os.path.join(OUTD, 'print_perspective_part2.stl'), PERS_R.intersection(box(XP, -1, PW + 1, 1e3)))
+for f_ in os.listdir(OUTD):                                         # each half must fit the bed
+    if f_.endswith('.stl'):
+        d_ = np.frombuffer(open(os.path.join(OUTD, f_), 'rb').read()[84:], dtype=np.dtype([('n', '<3f4'), ('v', '<9f4'), ('a', '<u2')]))['v'].reshape(-1, 3)
+        ext = d_.max(0) - d_.min(0); assert ext[0] <= BED and ext[1] <= BED, (f_, ext)
 
 K = float(os.environ.get('PREVIEW_K', 4))
 im = Image.new('RGB', (int(PW * K) + 40, int(SH * K) + 40), (250, 250, 248))
@@ -196,6 +206,6 @@ d = ImageDraw.Draw(im)
 for q in polys(PIECE):
     d.line([P(c) for c in q.exterior.coords], fill=(120, 140, 150), width=1)
 fill(RED, (153, 43, 42), None)
-im.save(os.path.join(OUTD, 'preview_%s.png' % NAME))
-print('%s: piece %.0f x %.1f mm (panel %.0f, section up to %.1f mm above it) · section: one piece, %d windows, %d loose bits left out · perspective: %d pieces · %d triangles'
-      % (NAME, PW, TOP, PH, TOP - PH, NWIN, LOOSE, len(polys(PERS_R)), nT))
+im.save(os.path.join(OUTD, 'preview.png'))
+print('%s: split section at %.1f, perspective at %.1f mm · piece %.0f x %.1f mm (panel %.0f, section up to %.1f mm above it) · section: one piece, %d windows, %d loose bits left out · perspective: %d pieces · %d triangles'
+      % (NAME, XS, XP, PW, TOP, PH, TOP - PH, NWIN, LOOSE, len(polys(PERS_R)), nT))
