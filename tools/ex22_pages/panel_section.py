@@ -20,8 +20,8 @@ on the panel by the light engraved guide (group GUIDE; leave it off if not wante
 Usage: python3 tools/ex22_pages/panel_section.py data/ex22/frame_NW.json <panel_<name>.svg> <sol.json> <occluders.json> <out> <name>
   env MODEL · PANEL_X0 441040 · PANEL_X1 442240 · SECT_Y 4110205 · SCALE 2500 · VEXAG 1.5 · DEPTH 60 · TREE_DEPTH 35
       PRINT_T 0.6 · RED_W 0.5 · WIN_W 0.8 · WIN_H 0.9 (mm)
-Writes one folder <out>/<name>/: laser_panel.dxf and .svg (CUT red, MARKS blue, GUIDE black), print_section_part1/2.stl and
-print_perspective_part1/2.stl (each half fits a 256 mm bed — BED — cut where the least material crosses), preview.png. Not part of the site or of the tests."""
+Writes one folder <out>/<name>/: laser_panel.dxf and .svg (CUT red, MARKS blue, GUIDE black), print_section_part1/2.stl (each half fits a 256 mm bed — BED — cut where the least material crosses), print_perspective.stl
+(one print; turned on the bed when it would not fit straight), preview.png. Not part of the site or of the tests."""
 import os, sys, re, json, struct
 import numpy as np
 import shapely
@@ -181,11 +181,18 @@ def split_x(g):
     lo, hi = PW - BED + 4, BED - 4
     xs = np.arange(lo, hi, 0.25)
     return min(xs, key=lambda x: (round(g.intersection(box(x - 0.3, -1, x + 0.3, 1e3)).area, 2), abs(x - PW / 2)))
-XS, XP = split_x(SECT_R), split_x(PERS_R)
+XS = split_x(SECT_R)
 nT = stl(os.path.join(OUTD, 'print_section_part1.stl'), SECT_R.intersection(box(-1, -1, XS, 1e3)))
 nT += stl(os.path.join(OUTD, 'print_section_part2.stl'), SECT_R.intersection(box(XS, -1, PW + 1, 1e3)))
-nT += stl(os.path.join(OUTD, 'print_perspective_part1.stl'), PERS_R.intersection(box(-1, -1, XP, 1e3)))
-nT += stl(os.path.join(OUTD, 'print_perspective_part2.stl'), PERS_R.intersection(box(XP, -1, PW + 1, 1e3)))
+# the perspective in ONE print (owner, 7 Dec 2026): it fits the bed as it is, or turned until it does
+from shapely import affinity
+PR, ROT = PERS_R, 0.0
+if max(PR.bounds[2] - PR.bounds[0], PR.bounds[3] - PR.bounds[1]) > BED - 2:
+    def _ext(a): b_ = affinity.rotate(PERS_R, a, origin='centroid').bounds; return max(b_[2] - b_[0], b_[3] - b_[1])
+    _ok = [a for a in np.arange(0.5, 90, 0.5) if _ext(a) <= BED - 4]          # the smallest turn that fits
+    ROT = float(_ok[0] if _ok else min(np.arange(0, 90, 0.5), key=_ext)); PR = affinity.rotate(PERS_R, ROT, origin='centroid')
+PR = affinity.translate(PR, -PR.bounds[0], -PR.bounds[1])
+nT += stl(os.path.join(OUTD, 'print_perspective.stl'), PR)
 for f_ in os.listdir(OUTD):                                         # each half must fit the bed
     if f_.endswith('.stl'):
         d_ = np.frombuffer(open(os.path.join(OUTD, f_), 'rb').read()[84:], dtype=np.dtype([('n', '<3f4'), ('v', '<9f4'), ('a', '<u2')]))['v'].reshape(-1, 3)
@@ -207,5 +214,5 @@ for q in polys(PIECE):
     d.line([P(c) for c in q.exterior.coords], fill=(120, 140, 150), width=1)
 fill(RED, (153, 43, 42), None)
 im.save(os.path.join(OUTD, 'preview.png'))
-print('%s: split section at %.1f, perspective at %.1f mm · piece %.0f x %.1f mm (panel %.0f, section up to %.1f mm above it) · section: one piece, %d windows, %d loose bits left out · perspective: %d pieces · %d triangles'
-      % (NAME, XS, XP, PW, TOP, PH, TOP - PH, NWIN, LOOSE, len(polys(PERS_R)), nT))
+print('%s: section split at %.1f mm, perspective one print turned %.1f° · piece %.0f x %.1f mm (panel %.0f, section up to %.1f mm above it) · section: one piece, %d windows, %d loose bits left out · perspective: %d pieces · %d triangles'
+      % (NAME, XS, ROT, PW, TOP, PH, TOP - PH, NWIN, LOOSE, len(polys(PERS_R)), nT))
