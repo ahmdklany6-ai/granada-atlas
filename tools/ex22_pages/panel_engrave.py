@@ -133,6 +133,12 @@ for f in FLAT:
     elif f[0] == 'tree':
         (x, y), r, h = f[1], f[2], f[3]
         g = unary_union([LineString([proj((x, y, SLAB)), proj((x, y, h - r))]), Point(proj((x, y, h - r * 0.8))).buffer(max(0.4, r * 0.8 * (PY - EYE[1]) / max(1, y - EYE[1])), 8).exterior])
+        if CLEAR:                                                           # owner, 7 Dec 2026: a wider crown — a round-topped canopy on a short trunk
+            from shapely import affinity as _af
+            k_ = (PY - EYE[1]) / max(1, y - EYE[1]); rx, ry = max(0.75, r * 1.5 * k_), max(0.6, r * 1.15 * k_)
+            cz = proj((x, y, h - r * 0.75)); base_ = proj((x, y, SLAB)); top_ = (cz[0], cz[1] - ry)
+            crown = _af.scale(Point(cz).buffer(1.0, 16), rx, ry, origin=cz)
+            g = unary_union([LineString([base_, top_]).difference(crown), crown.exterior])
     else:
         (x, y), h = f[1], f[3]; g = LineString([proj((x, y, SLAB)), proj((x, y, h))])
     if f[0] != 'ring' and f[1] is not None and (f[0] in ('tree', 'post') and f[1][1] <= PY + 1): continue
