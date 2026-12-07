@@ -11,6 +11,8 @@ Modes (argv[1]):
             the base in the middle. Figures from the research reports (<G>/reports/A_, B1_, B2_), each from the plan's own text.
   growth    planned growth: developable land (not developed / with its plan approved) and urban land still to complete, from the
             Diputación de Granada's planning IDE (idegranada.dipgra.es, URBANISMO, CLASIFICACION_DEL_SUELO layers 6 and 7).
+  zoning    (owner, 7 Dec 2026) the towns' plans as the municipalities draw them, zoomed on the base (FRAME): land class, global use of the
+            sectors, general systems; Diputación IDE layers ESTRUCTURA_GENERAL_3, CLASIFICACION_DEL_SUELO_5/6/7, SUELO_INDUSTRIAL_9.
   base      what binds the base itself: the aeronautical easements (RD 118/2019) as the height still allowed above the ground
             (data/ex21/allowed_height.png, the atlas's own calculation — approximate, 25 m grid), the POTAUG zone and its rules.
 Data: <G>/src/07_transport/osm/c1_transport_airbase_osm.geojson and <G>/src/05_alhendin/osm/base_ring_osm_2026-11-30.geojson
@@ -361,13 +363,74 @@ if MODE == 'synthesis':   # everything at once, one symbol per category, numbere
            ('light', '04 Environment: Vega protected for its productive value (POTAUG 1999, approximate)'),
            ('base5', '05 Air base: POTAUG zona de ordenación concertada (dismantle → one Plan Especial); height limits; no relocation plan')]
     SRC = 'Plan: OSM, IGN MDT25 & PNOA · Diputación de Granada IDE · POTAUG 1999 · Junta de Andalucía · OSM (ODbL) · research Nov 2026'
+if MODE == 'zoning':   # (owner, 7 Dec 2026) the towns' plans as the municipalities draw them, zoomed on the base: land class + global use
+    from shapely.geometry import Polygon as _PZ, box as _bz
+    VIEW = _bz(FX0, FY0, FX1, FY1).buffer(200)
+    def L_(n, five=True): return [(g.buffer(0), pr) for g, pr in gj(os.path.join(DG, n + '.geojson')) if (not five or str(pr.get('codigo_ine')) in FIVE) and g.intersects(VIEW)]
+    def zf(geoms, col, a=170, out=None, ow=3, hat=None):
+        msk = Image.new('L', (W, H), 0); md = ImageDraw.Draw(msk)
+        for g in geoms:
+            for q in _polys(g.intersection(VIEW)):
+                md.polygon([px(x, y) for x, y in q.exterior.coords], fill=255)
+                for h_ in q.interiors: md.polygon([px(x, y) for x, y in h_.coords], fill=0)
+        lay = Image.new('RGBA', (W, H), col + (a,))
+        if hat:
+            ld = ImageDraw.Draw(lay)
+            for xx in range(-H, W, int(15 * k)): ld.line([(xx, H), (xx + H, 0)], fill=hat + (255,), width=max(1, int(3 * k)))
+        lay.putalpha(Image.fromarray(np.minimum(np.asarray(lay)[..., 3], np.asarray(msk)).astype(np.uint8)))
+        im.paste(lay, (0, 0), lay)
+        if out:
+            dd = ImageDraw.Draw(im)
+            for g in geoms:
+                for q in _polys(g.intersection(VIEW)): dd.line([px(x, y) for x, y in q.exterior.coords], fill=out, width=max(1, int(ow * k)), joint='curve')
+    # colours after the usual convention of the Andalusian plan sheets (urban / developable / rural; residential, industrial, tertiary;
+    # open space green, facilities blue)
+    ZC = {'urb': (240, 200, 186), 'uzb': (248, 226, 150), 'nu': (226, 234, 204), 'res': (222, 120, 104), 'ind': (168, 132, 196),
+          'ter': (214, 150, 80), 'el': (120, 176, 96), 'eq': (96, 140, 200), 'inf': (170, 170, 170)}
+    EST = L_('ESTRUCTURA_GENERAL_3', False)
+    for cls_, kk in (('2', 'nu'), ('1', 'urb'), ('3', 'uzb')):
+        zf([g for g, pr in EST if str(pr.get('ELEM_IDENT')) == cls_] if on(kk) else [], ZC[kk], 150)
+    USE = {'1': 'ind', '2': 'res', '3': 'ter'}            # UGL_SG, global use, read from the sector names (Ind-01, SI-1 industrial; S.Ub, PP residential)
+    SEC = L_('CLASIFICACION_DEL_SUELO_7') + L_('CLASIFICACION_DEL_SUELO_6')
+    for u, kk in USE.items():
+        gs = [(g, pr) for g, pr in SEC if str(pr.get('UGL_SG')) == u]
+        zf([g for g, pr in gs if 'SIN DESARROLLAR' not in str(pr.get('SIT_PLAN', '')).upper()] if on(kk) else [], ZC[kk], 190, INK, 2)
+        zf([g for g, pr in gs if 'SIN DESARROLLAR' in str(pr.get('SIT_PLAN', '')).upper()] if on(kk + 'h') else [], ZC[kk], 110, INK, 2, hat=ZC[kk])
+    zf([g for g, pr in L_('SUELO_INDUSTRIAL_9')] if on('ind') else [], ZC['ind'], 150, INK, 2)
+    SGs = L_('CLASIFICACION_DEL_SUELO_5')
+    for u, kk in (('4', 'el'), ('5', 'eq'), ('6', 'inf')): zf([g for g, pr in SGs if str(pr.get('UGL_SG')) == u] if on(kk) else [], ZC[kk], 215, INK, 1.5)
+    bp = _PZ([T.transform(*q_[:2]) for q_ in BASE])
+    zf([bp], (214, 212, 206), 235); fence(BASE)
+    lab(BCX, BCY, 'ARMILLA AIR BASE', 34, (90, 90, 90), 'b', 'mm', sp=0.25)
+    lab(BCX, BCY + 46 * k, 'Defence land, outside the towns\' plans', 24, (90, 90, 90), 'r', 'mm')
+    placed = []
+    for g, pr in sorted(SEC + [(g, pr) for g, pr in SGs if str(pr.get('NOMBRE') or '').startswith('SG')], key=lambda z: -z[0].area):
+        nm = str(pr.get('NOMBRE') or '').strip()
+        gi = g.intersection(_bz(FX0, FY0, FX1, FY1))
+        if not nm or nm == 'None' or gi.area < 9000 or ONLY: continue
+        c_ = gi.representative_point(); x, y = px(c_.x, c_.y)
+        if any(abs(x - a) < 110 * k and abs(y - b) < 34 * k for a, b in placed): continue
+        placed.append((x, y)); lab(x, y, nm, 20, INK, 'b', 'mm', halo=6, sp=0.02)
+    key = [(ZC['urb'], 'Suelo urbano · urban land'), (ZC['uzb'], 'Suelo urbanizable · land the plans open for building'),
+           (ZC['nu'], 'Suelo no urbanizable · rural land, not to be built'),
+           (ZC['res'], 'Sector / unit, residential use'), (ZC['ind'], 'Sector / estate, industrial use'), (ZC['ter'], 'Sector, tertiary use (Campus de la Salud)'),
+           ('zh', 'Hatched: sector not yet developed ("sin desarrollar")'),
+           (ZC['el'], 'Sistema general de espacios libres · parks'), (ZC['eq'], 'Sistema general de equipamientos · facilities'),
+           (ZC['inf'], 'Sistema general de infraestructuras'), ('fence', 'Armilla air base: the fence'),
+           ('', 'Plans in force: Las Gabias NNSS 2001/2009 · Alhendín PGOU 2005 ·'), ('', 'Churriana PGOU 2013 · Armilla, Ogíjares PGOU (new PGOM in progress).'),
+           ('', 'Uses read from the Diputación data (UGL_SG); the plans\' own sheets'), ('', 'are the legal reference.')]
+    SRC = 'Plan: OSM, IGN MDT25 & PNOA · planning: Diputación de Granada IDE, URBANISMO (Estructura general, Clasificación del suelo, Suelo industrial; 30 Nov 2026)'
 if ONLY:   # the key: only the shown item
     if ONLY.startswith('h_'): key = [('cls', [e for e in key[0][1] if 'h_' + ('above' if e[1] == 'none' else e[1].replace('–', '-').replace(' m', '')) == ONLY])] + key[1:3]
     elif ONLY == 'towns': key = [key[-1]]
     else: key = [e for e in key if e[0] == ONLY]
 # ---- the key, bottom left, no box (small, as on the other 16:9 slides)
 f_k = fnt('r', 30 * k); x0 = 70 * k; y = H - 70 * k - 52 * k * len(key)
-if MODE in ('growth', 'economy', 'environment', 'synthesis'): y = 0.56 * H                   # the key on empty land west of Las Gabias, clear of the sectors
+if MODE in ('growth', 'economy', 'environment', 'synthesis'): y = 0.56 * H
+if MODE == 'zoning':                                                                  # bottom left, on a white panel so the towns' land stays readable
+    y = H - 90 * k - 52 * k * len(key)
+    _pn = Image.new('RGBA', im.size, (0, 0, 0, 0)); ImageDraw.Draw(_pn).rectangle([40 * k, y - 20 * k, 40 * k + 1020 * k, H - 70 * k], fill=(255, 255, 255, 228))
+    im.paste(_pn, (0, 0), _pn); d = ImageDraw.Draw(im)                   # the key on empty land west of Las Gabias, clear of the sectors
 for sym, t in key:
     cy = y + 26 * k; sx = x0
     if sym == 'metro': line([(sx, cy), (sx + 90 * k, cy)], RED, 15 * k, casing=WHITE)
@@ -401,6 +464,12 @@ for sym, t in key:
             d.rectangle([xx, cy - 16 * k, xx + 60 * k, cy + 16 * k], fill=col, outline=(150, 150, 150))
             d.text((xx + 74 * k, cy), tt, font=f_k, fill=INK, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE); xx += 74 * k + d.textlength(tt, font=f_k) + 46 * k
         y += 52 * k; continue
+    elif isinstance(sym, tuple): d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], fill=sym, outline=(110, 110, 110), width=max(1, int(2 * k)))
+    elif sym == 'zh':
+        d.rectangle([sx, cy - 18 * k, sx + 90 * k, cy + 18 * k], fill=WHITE, outline=INK, width=max(1, int(2 * k)))
+        for xx in range(int(sx - 40 * k), int(sx + 90 * k), int(15 * k)):
+            a0, a1 = max(xx, sx), min(xx + 36 * k, sx + 90 * k)
+            if a1 > a0: d.line([(a0, cy + 18 * k - (a0 - xx)), (a1, cy + 18 * k - (a1 - xx))], fill=(120, 120, 120), width=max(1, int(3 * k)))
     elif sym == 'fence': d.line([(sx, cy), (sx + 90 * k, cy)], fill=INK, width=int(7 * k)); line([(sx, cy), (sx + 90 * k, cy)], WHITE, 2.5 * k, dash=(14 * k, 12 * k))
     d.text((sx + (120 * k if sym else 120 * k), cy), t, font=f_k if sym else fnt('r', 26 * k), fill=INK if sym else GREY, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE)
     y += 52 * k
