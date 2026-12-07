@@ -499,8 +499,12 @@ print('buildings %d · footprint m2: %s' % (len(BLD), {k: round(v) for k, v in f
 print('flats floor area %.0f m2 → about %d homes (estimate: × 0.85 ÷ 90 m2) · trees %d' % (gfa_flats, round(homes, -1), len(TREES)))
 if NEWNET and os.environ.get('DUMP_SOL'):                          # the new volumes, streets, walks and trees for the laser panel (panel_engrave.py)
     _pw = unary_union([W(p_) for p_ in PASSAGES]).buffer(0) if PASSAGES else Polygon(); _sol = []
-    for b in BLD:
+    _taken = Polygon()
+    for b in sorted(BLD, key=lambda b: -b['h']):                     # taller first; a lower one that overlaps it loses the overlap (no lines through faces)
         if not b['g'].intersects(dev.buffer(5)): continue
+        _g = b['g'].difference(_taken).buffer(0) if not _taken.is_empty else b['g']; _taken = unary_union([_taken, b['g']]).buffer(0)
+        b = dict(b, g=max(polys(_g), key=lambda q: q.area) if polys(_g) else Polygon())
+        if b['g'].is_empty: continue
         for q in polys(b['g'].difference(_pw) if not _pw.is_empty else b['g']):
             if q.area > 8: _sol.append(dict(r=list(q.exterior.coords), z0=0.0, z1=b['h'], k=b['kind']))
         if not _pw.is_empty and b['h'] > 6:                          # open underneath: the building starts at 4.5 m

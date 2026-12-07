@@ -47,7 +47,7 @@ def prism(ring, z0, z1):
     q = Polygon(cs)
     if not q.is_valid or q.area < 1e-3: return None, []
     if not q.exterior.is_ccw: cs = cs[::-1]
-    faces, edges = [], []
+    faces, edges, sides = [], [], []
     top = [proj((x, y, z1)) for x, y in cs]; faces.append(Polygon(top)); edges.append(LineString(top))
     for (ax_, ay_), (bx, by) in zip(cs, cs[1:]):
         nx, ny = by - ay_, -(bx - ax_)                                      # outward normal of a ccw ring
@@ -55,15 +55,29 @@ def prism(ring, z0, z1):
         if nx * mxp + ny * myp < 0:                                        # faces the eye
             quad = [proj((ax_, ay_, z0)), proj((bx, by, z0)), proj((bx, by, z1)), proj((ax_, ay_, z1))]
             faces.append(Polygon(quad)); edges += [LineString([quad[0], quad[1]]), LineString([quad[0], quad[3]]), LineString([quad[1], quad[2]])]
+            sides.append((math.hypot(mxp, myp), Polygon(quad).buffer(0), edges[-3:]))
+    if os.environ.get('CLEAR') and len(sides) > 1:                        # an L, U or courtyard block hides its own far walls
+        occ_ = faces[0].buffer(0).buffer(-0.02); edges = [edges[0]]
+        for dd, fq, fe in sorted(sides, key=lambda t: t[0]):
+            for e in fe:
+                v = e.difference(occ_) if not occ_.is_empty else e
+                if not v.is_empty: edges.append(v)
+            occ_ = unary_union([occ_, fq.buffer(-0.02)])
     sil = unary_union([f.buffer(0) for f in faces if f.is_valid or f.buffer(0).is_valid]).buffer(0)
     return sil, edges
 
 # volumes: the new ones (engraved) and the existing buildings of the printed base (occluders only)
 items = []
+CLIPM = bool(os.environ.get('CLEAR'))      # CLEAR also cuts the new volumes at the model's edge (owner, 7 Dec 2026)
 FLAT = []                                   # ground drawings (fields, squares, tracks, trees, posts): engraved, hidden behind volumes
 for s in json.load(open(SOL)):
     if 'r' in s and 'tree' not in s:
-        if not MODEL_BOX.contains(Polygon(s['r']).centroid): continue
+        if not MODEL_BOX.contains(Polygon(s['r']).centroid) and not (CLIPM and MODEL_BOX.intersects(Polygon(s['r']))): continue
+        if CLIPM:                                                           # cut at the model's edge: nothing drawn beyond the printed base
+            _c = Polygon(s['r']).buffer(0).intersection(MODEL_BOX.buffer(-0.5))
+            _c = max((q for q in getattr(_c, 'geoms', [_c]) if q.geom_type == 'Polygon'), key=lambda q: q.area, default=None)
+            if _c is None or _c.area < 4: continue
+            s = dict(s, r=list(_c.exterior.coords))
         r = [mm(x, y) for x, y in s['r']]
         if s.get('flat'): FLAT.append(('ring', r, SLAB))
         else: items.append(dict(r=r, z0=SLAB + s.get('z0', 0) * 1000 / SCALE * VEX, z1=hz(s['z1']), new=True, k=s.get('k')))
@@ -88,6 +102,7 @@ for g, hh in OCC:
 items = [it for it in items if min(c[1] for c in it['r']) > PY + 1]          # only what stands behind the panel
 for it in items:
     c = np.mean(np.array(it['r']), 0); it['d'] = math.hypot(c[0] - EYE[0], c[1] - EYE[1])
+    if os.environ.get('CLEAR'): it['d'] = Polygon(it['r']).buffer(0).distance(Point(EYE[0], EYE[1]))   # nearest point: a long building behind a short one stays behind
 items.sort(key=lambda it: it['d'])                                        # near first
 
 occ_list, ENG, GREY = [], [], []
@@ -154,7 +169,7 @@ svg.append('<g id="MARKS" fill="none" stroke="#0000FF" stroke-width="0.1">' + ''
 svg.append('</svg>')
 open(os.path.join(OUTD, 'panel_%s.svg' % NAME), 'w').write('\n'.join(svg))
 # ---- preview: what the eye sees (grey: the printed base's buildings; red: the engraving)
-K = 6; im = Image.new('RGB', (int(PW * K), int((PHT + TAB_H) * K)), (250, 250, 248)); d = ImageDraw.Draw(im)
+K = float(os.environ.get('PREVIEW_K', 6)); im = Image.new('RGB', (int(PW * K), int((PHT + TAB_H) * K)), (250, 250, 248)); d = ImageDraw.Draw(im)
 P = lambda c: (c[0] * K, (PHT - c[1]) * K)
 d.polygon([P(proj((x, y, SLAB))) for x, y in [(0, PY + 1), (Wmm, PY + 1), (Wmm, Hmm), (0, Hmm)]], fill=(238, 236, 230))
 _bi = D['base'].intersection(D['FR'])
