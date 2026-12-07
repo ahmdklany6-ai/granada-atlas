@@ -42,9 +42,41 @@ D = wd.load(FRAME)
 old = [(list(q.exterior.coords), 0.0, (b.get('lv') or 1) * 3.0) for g, b in D['blds'] for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon']
 old += [(o['r'], 0.0, o['z1']) for o in json.load(open(OCCF))]
 new = [(s['r'], s.get('z0', 0.0), s['z1']) for s in json.load(open(SOL)) if 'r' in s and 'tree' not in s and not s.get('flat')]
+DEPTH = float(os.environ.get('DEPTH', 60)); TDEP = float(os.environ.get('TREE_DEPTH', 35))
+BAND = box(X0, SY, X1, SY + DEPTH)
+def elev(rings):
+    """what stands up to DEPTH m behind the line (north), seen from the south: its outline in elevation"""
+    out = []
+    for r, z0, z1 in rings:
+        p = Polygon(r).buffer(0)
+        if p.is_empty or not p.intersects(BAND): continue
+        for q in getattr(p.intersection(BAND), 'geoms', [p.intersection(BAND)]):
+            if q.geom_type == 'Polygon' and q.area > 2:
+                b = q.bounds; out.append(box(mmx(b[0]), hz(z0) if z0 > 0.1 else SLAB - 0.01, mmx(b[2]), hz(z1)))
+    return out
+def tree(x, h, r):
+    """a tree in elevation: a thin trunk under a lobed crown"""
+    from shapely.geometry import Point
+    rc = max(0.9, r * 1000 / SCALE * 1.35); zt = max(hz(h), SLAB + 2.2 * rc + 1.2); zc = zt - rc * 0.95
+    lobes = [(-0.45, 0, 0.62), (0.45, 0, 0.62), (0, 0.38, 0.6), (-0.25, -0.3, 0.5), (0.27, -0.28, 0.5)]
+    crown = unary_union([Point(x + dx * rc, zc + dz * rc).buffer(rr * rc, 12) for dx, dz, rr in lobes])
+    return unary_union([crown, box(x - 0.32, SLAB - 0.01, x + 0.32, zc)])
 P_old = unary_union([box(0, 0, W, SLAB)] + cut(old)).buffer(0)
 P_new = unary_union(cut(new)).buffer(0)
 P_old = P_old.difference(P_new.buffer(0.01)).buffer(0)     # where a new building stands, the plate shows the new one
+TREES = [t for t in json.load(open(SOL)) if 'tree' in t and SY <= t['tree'][1] <= SY + TDEP and X0 + 5 < t['tree'][0] < X1 - 5]
+P_tree = unary_union([tree(mmx(t['tree'][0]), t['h'], t['r']) for t in TREES]).buffer(0) if TREES else Polygon()
+P_tree = P_tree.difference(unary_union([P_old, P_new]).buffer(0.2)).buffer(0)
+E_new = unary_union(elev(new)).buffer(0)
+E_old = unary_union(elev(old)).buffer(0)
+E_new = E_new.difference(unary_union([P_old, P_new, P_tree]).buffer(0.01)).buffer(0)
+E_old = E_old.difference(unary_union([P_old, P_new, P_tree, E_new]).buffer(0.01)).buffer(0)
+# floor lines on the new buildings: grooves 0.35 mm high in their proud front, one every floor (3 m)
+FLH = 3.0 * 1000 / SCALE * VEX; GROOVE = []
+if not P_new.is_empty:
+    zz = SLAB + FLH
+    while zz < P_new.bounds[3] - 0.5: GROOVE.append(box(-1, zz - 0.175, W + 1, zz + 0.175)); zz += FLH
+P_new_front = P_new.difference(unary_union(GROOVE)).buffer(0) if GROOVE else P_new
 
 def polys(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 0.01]
 def plate(q, y0, y1):
@@ -63,21 +95,24 @@ def plate(q, y0, y1):
 
 yl = (SY - Y0) * 1000 / SCALE                                     # the line, in model mm: the plate is centred on it
 T = []
-for q in polys(P_old): T += plate(q, yl - THICK / 2, yl + THICK / 2)
-for q in polys(P_new): T += plate(q, yl - THICK / 2 - PROUD, yl + THICK / 2)
+for q in polys(P_old): T += plate(q, yl - THICK / 2, yl + THICK / 2)                  # the cut: slab and existing buildings
+for q in polys(P_new): T += plate(q, yl - THICK / 2, yl + THICK / 2)                  # the cut: new buildings…
+for q in polys(P_new_front): T += plate(q, yl - THICK / 2 - PROUD, yl - THICK / 2 + 0.01)   # …1 mm proud, with floor lines
+for q in polys(P_tree): T += plate(q, yl - THICK / 2, yl + THICK / 2)                 # trees just behind the line
+for q in polys(unary_union([E_old, E_new])): T += plate(q, yl, yl + THICK / 2)        # what stands behind: 1 mm back from the cut
 os.makedirs(OUTD, exist_ok=True)
 with open(os.path.join(OUTD, 'section_%s.stl' % NAME), 'wb') as f:
     f.write(('granada-atlas section plate %s' % NAME).encode().ljust(80, b' ')); f.write(struct.pack('<I', len(T)))
     for a, b, c in T:
         a, b, c = np.array(a), np.array(b), np.array(c); n = np.cross(b - a, c - a); l = np.linalg.norm(n) or 1
         f.write(struct.pack('<12fH', *(n / l), *a, *b, *c, 0))
-zmax = max(P_old.bounds[3], P_new.bounds[3] if not P_new.is_empty else 0)
+zmax = max(g.bounds[3] for g in (P_old, P_new, P_tree, E_old, E_new) if not g.is_empty)
 K = 6; im = Image.new('RGB', (int(W * K) + 40, int((zmax + 6) * K) + 40), (250, 250, 248)); d = ImageDraw.Draw(im)
 P = lambda c: (20 + c[0] * K, 20 + (zmax + 6 - c[1]) * K)
-for g, col in ((P_old, (190, 190, 185)), (P_new, (153, 43, 42))):
+for g, col in ((E_old, (222, 222, 218)), (E_new, (214, 160, 156)), (P_old, (190, 190, 185)), (P_tree, (120, 130, 110)), (P_new, (120, 30, 30)), (P_new_front, (153, 43, 42))):
     for q in polys(g):
         d.polygon([P(c) for c in q.exterior.coords], fill=col)
         for h in q.interiors: d.polygon([P(c) for c in h.coords], fill=(250, 250, 248))
 im.save(os.path.join(OUTD, 'section_%s.png' % NAME))
-print('section %s: %.0f x %.1f mm (plate %.0f mm thick, new buildings %.0f mm proud) at northing %.0f · %d triangles · new %.0f mm2'
-      % (NAME, W, zmax, THICK, PROUD, SY, len(T), P_new.area))
+print('section %s: %.0f x %.1f mm (plate %.0f mm thick, new buildings %.0f mm proud) at northing %.0f · %d triangles · new %.0f mm2 · %d trees'
+      % (NAME, W, zmax, THICK, PROUD, SY, len(T), P_new.area, len(TREES)))
