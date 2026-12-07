@@ -568,11 +568,25 @@ def nn_moshav():
     farm_st = sorted([(l, w) for l, w, cw, k_ in STREETS_L if ns(l) and l.intersection(farm.buffer(w / 2 + 8)).length > 120], key=lambda a: W(a[0]).centroid.x)
     # west to east: the houses stand on the inner farm streets (as the owner drew), the fields run east to the road along the base
     farm_st = farm_st[:-1] if len(farm_st) > 1 else farm_st      # (owner, 7 Dec) no houses on the road along the base: the fields run up to it
+    TURN = 20.0                                                   # (owner, 7 Dec) no fan of strips where a street bends: past this turn
+    bends = []                                                    # from the street's main direction the land stays field, no houses
     for l, w in farm_st:
+        sg = list(zip(l.coords[:-1], l.coords[1:]))
+        ln_ = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in sg]
+        an_ = [math.atan2(b[1] - a[1], b[0] - a[0]) for a, b in sg]
+        o_ = np.argsort(an_); cw_ = np.cumsum(np.array(ln_)[o_])  # the main direction: the length-weighted median of its pieces
+        am = an_[o_[int(np.searchsorted(cw_, cw_[-1] / 2))]]
+        t0x, t0y = math.cos(am), math.sin(am)
+        bend = [LineString([l.interpolate(float(t)), l.interpolate(float(t + SW))]) for t in np.arange(0, l.length - SW, SW)]
+        bend = [b_ for b_ in bend if abs(math.degrees(math.atan2((b_.coords[1][1] - b_.coords[0][1]) * t0x - (b_.coords[1][0] - b_.coords[0][0]) * t0y,
+                                                                 (b_.coords[1][0] - b_.coords[0][0]) * t0x + (b_.coords[1][1] - b_.coords[0][1]) * t0y))) > TURN]
+        if bend: bends.append((unary_union(bend), w, t0x, t0y, l))
         for side in (1, -1):
             for t in np.arange(0, l.length - SW, SW):
                 p0, p1 = l.interpolate(float(t)), l.interpolate(float(t + SW))
-                dx, dy = p1.x - p0.x, p1.y - p0.y; L_ = math.hypot(dx, dy) or 1; tx, ty = dx / L_, dy / L_; nx, ny = -ty * side, tx * side
+                dx, dy = p1.x - p0.x, p1.y - p0.y; L_ = math.hypot(dx, dy) or 1
+                if abs(math.degrees(math.atan2((dy * t0x - dx * t0y) / L_, (dx * t0x + dy * t0y) / L_))) > TURN: continue
+                tx, ty = t0x, t0y; nx, ny = -ty * side, tx * side   # every strip square to the street's main direction: parallel, never a fan
                 a0 = w / 2 + 1.0
                 Q = lambda d, q_: (q_.x + nx * d, q_.y + ny * d)
                 strip = Polygon([Q(a0, p0), Q(a0, p1), Q(a0 + D, p1), Q(a0 + D, p0)]).intersection(farm).difference(taken)
@@ -608,6 +622,25 @@ def nn_moshav():
                         DETAIL.append((W(G.exterior), (150, 160, 168), 1))
                 DETAIL.append((W(strip.exterior), (120, 112, 84), 2))                 # the parcel line
                 DETAIL.append((W(LineString([Q(a0 + LOT, p0), Q(a0 + LOT, p1)]).intersection(strip)), (150, 140, 104), 1))   # lot | field
+    # where a street bends: the land left there is cut in field strips parallel to the others (no houses; fields of the farms nearby)
+    nb = 0
+    for bz, w, t0x, t0y, l in bends:
+        near = bz.buffer(w / 2 + 6)
+        for pc in polys(farm.difference(taken.buffer(0.5))):
+            if pc.area < 1500 or not pc.intersects(near): continue
+            s_ = [x * t0x + y * t0y for x, y in pc.exterior.coords]; ref = l.coords[0][0] * t0x + l.coords[0][1] * t0y
+            for a_ in np.arange(ref + SW * math.floor((min(s_) - ref) / SW), max(s_), SW):
+                band = Polygon([(t0x * a_ - t0y * -5e3, t0y * a_ + t0x * -5e3), (t0x * (a_ + SW) - t0y * -5e3, t0y * (a_ + SW) + t0x * -5e3),
+                                (t0x * (a_ + SW) - t0y * 5e3, t0y * (a_ + SW) + t0x * 5e3), (t0x * a_ - t0y * 5e3, t0y * a_ + t0x * 5e3)])
+                for fd in polys(pc.intersection(band)):
+                    if fd.area < 120: continue
+                    nb += 1; taken = taken.union(fd)
+                    ground(fd.buffer(-0.8), ALLOT_COLS[(k + nb) % 5], 0.5)
+                    for o in np.arange(a_ + 4, a_ + SW - 3, 4.0):
+                        fl_ = LineString([(t0x * o - t0y * -5e3, t0y * o + t0x * -5e3), (t0x * o - t0y * 5e3, t0y * o + t0x * 5e3)]).intersection(fd.buffer(-2))
+                        if not fl_.is_empty: DETAIL.append((W(fl_), (186, 182, 140), 1))
+                    DETAIL.append((W(fd.exterior), (120, 112, 84), 2))
+    print('NEWNET bend fields', nb)
     if got:
         NN_PLOTS['agri'] = [p for p in (q.difference(W(taken).buffer(0.5)) for q in NN_PLOTS['agri']) for p in polys(p) if p.area > 350]
         plots['agri'] = list(NN_PLOTS['agri'])
