@@ -511,8 +511,8 @@ if NEWNET and os.environ.get('DUMP_SOL'):                          # the new vol
         for r_ in [q.exterior] + list(q.interiors): _sol.append(dict(l=list(r_.coords), z=0.0))
     for w in WALKS: _sol.append(dict(l=list(W(w).coords), z=0.0))
     _kept = []
-    for x, y, r, kind in TREES:                                     # one tree in about every 14 m: the panel stays readable
-        if dev.contains(Point(x, y)) and all((x - a) ** 2 + (y - b_) ** 2 > 196 for a, b_ in _kept[-400:]):
+    for x, y, r, kind in TREES:                                     # one tree in about every 22 m: the panel stays readable
+        if dev.contains(Point(x, y)) and all((x - a) ** 2 + (y - b_) ** 2 > 484 for a, b_ in _kept[-400:]):
             _kept.append((x, y)); _sol.append(dict(tree=[x, y], r=r, h=max(5.0, 2.3 * r)))
     json.dump(_sol, open(os.environ['DUMP_SOL'], 'w')); print('dumped', len(_sol), 'for the laser panel'); sys.exit(0)
 

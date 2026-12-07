@@ -105,6 +105,12 @@ for i, it in enumerate(items):
     if len(occ_list) % 40 == 0: occ = unary_union([occ] + occ_list[-40:]).buffer(0)
     else: occ = unary_union([occ, sil]).buffer(0) if it['new'] or it['d'] < 400 else occ
 occ = unary_union([occ] + occ_list).buffer(0) if occ_list else occ
+CLEAR = bool(os.environ.get('CLEAR'))      # owner, 7 Dec 2026: "clearer lines, not running into each other"
+if CLEAR:                                   # shared walls engraved once; no specks; ground drawings keep 0.8 mm clear of the buildings
+    _bl = unary_union([l for g in ENG for l in (g.geoms if hasattr(g, 'geoms') else [g]) if l.geom_type == 'LineString' and l.length > 0.25])
+    ENG = [l for l in (getattr(_bl, 'geoms', [_bl])) if l.length > 0.25]
+    BKEEP = unary_union(ENG).buffer(0.8) if ENG else Polygon(); TKEPT = []
+    FLAT.sort(key=lambda f: 0 if f[0] == 'tree' else 1)                   # trees first, then the lines go round them
 for f in FLAT:
     if f[0] in ('ring', 'line'):
         pts = f[1] + ([f[1][0]] if f[0] == 'ring' else [])
@@ -116,7 +122,14 @@ for f in FLAT:
         (x, y), h = f[1], f[3]; g = LineString([proj((x, y, SLAB)), proj((x, y, h))])
     if f[0] != 'ring' and f[1] is not None and (f[0] in ('tree', 'post') and f[1][1] <= PY + 1): continue
     v = g.difference(occ) if not occ.is_empty else g
-    if not v.is_empty and v.length > 0.05: ENG.append(v)
+    if CLEAR and not v.is_empty:
+        if f[0] == 'tree':                                                  # a tree that would touch a building or another tree is left out
+            if v.intersects(BKEEP) or any(v.distance(t_) < 0.6 for t_ in TKEPT[-60:]): continue
+            TKEPT.append(v)
+        else:
+            v = v.difference(BKEEP)
+            if TKEPT: v = v.difference(unary_union(TKEPT[-300:] if len(TKEPT) < 300 else TKEPT).buffer(0.5))
+    if not v.is_empty and v.length > (0.4 if CLEAR else 0.05): ENG.append(v)
 # the panel: as wide as the model, as high as the drawing needs (+ 15 mm), two tabs into the slot strip
 lines_all = [l for g in ENG for l in (g.geoms if hasattr(g, 'geoms') else [g]) if l.geom_type == 'LineString']
 zmax = max(max(c[1] for c in l.coords) for l in lines_all)
@@ -152,7 +165,7 @@ for _q in (_bi.geoms if hasattr(_bi, 'geoms') else [_bi]):
 for g in GREY[::-1]:
     for q in (g.geoms if hasattr(g, 'geoms') else [g]):
         if q.geom_type == 'Polygon' and not q.is_empty and len(q.exterior.coords) > 2: d.polygon([P(c) for c in q.exterior.coords], fill=(205, 205, 200), outline=(160, 160, 155))
-for l in lines_all: d.line([P(c) for c in l.coords], fill=(153, 43, 42), width=2)
+for l in lines_all: d.line([P(c) for c in l.coords], fill=(153, 43, 42), width=3 if CLEAR else 2)
 d.line([P(c) for c in outline], fill=(255, 0, 0), width=2)
 for x, z in marks: d.line([P((x - 2, z)), P((x + 2, z))], fill=(0, 0, 255), width=2); d.line([P((x, z - 2)), P((x, z + 2))], fill=(0, 0, 255), width=2)
 im.save(os.path.join(OUTD, 'panel_%s_preview.png' % NAME))
