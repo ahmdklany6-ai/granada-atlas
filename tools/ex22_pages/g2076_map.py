@@ -401,19 +401,28 @@ if MODE == 'zoning':   # (owner, 7 Dec 2026) the towns' plans as the municipalit
     for u, kk in (('4', 'el'), ('5', 'eq'), ('6', 'inf')): zf([g for g, pr in SGs if str(pr.get('UGL_SG')) == u] if on(kk) else [], ZC[kk], 215, INK, 1.5)
     bp = _PZ([T.transform(*q_[:2]) for q_ in BASE])
     zf([bp], (214, 212, 206), 235); fence(BASE)
-    if on('muni'):                                   # (owner, 7 Dec) each town's municipal boundary (Diputación, DELIMITACION_MUNICIPAL_2), over the base too
-        for g, pr in L_('DELIMITACION_MUNICIPAL_2', False):
-            for q in _polys(g):
+    # (owner, 7 Dec) each town's municipal boundary in its own colour, its name in the same colour (Diputación, DELIMITACION_MUNICIPAL_2);
+    # every line drawn just inside its own town, so two towns that meet show both colours side by side; other towns in grey
+    MC = {'Las Gabias': (0, 118, 112), 'Churriana de la Vega': (142, 32, 120), 'Armilla': (40, 70, 160), 'Alhendín': (130, 96, 0), 'Ogíjares': (196, 40, 40)}
+    MUN = L_('DELIMITACION_MUNICIPAL_2', False)
+    if on('muni'):
+        for g, pr in sorted(MUN, key=lambda z: z[1].get('Etiqueta') in MC):
+            col = MC.get(pr.get('Etiqueta'), (120, 120, 120))
+            for q in _polys(g.buffer(-14)):
                 pts = [px(x, y) for x, y in q.exterior.coords]
-                d = ImageDraw.Draw(im); d.line(pts, fill=WHITE, width=int(13 * k), joint='curve')
-                line(pts, (60, 60, 60), 6 * k, dash=(26 * k, 12 * k))
-        for g, pr in L_('DELIMITACION_MUNICIPAL_2', False):   # which town each part of the base belongs to
-            sl = g.intersection(bp)
-            if sl.area > 150000 and not ONLY:
-                c_ = sl.representative_point(); x, y = px(c_.x, c_.y); lab(x, y + 90 * k, str(pr.get('Etiqueta', '')).upper(), 22, (70, 70, 70), 'b', 'mm', halo=6, sp=0.12)
+                d = ImageDraw.Draw(im); d.line(pts, fill=WHITE, width=int(12 * k), joint='curve')
+                line(pts, col, (7 if col != (120, 120, 120) else 4) * k, dash=(26 * k, 10 * k))
     _bx, _by = px(442050, 4110330)                    # the base's name in its open north-west part, clear of the town boundaries
     lab(_bx, _by, 'ARMILLA AIR BASE', 34, (90, 90, 90), 'b', 'mm', sp=0.25)
     lab(_bx, _by + 46 * k, 'Defence land, outside the towns\' plans', 24, (90, 90, 90), 'r', 'mm')
+    if on('muni') and not ONLY:
+        for g, pr in MUN:                                                      # the town's part of the base
+            nm = pr.get('Etiqueta'); sl = g.intersection(bp)
+            if nm in MC and sl.area > 40000:
+                c_ = sl.representative_point(); x, y = px(c_.x, c_.y); lab(x, y + (90 * k if sl.area > 150000 else 0), nm.upper(), 22 if sl.area > 150000 else 17, MC[nm], 'b', 'mm', halo=6, sp=0.12)
+        for nm, (tx, ty, an) in {'Las Gabias': (439728, 4109315, 'mm'), 'Churriana de la Vega': (442795, 4111088, 'mm'), 'Armilla': (444577, 4110791, 'mm'),
+                                  'Alhendín': (442756, 4107098, 'mm'), 'Ogíjares': (445880, 4108357, 'mm')}.items():   # where the plan's own names stood
+            x, y = px(tx, ty); lab(x, y, nm.upper(), 40, MC[nm], 'b', an, halo=10, sp=0.12)
     placed = []
     for g, pr in sorted(SEC + [(g, pr) for g, pr in SGs if str(pr.get('NOMBRE') or '').startswith('SG')], key=lambda z: -z[0].area):
         nm = str(pr.get('NOMBRE') or '').strip()
@@ -477,7 +486,8 @@ for sym, t in key:
         for xx in range(int(sx - 40 * k), int(sx + 90 * k), int(15 * k)):
             a0, a1 = max(xx, sx), min(xx + 36 * k, sx + 90 * k)
             if a1 > a0: d.line([(a0, cy + 18 * k - (a0 - xx)), (a1, cy + 18 * k - (a1 - xx))], fill=(120, 120, 120), width=max(1, int(3 * k)))
-    elif sym == 'muni': d.line([(sx, cy), (sx + 90 * k, cy)], fill=WHITE, width=int(13 * k)); line([(sx, cy), (sx + 90 * k, cy)], (60, 60, 60), 6 * k, dash=(26 * k, 12 * k))
+    elif sym == 'muni':
+        for i_, c_ in enumerate([(0, 118, 112), (142, 32, 120), (40, 70, 160), (130, 96, 0), (196, 40, 40)]): d.line([(sx + i_ * 18 * k, cy), (sx + i_ * 18 * k + 14 * k, cy)], fill=c_, width=int(7 * k))
     elif sym == 'fence': d.line([(sx, cy), (sx + 90 * k, cy)], fill=INK, width=int(7 * k)); line([(sx, cy), (sx + 90 * k, cy)], WHITE, 2.5 * k, dash=(14 * k, 12 * k))
     d.text((sx + (120 * k if sym else 120 * k), cy), t, font=f_k if sym else fnt('r', 26 * k), fill=INK if sym else GREY, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE)
     y += 52 * k
