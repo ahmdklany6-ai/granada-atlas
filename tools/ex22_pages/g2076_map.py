@@ -401,8 +401,19 @@ if MODE == 'zoning':   # (owner, 7 Dec 2026) the towns' plans as the municipalit
     for u, kk in (('4', 'el'), ('5', 'eq'), ('6', 'inf')): zf([g for g, pr in SGs if str(pr.get('UGL_SG')) == u] if on(kk) else [], ZC[kk], 215, INK, 1.5)
     bp = _PZ([T.transform(*q_[:2]) for q_ in BASE])
     zf([bp], (214, 212, 206), 235); fence(BASE)
-    lab(BCX, BCY, 'ARMILLA AIR BASE', 34, (90, 90, 90), 'b', 'mm', sp=0.25)
-    lab(BCX, BCY + 46 * k, 'Defence land, outside the towns\' plans', 24, (90, 90, 90), 'r', 'mm')
+    if on('muni'):                                   # (owner, 7 Dec) each town's municipal boundary (Diputación, DELIMITACION_MUNICIPAL_2), over the base too
+        for g, pr in L_('DELIMITACION_MUNICIPAL_2', False):
+            for q in _polys(g):
+                pts = [px(x, y) for x, y in q.exterior.coords]
+                d = ImageDraw.Draw(im); d.line(pts, fill=WHITE, width=int(13 * k), joint='curve')
+                line(pts, (60, 60, 60), 6 * k, dash=(26 * k, 12 * k))
+        for g, pr in L_('DELIMITACION_MUNICIPAL_2', False):   # which town each part of the base belongs to
+            sl = g.intersection(bp)
+            if sl.area > 150000 and not ONLY:
+                c_ = sl.representative_point(); x, y = px(c_.x, c_.y); lab(x, y + 90 * k, str(pr.get('Etiqueta', '')).upper(), 22, (70, 70, 70), 'b', 'mm', halo=6, sp=0.12)
+    _bx, _by = px(442050, 4110330)                    # the base's name in its open north-west part, clear of the town boundaries
+    lab(_bx, _by, 'ARMILLA AIR BASE', 34, (90, 90, 90), 'b', 'mm', sp=0.25)
+    lab(_bx, _by + 46 * k, 'Defence land, outside the towns\' plans', 24, (90, 90, 90), 'r', 'mm')
     placed = []
     for g, pr in sorted(SEC + [(g, pr) for g, pr in SGs if str(pr.get('NOMBRE') or '').startswith('SG')], key=lambda z: -z[0].area):
         nm = str(pr.get('NOMBRE') or '').strip()
@@ -414,7 +425,7 @@ if MODE == 'zoning':   # (owner, 7 Dec 2026) the towns' plans as the municipalit
     key = [(ZC['urb'], 'Urban land'), (ZC['uzb'], 'Land the plans open for building'), (ZC['nu'], 'Rural land, not to be built'),
            (ZC['res'], 'Residential sector'), (ZC['ind'], 'Industrial sector'), (ZC['ter'], 'Tertiary sector'),
            ('zh', 'Hatched: sector not yet developed'),
-           (ZC['el'], 'Parks and open space'), (ZC['eq'], 'Public facilities'), (ZC['inf'], 'Infrastructure'), ('fence', 'Armilla air base: the fence')]
+           (ZC['el'], 'Parks and open space'), (ZC['eq'], 'Public facilities'), (ZC['inf'], 'Infrastructure'), ('fence', 'Armilla air base: the fence'), ('muni', 'Municipal boundary')]
     SRC = ''   # (owner, 7 Dec) no sources on the slide; they are in the script's docstring
 if ONLY:   # the key: only the shown item
     if ONLY.startswith('h_'): key = [('cls', [e for e in key[0][1] if 'h_' + ('above' if e[1] == 'none' else e[1].replace('–', '-').replace(' m', '')) == ONLY])] + key[1:3]
@@ -466,6 +477,7 @@ for sym, t in key:
         for xx in range(int(sx - 40 * k), int(sx + 90 * k), int(15 * k)):
             a0, a1 = max(xx, sx), min(xx + 36 * k, sx + 90 * k)
             if a1 > a0: d.line([(a0, cy + 18 * k - (a0 - xx)), (a1, cy + 18 * k - (a1 - xx))], fill=(120, 120, 120), width=max(1, int(3 * k)))
+    elif sym == 'muni': d.line([(sx, cy), (sx + 90 * k, cy)], fill=WHITE, width=int(13 * k)); line([(sx, cy), (sx + 90 * k, cy)], (60, 60, 60), 6 * k, dash=(26 * k, 12 * k))
     elif sym == 'fence': d.line([(sx, cy), (sx + 90 * k, cy)], fill=INK, width=int(7 * k)); line([(sx, cy), (sx + 90 * k, cy)], WHITE, 2.5 * k, dash=(14 * k, 12 * k))
     d.text((sx + (120 * k if sym else 120 * k), cy), t, font=f_k if sym else fnt('r', 26 * k), fill=INK if sym else GREY, anchor='lm', stroke_width=int(7 * k), stroke_fill=WHITE)
     y += 52 * k
