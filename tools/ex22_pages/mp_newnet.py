@@ -129,7 +129,7 @@ LANE_C = unary_union([s.buffer(w / 2, cap_style=2) for s, w, k in LANES]) if LAN
 NN_INTRO = {                                                        # the sheet's intro on the street sketch
     'municipalities': 'Alternative 1 drawn on our street sketch (6 Dec 2026): the five towns share a civic centre round a square, farthest from the runway; homes fill the middle; employment and the buffer face the base. One long building with shops runs along the train; car-free lanes and four main walks link the stations to the square, the parks and the river. Each building shape has its reason (letters on the map).',
     'residents': 'Alternative 2 drawn on our street sketch (6 Dec 2026): a central park on the green link is the heart of the quarter, with the square, the school, health and community centres beside it; homes of 4–5 floors fill the rest; workshops face the base. One long building with shops runs along the train; three main walks lead from the stations through the courtyards to the park and the square.',
-    'farmers': 'Alternative 3 drawn on our street sketch (6 Dec 2026): south of the arc street the land returns to irrigated fields with courtyard farmsteads; to the north a farming quarter with the farm school, the market square and the agri-food hub by the train. One long building with shops runs along the train; three walks link the stations, the market, the school and the river.',
+    'farmers': 'Alternative 3 drawn on our street sketch (6 Dec 2026): south of the arc street the land returns to farming in long strips square to the farm streets — each family’s house and shed by the street, its field behind; to the north a farming quarter with the farm school, the market square and the agri-food hub by the train. One long building with shops runs along the train; three walks link the stations, the market, the school and the river.',
     'investors': 'Alternative 4 drawn on our street sketch (6 Dec 2026), without the green link: courtyard blocks of 6–7 floors, a double row of shops facing Churriana crossed by three pedestrian streets, a business park by the train; the school and the sports hall stand among the homes. Four main walks carry the pedestrian streets on to the plaza, the park and the river.',
 }
 A['mp_intro'] = NN_INTRO.get(ALT, A['mp_intro'])
@@ -314,7 +314,7 @@ MOVES = {
  'G': ('L-shaped pairs in the quiet middle', 'two L blocks round one garden, open at two corners, so the gardens flow into the lanes.'),
  'H': ('Closed blocks on the busy streets', 'a full courtyard block where the traffic is: the street side takes the noise, the garden inside stays quiet.'),
  'I': ('Long halls parallel to the base', 'their long side faces the base and screens the homes from its noise; offices face the homes, yards face the base.'),
- 'J': ('Courtyard farmsteads among the fields', 'each family lives by its fields, round a sheltered yard: house, barn and store, like the Vega’s farmsteads.'),
+ 'J': ('Farm strips along the farm streets', 'each family has a long strip square to the street: the house and shed at the street, its own field behind, like the strip plots of farming villages.'),
 }
 MOVE_AT = {}; MOVE_ALL = {}                                         # letter → (local point, weight): where it shows best; every place it could show
 def nn_mark(letter, pt, wgt=0.0):
@@ -480,7 +480,7 @@ def nn_build():
     for i, q in enumerate(sorted([Lc(g) for g in polys(ZN['square'].difference(W(CORR)))], key=lambda g: -g.area)):
         if q.area > 400: nn_square(q, label=(i == 0))                # one number for a square cut by a street
     # ---- J: farmers — courtyard farmsteads among the fields (the owner's light-blue hatch)
-    if OWNERZ and not FARMH.is_empty: nn_farmsteads()
+    if OWNERZ and not FARMH.is_empty: nn_moshav() if os.environ.get('FARM_LAYOUT', 'strips') == 'strips' else nn_farmsteads()
     # ---- the walking routes: paved, through gardens and under buildings
     for w in WALKS:
         g_ = w.buffer(2.6, cap_style=1).intersection(DEV).difference(CARW)
@@ -555,6 +555,65 @@ def nn_farmsteads():
         plots['agri'] = list(NN_PLOTS['agri'])
         NUMS.append((12.2, W(got[len(got) // 2].centroid).coords[0], 'Courtyard farmsteads among the fields'))
     print('NEWNET farmsteads', len(got))
+def nn_moshav():
+    """J · the farmers' land in long strips (owner, 7 Dec 2026, with a parcel plan of a farming village: "divide the farmers' land
+    like this"): along each north-south farm street the land is cut into strips about SW m wide, square to the street; each strip
+    has its house lot at the street — a family house and, on some, a shed — and its own field behind it, as deep as the land goes
+    (up to the next street or field edge). Some fields carry a greenhouse. Plot sizes and buildings are SCHEMATIC."""
+    SW, LOT, D = float(os.environ.get('STRIP_W', 32)), 42.0, 600.0
+    farm = unary_union([Lc(q) for q in NN_PLOTS['agri']]).intersection(Lc(FARMH).buffer(40)).difference(CORR.buffer(2)).buffer(0)
+    taken, got, k = Polygon(), [], 0
+    def ns(l):                                                    # a street running roughly north-south in the world
+        a_, b_ = W(Point(l.coords[0])), W(Point(l.coords[-1])); return abs(b_.y - a_.y) > 1.6 * abs(b_.x - a_.x)
+    farm_st = sorted([(l, w) for l, w, cw, k_ in STREETS_L if ns(l) and l.intersection(farm.buffer(w / 2 + 8)).length > 120], key=lambda a: W(a[0]).centroid.x)
+    # west to east: the houses stand on the inner farm streets (as the owner drew), the fields run east to the road along the base
+    for l, w in farm_st:
+        for side in (1, -1):
+            for t in np.arange(0, l.length - SW, SW):
+                p0, p1 = l.interpolate(float(t)), l.interpolate(float(t + SW))
+                dx, dy = p1.x - p0.x, p1.y - p0.y; L_ = math.hypot(dx, dy) or 1; tx, ty = dx / L_, dy / L_; nx, ny = -ty * side, tx * side
+                a0 = w / 2 + 1.0
+                Q = lambda d, q_: (q_.x + nx * d, q_.y + ny * d)
+                strip = Polygon([Q(a0, p0), Q(a0, p1), Q(a0 + D, p1), Q(a0 + D, p0)]).intersection(farm).difference(taken)
+                strip = max(polys(strip), key=lambda g: g.area) if polys(strip) else Polygon()
+                lot = Polygon([Q(a0, p0), Q(a0, p1), Q(a0 + LOT, p1), Q(a0 + LOT, p0)])
+                if strip.is_empty or strip.intersection(lot).area < 0.8 * lot.area: continue
+                taken = taken.union(strip); k += 1
+                lot = strip.intersection(lot); field = strip.difference(lot.buffer(0.01))
+                # the house lot: a house set back from the street, a shed behind it on every second lot, two trees in front
+                c_ = Point((p0.x + p1.x) / 2, (p0.y + p1.y) / 2)
+                ang = math.degrees(math.atan2(ty, tx))
+                Hs = affinity.translate(affinity.rotate(bx(-6.5, 0, 6.5, 12), ang + (0 if side > 0 else 180), origin=(0, 0)), *Q(a0 + 8, c_))
+                ground(lot.buffer(-0.6), COURTG, 1.0)
+                if not Hs.intersects(WALK_C) and lot.contains(Hs):
+                    add([Hs], 2, 'housing', 'res', h=6.5); n_homes_fp_add(Hs.area * 2); got.append(Hs)
+                    if k % 2 == 0:
+                        Sh = affinity.translate(affinity.rotate(bx(-5, 0, 5, 14), ang + (0 if side > 0 else 180), origin=(0, 0)), *Q(a0 + 25, c_))
+                        if lot.contains(Sh) and not Sh.intersects(WALK_C): add([Sh], 1, 'work', 'hall', h=4.5)
+                    for dd in (-0.32, 0.32): TREES.append((*W(Point(c_.x + tx * SW * dd + nx * (a0 + 3), c_.y + ty * SW * dd + ny * (a0 + 3))).coords[0], 3.4, 'park'))
+                # the field: one crop along the strip, furrows along it; a greenhouse on every fourth field
+                ground(field.buffer(-0.8), ALLOT_COLS[k % 5], 0.5)
+                for o in np.arange(-SW / 2 + 4, SW / 2 - 3, 4.0):
+                    fl_ = LineString([(c_.x + tx * o + nx * a0, c_.y + ty * o + ny * a0), (c_.x + tx * o + nx * (a0 + D), c_.y + ty * o + ny * (a0 + D))]).intersection(field.buffer(-2))
+                    if not fl_.is_empty: DETAIL.append((W(fl_), (186, 182, 140), 1))
+                if k % 4 == 1:
+                    G = Polygon([Q(a0 + LOT + 10, Point(c_.x - tx * (SW / 2 - 5), c_.y - ty * (SW / 2 - 5))), Q(a0 + LOT + 10, Point(c_.x + tx * (SW / 2 - 5), c_.y + ty * (SW / 2 - 5))),
+                                 Q(a0 + LOT + 70, Point(c_.x + tx * (SW / 2 - 5), c_.y + ty * (SW / 2 - 5))), Q(a0 + LOT + 70, Point(c_.x - tx * (SW / 2 - 5), c_.y - ty * (SW / 2 - 5)))])
+                    if field.contains(G) and not G.intersects(WALK_C):
+                        ground(G, (226, 232, 236), 0)
+                        for o in np.arange(4, 60, 4.0):
+                            rb = LineString([Q(a0 + LOT + 10 + o, Point(c_.x - tx * (SW / 2 - 5), c_.y - ty * (SW / 2 - 5))), Q(a0 + LOT + 10 + o, Point(c_.x + tx * (SW / 2 - 5), c_.y + ty * (SW / 2 - 5)))])
+                            DETAIL.append((W(rb), (176, 186, 194), 1))
+                        DETAIL.append((W(G.exterior), (150, 160, 168), 1))
+                DETAIL.append((W(strip.exterior), (120, 112, 84), 2))                 # the parcel line
+                DETAIL.append((W(LineString([Q(a0 + LOT, p0), Q(a0 + LOT, p1)]).intersection(strip)), (150, 140, 104), 1))   # lot | field
+    if got:
+        NN_PLOTS['agri'] = [p for p in (q.difference(W(taken).buffer(0.5)) for q in NN_PLOTS['agri']) for p in polys(p) if p.area > 350]
+        plots['agri'] = list(NN_PLOTS['agri'])
+        mid = got[len(got) // 2]
+        NUMS.append((12.2, W(mid.centroid).coords[0], 'Farm strips: a house by the street, its field behind'))
+        nn_mark('J', mid.centroid, 1.0)
+    print('NEWNET farm strips', k, 'houses', len(got), 'streets', len(farm_st))
 def n_homes_fp_add(a):
     global n_homes_fp
     n_homes_fp += a

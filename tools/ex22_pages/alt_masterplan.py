@@ -373,8 +373,10 @@ for i, q in enumerate(sorted(plots['agri'], key=lambda q: Lc(q).centroid.x)):
                 fl_ = LineString([(uf, v0), (uf, v1)]).intersection(st.buffer(-1.5))
                 if not fl_.is_empty: DETAIL.append((W(fl_), (186, 182, 140), 1))
         if not any(t[2].startswith('Irrigated') for t in NUMS): NUMS.append((12, W(inner.representative_point()).coords[0], 'Irrigated fields + vegetable plots'))
-    row(q.buffer(-2.0).exterior, 9.0, 'park', 2.6)                 # hedgerow on the field edge
-    DETAIL.append((q.buffer(-0.8).exterior, DITCH_C, 2))            # irrigation ditch round the field (schematic)
+    for e_ in [g for g in getattr(q.buffer(-2.0), 'geoms', [q.buffer(-2.0)]) if g.geom_type == 'Polygon']:
+        row(e_.exterior, 9.0, 'park', 2.6)                         # hedgerow on the field edge
+    for e_ in [g for g in getattr(q.buffer(-0.8), 'geoms', [q.buffer(-0.8)]) if g.geom_type == 'Polygon']:
+        DETAIL.append((e_.exterior, DITCH_C, 2))                   # irrigation ditch round the field (schematic)
 
 # ---------------------------------------------------------------- streets: carriageways, street trees
 if NEWNET: nn_streets()
