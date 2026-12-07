@@ -133,12 +133,19 @@ for f in FLAT:
     elif f[0] == 'tree':
         (x, y), r, h = f[1], f[2], f[3]
         g = unary_union([LineString([proj((x, y, SLAB)), proj((x, y, h - r))]), Point(proj((x, y, h - r * 0.8))).buffer(max(0.4, r * 0.8 * (PY - EYE[1]) / max(1, y - EYE[1])), 8).exterior])
-        if CLEAR:                                                           # owner, 7 Dec 2026: a wider crown — a round-topped canopy on a short trunk
-            from shapely import affinity as _af
-            k_ = (PY - EYE[1]) / max(1, y - EYE[1]); rx, ry = max(0.75, r * 1.5 * k_), max(0.6, r * 1.15 * k_)
-            cz = proj((x, y, h - r * 0.75)); base_ = proj((x, y, SLAB)); top_ = (cz[0], cz[1] - ry)
-            crown = _af.scale(Point(cz).buffer(1.0, 16), rx, ry, origin=cz)
-            g = unary_union([LineString([base_, top_]).difference(crown), crown.exterior])
+        if CLEAR:                                                           # owner, 7 Dec 2026: a drawn tree — a thin trunk that forks, a loose, open, lobed crown
+            k_ = (PY - EYE[1]) / max(1, y - EYE[1]); bx_, bz_ = proj((x, y, SLAB)); tz_ = proj((x, y, h + r * 0.3))[1]
+            Hh, Ww = tz_ - bz_, max(1.6, r * 3.0 * k_); sd = (int(x * 7 + y * 13) % 997) / 997.0; fl = -1 if sd > 0.5 else 1
+            G = lambda u, v: (bx_ + fl * u * Ww, bz_ + v * Hh)
+            parts = [LineString([G(0, 0), G(0, 0.55)]), LineString([G(0, 0.55), G(-0.13, 0.70)]), LineString([G(0, 0.55), G(0.11, 0.72)]),
+                     LineString([G(0, 0.62), G(0.03, 0.80)])]
+            cu, cv, ru, rv = 0.0, 0.74, 0.46, 0.26; ph = sd * 6.28; pts = []
+            for t in np.linspace(-1.2, 4.35, 90):                           # the crown: lobes round the top, open at the bottom where the branches come in
+                rr = 1 + 0.16 * math.cos(5 * t + ph) + 0.06 * math.cos(9 * t)
+                pts.append(G(cu + ru * rr * math.cos(t), cv + rv * rr * math.sin(t)))
+            cut = int(30 + sd * 40)                                         # one more break in the outline: the crown stays airy
+            parts += [LineString(pts[:cut]), LineString(pts[cut + 6:])]
+            g = unary_union(parts)
     else:
         (x, y), h = f[1], f[3]; g = LineString([proj((x, y, SLAB)), proj((x, y, h))])
     if f[0] != 'ring' and f[1] is not None and (f[0] in ('tree', 'post') and f[1][1] <= PY + 1): continue
