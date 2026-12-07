@@ -12,7 +12,9 @@ One piece of clear sheet, laser cut:
     laser, print them in red").
 Red 3D print, one layer (PRINT_T mm), lying flat: the panel's perspective lines of the alternative (RED_W mm wide) and the section
 as a STENCIL — every building seen on the line solid with its windows open (one per floor of 3 m, from the data, and per 4 m bay:
-the window grid is SCHEMATIC, no window data exists; only where a whole one fits on what is seen), the trees solid. The stencil is
+the window grid is SCHEMATIC, no window data exists; only where a whole one fits on what is seen), the trees solid; the
+buildings that stand there today only as their outline, RED_W mm wide (owner, 7 Dec 2026: "the ones that were buildings before:
+outline only"). The stencil is
 also written in two parts (existing / new buildings and trees) in case the existing ones are printed in another colour. It is laid
 on the panel by the light engraved guide (group GUIDE; leave it off if not wanted). The print is wider than most beds, so it is also split in two halves.
 Usage: python3 tools/ex22_pages/panel_section.py data/ex22/frame_NW.json <panel_<name>.svg> <sol.json> <occluders.json> <out> <name>
@@ -95,7 +97,8 @@ for y, kind, it in evs:
             w = box(cx - WW / 2, cz - WH / 2, cx + WW / 2, cz + WH / 2)
             if step >= WW + 0.7 and w.within(inner): holes.append(w); hb.append(w)
         z += FLH
-    (ST_NEW if isnew else ST_OLD).append(vis.difference(unary_union(hb)) if hb else vis)
+    if isnew: ST_NEW.append(vis.difference(unary_union(hb)) if hb else vis)
+    else: ST_OLD.append(vis); holes[len(holes) - len(hb):] = []    # existing: outline only (owner, 7 Dec)
     if False:
         h = RW / 2; ls = [LineString([(x0 + h, PH), (x0 + h, z1 - h), (x1 - h, z1 - h), (x1 - h, PH)])]
         zz = PH + FLH
@@ -117,7 +120,9 @@ RED = unary_union([l.buffer(RW / 2, cap_style=1, join_style=1, resolution=4) for
 RED = unary_union([q for q in polys(RED.intersection(box(0, 0, PW, PH)))])   # the perspective lines, on the panel
 # the section as a STENCIL, printed in one layer: every building seen on the line solid, its windows open; the trees solid
 SECT = box(-1, PH, PW + 1, 1e3)
-STN = unary_union(ST_NEW + ST_TREE).buffer(0).intersection(SECT); STO = unary_union(ST_OLD).buffer(0).intersection(SECT).difference(STN.buffer(0.01))
+STN = unary_union(ST_NEW + ST_TREE).buffer(0).intersection(SECT)
+_so = unary_union(ST_OLD).buffer(0.05).buffer(-0.05).intersection(SECT)          # the buildings that stand there today: their outline only
+STO = _so.difference(_so.buffer(-RW)).difference(STN.buffer(0.01)).buffer(0)
 STENCIL = unary_union([STO, STN]).buffer(0)
 RED = unary_union([RED, STENCIL]).buffer(0)
 
