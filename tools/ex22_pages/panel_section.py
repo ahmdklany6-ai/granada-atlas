@@ -79,53 +79,56 @@ def tree(x, h, r):
 TR = [(t['tree'][1], *tree(sx(t['tree'][0]), t['h'], t['r'])) for t in SOLD
       if 'tree' in t and SY <= t['tree'][1] <= SY + TDEP and PX0 + 5 < t['tree'][0] < PX1 - 5]
 
-body, holes, red_l, cover, ST_OLD, ST_NEW, ST_TREE = [box(0, 0, PW, PH)], [], [], Polygon(), [], [], []
-evs = sorted([(it[0], 'b', it) for it in items] + [(y, 't', (c, tr)) for y, c, tr in TR], key=lambda a: a[0])
-for y, kind, it in evs:
-    if kind == 't':
-        c, tr = it; vis = c.union(tr.buffer(RW / 2 + 0.25, cap_style=2)).difference(cover)
-        if not vis.is_empty: body.append(vis); ST_TREE.append(vis)
-        cover = cover.union(c); continue
-    _, rc, isnew = it; x0, _, x1, z1 = rc.bounds; vis = rc.difference(cover)
-    if vis.is_empty: continue
-    body.append(vis); inner = vis.buffer(-0.45); hb = []
-    nb = max(1, round((x1 - x0) / BAY)); step = (x1 - x0) / nb
-    z = PH
-    while z + FLH <= z1 + 0.01:                                   # one opening per floor and per bay where a whole one fits
-        for i in range(nb):
-            cx, cz = x0 + (i + 0.5) * step, z + FLH * 0.55
-            w = box(cx - WW / 2, cz - WH / 2, cx + WW / 2, cz + WH / 2)
-            if step >= WW + 0.7 and w.within(inner): holes.append(w); hb.append(w)
-        z += FLH
-    if isnew: ST_NEW.append(vis.difference(unary_union(hb)) if hb else vis)
-    else: ST_OLD.append(vis); holes[len(holes) - len(hb):] = []    # existing: outline only (owner, 7 Dec)
-    if False:
-        h = RW / 2; ls = [LineString([(x0 + h, PH), (x0 + h, z1 - h), (x1 - h, z1 - h), (x1 - h, PH)])]
-        zz = PH + FLH
-        while zz < z1 - 0.3 * FLH: ls.append(LineString([(x0, zz), (x1, zz)])); zz += FLH
-        red_l.append(MultiLineString(ls).difference(cover))
-    cover = cover.union(rc)
-BODY = unary_union(body).buffer(0.05).buffer(-0.05)
-BODY = BODY.intersection(box(0, -1, PW, 1e3))
-PIECE = BODY                                          # owner, 7 Dec: the windows are not laser cut — the printed stencil has them
-
 def lines_of(g):
     if g.is_empty: return []
     if g.geom_type == 'LineString': return [g]
     if g.geom_type == 'LinearRing': return [LineString(g.coords)]
     return [l for p in getattr(g, 'geoms', []) for l in lines_of(p)]
 def polys(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 0.02]
-SECT_RED = [l for g in red_l for l in lines_of(g)]
-RED = unary_union([l.buffer(RW / 2, cap_style=1, join_style=1, resolution=4) for l in PERSP + SECT_RED]).buffer(0)
-RED = unary_union([q for q in polys(RED.intersection(box(0, 0, PW, PH)))])   # the perspective lines, on the panel
-# the section as a STENCIL, printed in one layer: every building seen on the line solid, its windows open; the trees solid
-SECT = box(-1, PH, PW + 1, 1e3)
-STN = unary_union(ST_NEW + ST_TREE).buffer(0).intersection(SECT)
-_so = unary_union(ST_OLD).buffer(0.05).buffer(-0.05).intersection(SECT)          # the buildings that stand there today: their outline only
-STO = _so.difference(_so.buffer(-RW)).difference(STN.buffer(0.01)).buffer(0)
-STENCIL = unary_union([STO, STN]).buffer(0)
-RED = unary_union([RED, STENCIL]).buffer(0)
+DW = E('DETAIL_W', 0.4); WOW, WOH = E('WIN_OUT_W', 1.0), E('WIN_OUT_H', 1.1)      # detail lines and a window's outer size, mm
+body, sect_l, cover, NWIN = [box(0, 0, PW, PH)], [], Polygon(), 0
+def ring_lines(g, inset):
+    g = g.buffer(-inset, join_style=2)
+    return [LineString(r.coords) for q in polys(g) for r in [q.exterior] + list(q.interiors)]
+evs = sorted([(it[0], 'b', it) for it in items] + [(y, 't', (c, tr)) for y, c, tr in TR], key=lambda a: a[0])
+for y, kind, it in evs:
+    if kind == 't':                                               # a tree: the outline of its crown and its trunk, down to the ground line
+        c, tr = it; vc = c.difference(cover)
+        if not vc.is_empty:
+            body.append(vc.union(tr.buffer(RW / 2 + 0.25, cap_style=2).difference(cover)))
+            sect_l += [(l, RW) for l in ring_lines(vc, RW / 2)] + [(l, RW) for l in lines_of(tr.difference(cover.union(c.buffer(-RW))))]
+        cover = cover.union(c); continue
+    _, rc, isnew = it; x0, _, x1, z1 = rc.bounds; vis = rc.difference(cover)
+    if vis.is_empty: cover = cover.union(rc); continue
+    body.append(vis); sect_l += [(l, RW) for l in ring_lines(vis, RW / 2)]
+    if isnew:                                                     # windows: a sill line per floor carrying one window per 4 m bay
+        inner, fit = vis.buffer(-RW / 2), vis.buffer(-RW * 0.9)
+        nb = max(1, round((x1 - x0) / BAY)); step = (x1 - x0) / nb; z = PH
+        while z + FLH <= z1 + 0.01:
+            zs = z + FLH * 0.18
+            sill = LineString([(x0, zs), (x1, zs)]).intersection(inner)
+            for l in lines_of(sill): sect_l.append((l, DW))
+            for i in range(nb):
+                cx = x0 + (i + 0.5) * step
+                w = box(cx - WOW / 2, zs, cx + WOW / 2, zs + WOH)
+                if step >= WOW + 0.4 and w.within(fit.buffer(0.01)): sect_l.append((LineString(w.exterior.coords), DW)); NWIN += 1
+            z += FLH
+    cover = cover.union(rc)
+sect_l.append((LineString([(0, PH - RW / 2), (PW, PH - RW / 2)]), RW))     # the ground line, just on the panel: it holds the section together
+BODY = unary_union(body).buffer(0.05).buffer(-0.05)
+BODY = BODY.intersection(box(0, -1, PW, 1e3))
+PIECE = BODY                                          # owner, 7 Dec: nothing but the outline is laser cut
 
+PERS_R = unary_union([l.buffer(RW / 2, cap_style=1, join_style=1, resolution=4) for l in PERSP]).buffer(0)
+PERS_R = unary_union([q for q in polys(PERS_R.intersection(box(0, 0, PW, PH - RW - 0.3)))])   # the perspective lines, on the panel
+# the section, all in outline (owner, 7 Dec 2026: "everything outline only, with details, windows, joined so that no window falls
+# off: I want to lift it and glue it as one piece") — every line touches the next, the ground line carries them all
+SECT_R = unary_union([l.buffer(w / 2 + 0.01, cap_style=2, join_style=2) for l, w in sect_l]).buffer(0)
+SECT_R = SECT_R.intersection(BODY).intersection(box(-1, PH - RW, PW + 1, 1e3)).buffer(0)
+_parts = sorted(polys(SECT_R), key=lambda q: -q.area)
+LOOSE = len(_parts) - 1
+SECT_R = _parts[0] if _parts else Polygon()                       # one piece: anything not joined to it is left out (counted)
+RED = unary_union([PERS_R, SECT_R]).buffer(0)
 os.makedirs(OUTD, exist_ok=True)
 TOP = BODY.bounds[3]; SH = TOP
 f = lambda c: (c[0], TOP - c[1])
@@ -159,9 +162,8 @@ def stl(path, g):
 nT = stl(os.path.join(OUTD, 'red_%s.stl' % NAME), RED)
 stl(os.path.join(OUTD, 'red_%s_left.stl' % NAME), RED.intersection(box(-1, -1, PW / 2, 1e3)))
 stl(os.path.join(OUTD, 'red_%s_right.stl' % NAME), RED.intersection(box(PW / 2, -1, PW + 1, 1e3)))
-for part, g in (('existing', STO), ('new', STN)):                    # the same stencil in two parts, if the existing go in another colour
-    for side, bx in (('left', box(-1, -1, PW / 2, 1e3)), ('right', box(PW / 2, -1, PW + 1, 1e3))):
-        stl(os.path.join(OUTD, 'stencil_%s_%s_%s.stl' % (part, NAME, side)), g.intersection(bx))
+stl(os.path.join(OUTD, 'red_%s_section.stl' % NAME), SECT_R)                     # the section alone: one piece
+stl(os.path.join(OUTD, 'red_%s_perspective.stl' % NAME), PERS_R)
 
 K = float(os.environ.get('PREVIEW_K', 4))
 im = Image.new('RGB', (int(PW * K) + 40, int(SH * K) + 40), (250, 250, 248))
@@ -179,5 +181,5 @@ for q in polys(PIECE):
     d.line([P(c) for c in q.exterior.coords], fill=(120, 140, 150), width=1)
 fill(RED, (153, 43, 42), None)
 im.save(os.path.join(OUTD, 'preview_%s.png' % NAME))
-print('%s: piece %.0f x %.1f mm (panel %.0f, section up to %.1f mm above it) · %d printed window openings · red: %d pieces, %d triangles'
-      % (NAME, PW, TOP, PH, TOP - PH, len(holes), len(polys(RED)), nT))
+print('%s: piece %.0f x %.1f mm (panel %.0f, section up to %.1f mm above it) · section: one piece, %d windows, %d loose bits left out · perspective: %d pieces · %d triangles'
+      % (NAME, PW, TOP, PH, TOP - PH, NWIN, LOOSE, len(polys(PERS_R)), nT))
