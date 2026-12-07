@@ -567,6 +567,7 @@ def nn_moshav():
         a_, b_ = W(Point(l.coords[0])), W(Point(l.coords[-1])); return abs(b_.y - a_.y) > 1.6 * abs(b_.x - a_.x)
     farm_st = sorted([(l, w) for l, w, cw, k_ in STREETS_L if ns(l) and l.intersection(farm.buffer(w / 2 + 8)).length > 120], key=lambda a: W(a[0]).centroid.x)
     # west to east: the houses stand on the inner farm streets (as the owner drew), the fields run east to the road along the base
+    farm_st = farm_st[:-1] if len(farm_st) > 1 else farm_st      # (owner, 7 Dec) no houses on the road along the base: the fields run up to it
     for l, w in farm_st:
         for side in (1, -1):
             for t in np.arange(0, l.length - SW, SW):

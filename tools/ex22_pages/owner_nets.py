@@ -43,7 +43,7 @@ def owner_net(alt, BUFROAD):
          main=[[(-2, -14), (44, 144), (138, 275), (295, 405), (516, 458), (743, 484), (894, 501), (1056, 470), (1184, 384), (1258, 262), (1318, 168), (1392, 8)],   # Las Gabias → round the farmland's north edge → Churriana street
                [(502, -11), (475, 122), (426, 235), (356, 342), (302, 407)],                 # from the Churriana street, west of the market square
                [(796, 470), (785, 537), (772, 767), (782, 1002), (809, 1225)],               # west of the green link, down to the river
-               [(901, 503), (892, 718), (916, 956), (907, 1202)],                            # east of the green link
+               [(901, 503), (892, 718), (916, 956), (907, 1202), (918, 1330), (950, 1450), (1010, 1540), (1080, 1590), (1149, 1612)],   # east of the green link; (owner, 7 Dec) carried on south to the buffer street
                [(1526, 241), (1460, 400), (1414, 532), (1300, 970), (1133, 1682)],            # along the buffer, Agri-food hub → Farmland south
                [(1526, 241), (1592, 257)], [(1175, 1460), (1272, 1478)],                      # to the two stations
                [(1526, 241), (1553, 120), (1578, 0)]],                                        # (owner) the buffer street carried on north to the Churriana street
@@ -52,7 +52,7 @@ def owner_net(alt, BUFROAD):
          green=[[(175, 430), (230, 330), (260, 200)],                                          # + car-free paths: river → park, river → fields
                 [(520, 760), (640, 700), (776, 700)]],
          nodes=[],
-         junc=[(302, 407), (796, 490), (901, 501), (1526, 241), (1175, 1460), (776, 905), (912, 905), (1326, 905), (1258, 262)],
+         junc=[(302, 407), (796, 490), (901, 501), (1526, 241), (1175, 1460), (776, 905), (912, 905), (1326, 905), (1258, 262), (1149, 1612)],
          stations=[(90, 'Las Gabias'), ('b', 260, 'Agri-food hub'), ('b', 1480, 'Farmland south')],
          rows={})
     if alt == 'investors':                                             # the owner's markup on Alt 4 (6 Dec 2026): black = streets for cars, blue = on foot
