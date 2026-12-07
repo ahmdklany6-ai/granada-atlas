@@ -497,6 +497,24 @@ fp = {k: sum(b['g'].area for b in BLD if b['use'] == k) for k in ('housing', 'mi
 gfa_flats = n_homes_fp + mixed_fp; homes = gfa_flats * 0.85 / 90
 print('buildings %d · footprint m2: %s' % (len(BLD), {k: round(v) for k, v in fp.items()}))
 print('flats floor area %.0f m2 → about %d homes (estimate: × 0.85 ÷ 90 m2) · trees %d' % (gfa_flats, round(homes, -1), len(TREES)))
+if NEWNET and os.environ.get('DUMP_SOL'):                          # the new volumes, streets, walks and trees for the laser panel (panel_engrave.py)
+    _pw = unary_union([W(p_) for p_ in PASSAGES]).buffer(0) if PASSAGES else Polygon(); _sol = []
+    for b in BLD:
+        if not b['g'].intersects(dev.buffer(5)): continue
+        for q in polys(b['g'].difference(_pw) if not _pw.is_empty else b['g']):
+            if q.area > 8: _sol.append(dict(r=list(q.exterior.coords), z0=0.0, z1=b['h'], k=b['kind']))
+        if not _pw.is_empty and b['h'] > 6:                          # open underneath: the building starts at 4.5 m
+            for q in polys(b['g'].intersection(_pw)):
+                if q.area > 8: _sol.append(dict(r=list(q.exterior.coords), z0=4.5, z1=b['h'], k='passage'))
+    _cw = unary_union([W(l).buffer(cw / 2, cap_style=2) for l, w, cw, k in STREETS_L if k in ('main', 'sec')]).buffer(0)
+    for q in polys(_cw.intersection(dev.buffer(30))):
+        for r_ in [q.exterior] + list(q.interiors): _sol.append(dict(l=list(r_.coords), z=0.0))
+    for w in WALKS: _sol.append(dict(l=list(W(w).coords), z=0.0))
+    _kept = []
+    for x, y, r, kind in TREES:                                     # one tree in about every 14 m: the panel stays readable
+        if dev.contains(Point(x, y)) and all((x - a) ** 2 + (y - b_) ** 2 > 196 for a, b_ in _kept[-400:]):
+            _kept.append((x, y)); _sol.append(dict(tree=[x, y], r=r, h=max(5.0, 2.3 * r)))
+    json.dump(_sol, open(os.environ['DUMP_SOL'], 'w')); print('dumped', len(_sol), 'for the laser panel'); sys.exit(0)
 
 # ================================================================ drawing
 def tp(q): return ((q[0] - X0) * K, (Y1 - q[1]) * K)
