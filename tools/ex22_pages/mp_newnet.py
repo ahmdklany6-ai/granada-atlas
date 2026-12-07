@@ -129,7 +129,7 @@ LANE_C = unary_union([s.buffer(w / 2, cap_style=2) for s, w, k in LANES]) if LAN
 NN_INTRO = {                                                        # the sheet's intro on the street sketch
     'municipalities': 'Alternative 1 drawn on our street sketch (6 Dec 2026): the five towns share a civic centre round a square, farthest from the runway; homes fill the middle; employment and the buffer face the base. One long building with shops runs along the train; car-free lanes and four main walks link the stations to the square, the parks and the river. Each building shape has its reason (letters on the map).',
     'residents': 'Alternative 2 drawn on our street sketch (6 Dec 2026): a central park on the green link is the heart of the quarter, with the square, the school, health and community centres beside it; homes of 4–5 floors fill the rest; workshops face the base. One long building with shops runs along the train; three main walks lead from the stations through the courtyards to the park and the square.',
-    'farmers': 'Alternative 3 drawn on our street sketch (6 Dec 2026): south of the arc street the land returns to farming in long strips square to the farm streets — each family’s house and shed by the street, its field behind; to the north a farming quarter with the farm school, the market square and the agri-food hub by the train. One long building with shops runs along the train; three walks link the stations, the market, the school and the river.',
+    'farmers': 'Alternative 3 drawn on our street sketch (6 Dec 2026): south of the arc street the land returns to farming in long strips square to the farm streets — each family’s house and shed by the street, its field behind; to the north a farming quarter with the farm school, the market square and the agri-food hub by the train. One long building with shops runs along the train; two walks link the stations, the market, the school and the river.',
     'investors': 'Alternative 4 drawn on our street sketch (6 Dec 2026), without the green link: courtyard blocks of 6–7 floors, a double row of shops facing Churriana crossed by three pedestrian streets, a business park by the train; the school and the sports hall stand among the homes. Four main walks carry the pedestrian streets on to the plaza, the park and the river.',
 }
 A['mp_intro'] = NN_INTRO.get(ALT, A['mp_intro'])
@@ -157,8 +157,6 @@ NN_WALKS = {                                                        # (points u,
          'Las Gabias station → park and river', 'the green path carried up to the station: from the train to the river through the park.'),
         ([(1318, 322), (1232, 300), (1128, 286), (1010, 278), (900, 268), (845, 259), (814, 253)],
          'Market square → farm school', 'across the public land and the green link: the farmers’ daily round on foot, off the farm traffic.'),
-        ([(1212, 1478), (1128, 1440), (1040, 1380), (960, 1310), (890, 1245)],
-         'Farmland south station → fields → river', 'a field path from the train for pickers and visitors, to the green link and the river.'),
     ],
     'investors': [
         ([(309, 252), (314, 300), (322, 352), (338, 405), (368, 438)],
@@ -622,25 +620,15 @@ def nn_moshav():
                         DETAIL.append((W(G.exterior), (150, 160, 168), 1))
                 DETAIL.append((W(strip.exterior), (120, 112, 84), 2))                 # the parcel line
                 DETAIL.append((W(LineString([Q(a0 + LOT, p0), Q(a0 + LOT, p1)]).intersection(strip)), (150, 140, 104), 1))   # lot | field
-    # where a street bends: the land left there is cut in field strips parallel to the others (no houses; fields of the farms nearby)
+    # (owner, 7 Dec) where the street bends no houses and no fields: the land left at the tip is a green with trees, part of the river park
     nb = 0
     for bz, w, t0x, t0y, l in bends:
         near = bz.buffer(w / 2 + 6)
         for pc in polys(farm.difference(taken.buffer(0.5))):
             if pc.area < 1500 or not pc.intersects(near): continue
-            s_ = [x * t0x + y * t0y for x, y in pc.exterior.coords]; ref = l.coords[0][0] * t0x + l.coords[0][1] * t0y
-            for a_ in np.arange(ref + SW * math.floor((min(s_) - ref) / SW), max(s_), SW):
-                band = Polygon([(t0x * a_ - t0y * -5e3, t0y * a_ + t0x * -5e3), (t0x * (a_ + SW) - t0y * -5e3, t0y * (a_ + SW) + t0x * -5e3),
-                                (t0x * (a_ + SW) - t0y * 5e3, t0y * (a_ + SW) + t0x * 5e3), (t0x * a_ - t0y * 5e3, t0y * a_ + t0x * 5e3)])
-                for fd in polys(pc.intersection(band)):
-                    if fd.area < 120: continue
-                    nb += 1; taken = taken.union(fd)
-                    ground(fd.buffer(-0.8), ALLOT_COLS[(k + nb) % 5], 0.5)
-                    for o in np.arange(a_ + 4, a_ + SW - 3, 4.0):
-                        fl_ = LineString([(t0x * o - t0y * -5e3, t0y * o + t0x * -5e3), (t0x * o - t0y * 5e3, t0y * o + t0x * 5e3)]).intersection(fd.buffer(-2))
-                        if not fl_.is_empty: DETAIL.append((W(fl_), (186, 182, 140), 1))
-                    DETAIL.append((W(fd.exterior), (120, 112, 84), 2))
-    print('NEWNET bend fields', nb)
+            nb += 1; taken = taken.union(pc)
+            ground(pc, LAWN, 1.0); scatter(pc.buffer(-4), 1 / 260, 7.0, 'park', world=False)
+    print('NEWNET bend greens', nb)
     if got:
         NN_PLOTS['agri'] = [p for p in (q.difference(W(taken).buffer(0.5)) for q in NN_PLOTS['agri']) for p in polys(p) if p.area > 350]
         plots['agri'] = list(NN_PLOTS['agri'])

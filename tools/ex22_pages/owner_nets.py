@@ -49,8 +49,7 @@ def owner_net(alt, BUFROAD):
                [(1526, 241), (1553, 120), (1578, 0)]],                                        # (owner) the buffer street carried on north to the Churriana street
          sec=[[(660, 900), (776, 905), (912, 905), (1040, 905), (1326, 905)],                 # + farm street across the fields
               [(1258, 262), (1390, 248), (1526, 241)]],                                        # + (owner) link from the arc to the Agri-food hub station junction
-         green=[[(175, 430), (230, 330), (260, 200)],                                          # + car-free paths: river → park, river → fields
-                [(520, 760), (640, 700), (776, 700)]],
+         green=[[(175, 430), (230, 330), (260, 200)]],                                         # + car-free path: river → park ((owner, 7 Dec) river → fields path removed)
          nodes=[],
          junc=[(302, 407), (796, 490), (901, 501), (1526, 241), (1175, 1460), (776, 905), (912, 905), (1326, 905), (1258, 262), (1149, 1612)],
          stations=[(90, 'Las Gabias'), ('b', 260, 'Agri-food hub'), ('b', 1480, 'Farmland south')],
