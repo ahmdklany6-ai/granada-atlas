@@ -215,29 +215,60 @@ for x, y in TREES: items.append((y - 2, 't', (x, y), None))
 items.sort(key=lambda v: -v[0])
 lw = max(1, int(0.06 * PXM * SS))
 def wpt(ax, ay, bx, by, s_, z): return T(*P(ax + (bx - ax) * s_, ay + (by - ay) * s_, z), SS)
-def windows(ax, ay, bx, by, h, kind, col, gl):
-    """schematic windows on one wall: one per floor of FL m and per 4 m bay (no window data); shopfronts under the mixed-use
-    front, a clerestory band on halls, tall windows on public buildings"""
-    Lw = math.dist((ax, ay), (bx, by)); n = max(1, int(Lw / 4.0))
+STYLE = os.environ.get('STYLE', ALT)
+# each alternative its own (schematic) building language, so the four read apart (owner, 8 Dec 2026: "make the buildings' shapes a
+# little different so there is a difference between the alternatives"): municipalities — flat roofs, tall windows, a darker plinth;
+# residents — green roofs and balconies on the sunny side; farmers — pitched tiled roofs; investors — ribbon glazing and a dark
+# cornice. None of this is in the data: it illustrates each alternative's character.
+def windows(ax, ay, bx, by, h, kind, col, gl, nx, ny, base):
+    """schematic windows on one wall: one per floor of FL m and per bay (no window data), in the alternative's style"""
+    Lw = math.dist((ax, ay), (bx, by)); bay = 6.0 if STYLE == 'farmers' else 4.0; n = max(1, int(Lw / bay))
     wpx = abs(wpt(ax, ay, bx, by, 0.7 / n, 0)[0] - wpt(ax, ay, bx, by, 0.3 / n, 0)[0])
     nf = max(1, int(round(h / FL)))
+    Q = lambda s0, s1, z0, z1, c, ol=None: dr.polygon([wpt(ax, ay, bx, by, s0, z0), wpt(ax, ay, bx, by, s1, z0),
+                                                      wpt(ax, ay, bx, by, s1, z1), wpt(ax, ay, bx, by, s0, z1)], fill=c, outline=ol)
     if wpx < 1.6:                                                         # too small to read: floor lines only
         for k in range(1, nf):
             dr.line([wpt(ax, ay, bx, by, 0, k * FL), wpt(ax, ay, bx, by, 1, k * FL)], fill=col, width=1)
         return
     if kind == 'work':
-        for i in range(n):
-            dr.polygon([wpt(ax, ay, bx, by, (i + .12) / n, h - 3.2), wpt(ax, ay, bx, by, (i + .88) / n, h - 3.2),
-                        wpt(ax, ay, bx, by, (i + .88) / n, h - 1.4), wpt(ax, ay, bx, by, (i + .12) / n, h - 1.4)], fill=col)
+        if STYLE == 'investors': Q(0.02, 0.98, h - 3.4, h - 1.0, gl)
+        else:
+            for i in range(n): Q((i + .12) / n, (i + .88) / n, h - 3.2, h - 1.4, col)
         return
+    if STYLE == 'municipalities' and kind != 'civic':
+        Q(0, 1, 0, min(FL, h), tuple(int(c * 0.88) for c in base))              # plinth
     for k in range(nf):
+        if kind == 'mixed' and k == 0:                                      # shopfront
+            for i in range(n): Q((i + .06) / n, (i + .94) / n, 0.3, 3.0, gl)
+            continue
+        if STYLE == 'investors':                                            # ribbon glazing
+            Q(0.015, 0.985, k * FL + 1.0, k * FL + 2.4, gl); continue
         z0, z1, s0, s1 = k * FL + 0.9, k * FL + 2.3, 0.28, 0.72
+        if STYLE == 'municipalities': z0, z1, s0, s1 = k * FL + 0.5, k * FL + 2.7, 0.36, 0.64
+        if STYLE == 'farmers': z0, z1, s0, s1 = k * FL + 0.9, k * FL + 2.2, 0.38, 0.62
         if kind == 'civic': z0, z1, s0, s1 = k * FL + 0.6, k * FL + 2.7, 0.1, 0.9
-        if kind == 'mixed' and k == 0: z0, z1, s0, s1 = 0.3, 3.0, 0.06, 0.94      # shopfront
-        for i in range(n):
-            dr.polygon([wpt(ax, ay, bx, by, (i + s0) / n, z0), wpt(ax, ay, bx, by, (i + s1) / n, z0),
-                        wpt(ax, ay, bx, by, (i + s1) / n, z1), wpt(ax, ay, bx, by, (i + s0) / n, z1)],
-                       fill=gl if (kind == 'mixed' and k == 0) else col)
+        for i in range(n): Q((i + s0) / n, (i + s1) / n, z0, z1, col)
+    if STYLE == 'residents' and -ny / max(math.hypot(nx, ny), 1e-9) > 0.55:   # balconies on the sunny (south) side
+        for k in range(1, nf):
+            for i in range(0, n, 1):
+                Q((i + .1) / n, (i + .9) / n, k * FL - 0.15, k * FL + 1.0, (250, 244, 240), col)
+    if STYLE == 'investors': Q(0, 1, h - 0.7, h, col)                       # cornice
+def gable(q, h, line, mix, wall):
+    """a pitched roof on the footprint's minimum rectangle, ridge along its long side (farmers)"""
+    m = list(q.minimum_rotated_rectangle.exterior.coords)[:4]
+    if math.dist(m[0], m[1]) < math.dist(m[1], m[2]): m = m[1:] + m[:1]
+    c0, c1, c2, c3 = m
+    rh = min(4.0, 0.3 * math.dist(c1, c2))
+    r0 = ((c0[0] + c3[0]) / 2, (c0[1] + c3[1]) / 2); r1 = ((c1[0] + c2[0]) / 2, (c1[1] + c2[1]) / 2)
+    faces = [([c0, c1], [r1, r0]), ([c3, c2], [r1, r0])]
+    TILE = (190, 116, 94)
+    def tp(pt, z): return T(*P(pt[0], pt[1], z), SS)
+    polys_ = [(min(c0[1], c1[1]), [tp(c0, h), tp(c1, h), tp(r1, h + rh), tp(r0, h + rh)], mix(TILE)),
+              (min(c3[1], c2[1]), [tp(c3, h), tp(c2, h), tp(r1, h + rh), tp(r0, h + rh)], mix(tuple(int(c * 0.86) for c in TILE))),
+              ((c0[1] + c3[1]) / 2, [tp(c0, h), tp(c3, h), tp(r0, h + rh)], mix(shade(wall, 0, -1))),
+              ((c1[1] + c2[1]) / 2, [tp(c1, h), tp(c2, h), tp(r1, h + rh)], mix(shade(wall, 0, -1)))]
+    for _, pts, colr in sorted(polys_, key=lambda v: -v[0]): dr.polygon(pts, fill=colr, outline=line, width=lw)
 fogmix = lambda c, f: tuple(int(a * (1 - f) + b * f) for a, b in zip(c, FOG))
 for y0, typ, q, o in items:
     f = np.clip((y0 - SY) / DEPTH, 0, 1) ** 1.6 * 0.75
@@ -252,6 +283,9 @@ for y0, typ, q, o in items:
     if new:
         roof, wall, line = mix((248, 230, 226)), (238, 204, 197), mix((112, 52, 48))
         win, glass = mix((104, 92, 96)), mix((92, 104, 116))
+        if STYLE == 'residents': roof = mix((190, 208, 162))                       # green roofs
+        if STYLE == 'municipalities': roof = mix((236, 224, 220))
+        if STYLE == 'investors': roof, glass = mix((232, 226, 224)), mix((150, 168, 186))
     else:
         roof, wall, line = mix((238, 236, 232)), (224, 221, 216), mix((172, 168, 162))
         win = glass = None
@@ -263,8 +297,12 @@ for y0, typ, q, o in items:
         if nx * mx + ny * my < 0:
             quad = [T(*P(ax, ay, 0), SS), T(*P(bx, by, 0), SS), T(*P(bx, by, h), SS), T(*P(ax, ay, h), SS)]
             dr.polygon(quad, fill=mix(shade(wall, nx, ny)), outline=line, width=lw if new else 1)
-            if new: windows(ax, ay, bx, by, h, o['kind'], win, glass)
+            if new: windows(ax, ay, bx, by, h, o['kind'], win, glass, nx, ny, mix(shade(wall, nx, ny)))
+    if new and STYLE == 'farmers' and not q.interiors and q.area / max(q.minimum_rotated_rectangle.area, 1) > 0.8:
+        gable(q, h, line, mix, wall); continue
     dr.polygon([T(*P(x, y, h), SS) for x, y in cs], fill=roof, outline=line, width=lw if new else 1)
+    if new and STYLE == 'municipalities':                                  # parapet
+        dr.line([T(*P(x, y, h), SS) for x, y in cs], fill=line, width=lw * 2)
     for r in q.interiors:                                                  # courtyards: the far inner walls show
         rc = list(r.coords)
         dr.polygon([T(*P(x, y, h), SS) for x, y in rc], fill=mix(shade(wall, 0, 1)), outline=line, width=lw if new else 1)
@@ -372,7 +410,7 @@ dr.text((0, 0.2 * PXM), 'SECTION A–A', font=F_T, fill=INK)
 dr.text((dr.textlength('SECTION A–A', font=F_T) + 3 * PXM, 1.2 * PXM),
         'west → east along the model\'s section line, looking north', font=F_S, fill=(110, 106, 100))
 note = ('New buildings (light red): footprints read off this sheet (±2 m), heights ESTIMATED from the alternative\'s floor rule, 3.2 m per '
-        'floor; windows, shopfronts and trees schematic (no window or tree data). Existing (grey): Catastro floors, outside its frame 2 floors '
+        'floor; windows, shopfronts, roofs, balconies and trees schematic — each alternative its own building style (no such data). Existing (grey): Catastro floors, outside its frame 2 floors '
         'assumed. Heights ×%.1f.' % VEX)
 dr.text((0, H_PX - 2.2 * PXM), note, font=F_S, fill=(110, 106, 100))
 # scale bar 0–100–200 m at the cut plane
