@@ -65,7 +65,9 @@ for d in sys.argv[1:]:
         b = affinity.rotate(gp, a, origin=(0, 0)).bounds; return abs(b[2] - b[0] - (pers.bounds[2] - pers.bounds[0])) + abs(b[3] - b[1] - (pers.bounds[3] - pers.bounds[1]))
     ang = min(np.arange(0, 90.01, 0.5), key=misfit)                                              # the turn the print was given on the bed
     pers = affinity.rotate(pers, -ang, origin=(0, 0))
-    pers = affinity.translate(pers, gp.bounds[0] - pers.bounds[0], gp.bounds[1] - pers.bounds[1])
+    # centre on centre: a print cleaned for a fine nozzle (print_clean.py pulls every edge in by 0.05 mm) keeps its centre
+    pers = affinity.translate(pers, (gp.bounds[0] + gp.bounds[2] - pers.bounds[0] - pers.bounds[2]) / 2,
+                              (gp.bounds[1] + gp.bounds[3] - pers.bounds[1] - pers.bounds[3]) / 2)
     fit = pers.symmetric_difference(unary_union([hull(q) for q in polys(pers)])).area                # holes only, if it sits right
     sit = unary_union([hull(q) for q in polys(pers)]).symmetric_difference(gp).area
     pieces = [q for q in polys(sect) + polys(pers) if q.area >= MIN_AREA]

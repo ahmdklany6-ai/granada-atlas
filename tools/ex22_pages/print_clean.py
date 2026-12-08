@@ -11,7 +11,8 @@ same thickness, never wider than the original):
     and every gap that is left is at least 0.36 mm;
   · holes narrower than 0.3 mm or smaller than 0.25 mm² are filled (small tree crowns of the perspective become solid);
   · pinches (two lines just touching) are made into a solid joint.
-Check after: no line and no gap under 0.3 mm (a few corner points excepted); each section half stays one piece.
+Check after: no line and no gap under 0.3 mm (a few corner points excepted); each section half stays one piece; every mesh
+edge is shared by exactly two triangles.
 Usage: python3 tools/ex22_pages/print_clean.py <in.stl> <out.stl>   ("section" in the name → the window rule)
 Not part of the site or of the tests."""
 import os, sys, struct
@@ -77,6 +78,7 @@ if __name__ == '__main__':
     g, PT = load(src); g = g.simplify(0.005); b0 = g.bounds
     sect = 'section' in os.path.basename(src)
     g = clean(g, 0.13, 0.2 if sect else 0.0).intersection(box(*b0))
+    g = shapely.set_precision(g, 0.001)                  # on a 1 µm grid: no near-duplicate points, a closed mesh for the slicer
     n = write(dst, g, PT)
     thin = [q for q in polys(g.difference(g.buffer(-0.147).buffer(0.147, join_style=2))) if q.area > 0.005]
     gap = [q for q in polys(g.buffer(0.147, join_style=2).buffer(-0.147, join_style=2).difference(g)) if q.area > 0.005]
