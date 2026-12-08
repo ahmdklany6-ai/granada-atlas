@@ -1,380 +1,332 @@
-"""Exercise 2.2 · section perspectives of the future scenarios (owner, 1 Dec 2026: "sections with depth, like the examples, and show
-the additions"). A one-point perspective behind the cut A–A (scen_location.py shows where), looking ESE along Calle Santa Lucía to
-the Sierra Nevada: the cut in front (ground layers, cut walls black, floor lines), the street and the strip receding, the fence and
-the base on the right, the peaks on the horizon. Everything that exists is a black line drawing on white (Catastro footprints and
-floors); each group's additions are washed in the group's colour and named. The rules are drawn and written where they bind:
-the flight ceiling at the cut (RD 118/2019, frame.json), the protected view plane to the Sierra Nevada (5.3°), and each group's
-limit line. Dimensions on the cut.
-Honesty: heights = floors x 3 m; windows drawn on a regular grid (their real places are not mapped); the ground is flat; the
-Sierra Nevada ridge is schematic, with Mulhacén and Veleta placed by bearing and height; people are for scale; the groups'
-programmes, shapes and sizes are ours.
-Usage: python3 tools/ex22_pages/section_persp.py <today|farmers|residents|municipality|developer|defence> <out.png>  env FONT_DIR
-Not part of the site or of the tests."""
-import os, sys, json, math, random
+"""Exercise 2.2 · a SECTION-PERSPECTIVE of an alternative for its masterplan sheet (owner, 8 Dec 2026: "these four alternatives we
+made — we want to make them sections like the one circled in blue", with the Lviv board's SECTION 1-1 as the reference, to go under
+the map of each A1 sheet in place of the key; inspiration only, nothing copied).
+
+The cut runs west → east along SECT_Y (the same line as the model's section and the laser sections), across Las Gabias, the Río
+Dílar, the whole planning area, the buffer, the train and the air base, looking north. In front: the cut — the ground band and the
+buildings the line cuts (dark). Behind: everything north of the line in perspective, from an eye EYE_D m south of the line and
+EYE_H m up, on the same horizontal scale as the map (1:5000 at the cut plane).
+
+Where everything comes from — and what is an estimate:
+  · the ground: the masterplan sheet itself (the owner's A1 sheet as sent, read back pixel by pixel on its 1:5000 map frame
+    441200,4108430 + 2200 × 3220 m), reduced to its land covers (lawn, trees, paving, roads, fields, water) so labels and numbers drop out;
+  · the alternative's new buildings: their footprints read off the same sheet (the blue-white roofs), so they are the sheet's
+    schematic footprints at ±2 m; their HEIGHTS follow the alternative's own floor rule (alt_masterplan.py: housing 2 / 4–5 / 6–7
+    floors, mixed-use front 3 / 5 / 7, halls and offices about 9 m, public buildings about 9 m) by the zone the sheet's land-use
+    diagram gives at each building — an ESTIMATE, 3.2 m per floor, said on the drawing;
+  · existing buildings: Catastro footprints and floors (data/ex22/frame_NW.json, 3 m per floor); outside that frame they are read
+    off the sheet's grey roofs and drawn 2 floors high (ASSUMED, said on the drawing);
+  · heights ×VEXAG (1.5, as on the model and the laser sections); trees are flat dots on the ground, as on the sheet.
+Usage: python3 tools/ex22_pages/section_persp.py <sheet.png> <alt key> <out.png> [frame_NW.json]
+  alt key: municipalities | residents | farmers | investors (floor rule)   env FONT_DIR · DPI 300 · X0 441100 · X1 443200 ·
+  SECT_Y 4110205 · EYE_D 900 · EYE_H 200 · DEPTH 900 · VEXAG 1.5 · WIDTH_MM 420 (the slot under the map)
+Writes <out.png> (white background, true size at DPI) and <out>.pdf. Not part of the site or of the tests."""
+import os, sys, math
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
-from shapely.geometry import Polygon, LineString, Point, box
+from shapely.geometry import Polygon, LineString, box, Point
 from shapely.ops import unary_union
-from shapely import affinity
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import groups, _ex22
+import west_design as wd
 
-GROUP, OUT = sys.argv[1], sys.argv[2]
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-F = json.load(open(os.path.join(ROOT, 'data', 'ex22', 'frame.json'))); gd = groups.ground(F)
-FD = os.environ.get('FONT_DIR', ''); _fc = {}
-def fnt(w, s):
-    k = (w, int(s))
-    if k not in _fc: _fc[k] = ImageFont.truetype(os.path.join(FD, {'b': 'IBMPlexSans-SemiBold.ttf', 'r': 'IBMPlexSans-Regular.ttf'}[w]) if FD else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', int(s))
-    return _fc[k]
-INK, WHITE = (28, 26, 26), (255, 255, 255)
-C_CEIL, C_VIEW, C_LIMIT = (95, 95, 95), (190, 119, 119), (28, 26, 26)     # owner, 1 Dec: our colours only — red, its shades, grey, black
-GC = {k: (153, 43, 42) for k in ('farmers', 'residents', 'municipality', 'developer', 'defence')}; GC['today'] = (120, 120, 120)
-NAME = {'today': 'TODAY', 'farmers': 'FARMERS', 'residents': 'RESIDENTS', 'municipality': 'MUNICIPALITY', 'developer': 'INVESTOR',
-        'defence': 'MINISTRY OF DEFENCE'}
-tint = lambda c, a: tuple(int(255 - (255 - x) * a) for x in c)
-rng = random.Random(7)
+SHEET, ALT, OUT = sys.argv[1:4]
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+FRAME = sys.argv[4] if len(sys.argv) > 4 else os.path.join(ROOT, 'data/ex22/frame_NW.json')
+E = lambda k, d: float(os.environ.get(k, d))
+DPI, X0, X1, SY = E('DPI', 300), E('X0', 441100), E('X1', 443200), E('SECT_Y', 4110205)
+ED, EH, DEPTH, VEX, WMM = E('EYE_D', 900), E('EYE_H', 200), E('DEPTH', 900), E('VEXAG', 1.5), E('WIDTH_MM', 420)
+EX = (X0 + X1) / 2
+RULE = {'municipalities': ('mid', 5), 'residents': ('mid', 5), 'farmers': ('low', 3), 'investors': ('high', 7)}[ALT]
+FL = 3.2
 
-# ---- local frame (as section3d.py): u across (town -> base), v along the fence towards ESE, origin on the fence
-U, N = np.array(gd.U), np.array(gd.N); fl = gd.fence_line
-O = fl.interpolate(fl.project(Point(443640, 4110812))); O = np.array([O.x, O.y])
-to_w = lambda u, v: tuple(O + U * v - N * u)
-to_l = lambda x, y: (float(-np.dot(np.array([x, y]) - O, N)), float(np.dot(np.array([x, y]) - O, U)))
-L = lambda g: affinity.affine_transform(g, [-N[0], -N[1], U[0], U[1], float(np.dot(O, N)), float(-np.dot(O, U))])
-
-# ---- camera: behind the cut A–A (v = VC), eye 4.5 m up, looking along +v
-W, H = 3840, 2160
-VC, VCAM, UC, ZC = 40.0, 0.0, -29.0, 4.5
-CU0, CU1 = -62.0, 6.0                                # the cut shown across the picture
-FOC = (W * 0.965) * (VC - VCAM) / (CU1 - CU0)
-CX, YH = W / 2 + 0, 1300.0
-VMAX = 900.0
-def P(u, v, z):
-    dv = max(0.5, v - VCAM); return (CX + FOC * (u - UC) / dv, YH - FOC * (z - ZC) / dv)
-dist = lambda u, v, z: math.sqrt((u - UC) ** 2 + (v - VCAM) ** 2 + (z - ZC) ** 2)
-TANH = (W / 2 + 60) / FOC
-FRUST = Polygon([(UC - (VC - VCAM) * TANH, VC), (UC + (VC - VCAM) * TANH, VC), (UC + (VMAX - VCAM) * TANH, VMAX), (UC - (VMAX - VCAM) * TANH, VMAX)])
-clipL = lambda g: g.intersection(FRUST)
-
-strip = unary_union([p for p in gd.parcels if p.contains(Point(443700, 4110820)) or p.contains(Point(443822, 4110818))])
-Lstrip, Lbase = L(strip), L(gd.base)
-WID = {'secondary': 13, 'tertiary': 11, 'residential': 8, 'unclassified': 8, 'service': 5, 'living_street': 6, 'pedestrian': 5,
-       'footway': 2.5, 'cycleway': 2.5, 'path': 2, 'steps': 2}
-Lstreets = clipL(L(unary_union([g.buffer(WID.get(s.get('hw'), 6) / 2, cap_style=2) for g, s in gd.streets])))
-blds = []
-for g, b in gd.blds:
-    q = clipL(L(g))
-    for qq in (q.geoms if hasattr(q, 'geoms') else [q]):
-        if qq.geom_type == 'Polygon' and qq.area > 4: blds.append((qq, (b.get('lv') or 1) * 3.0, b))
-santa = L(unary_union([g for g, s in gd.streets if s.get('nm') == 'Calle Santa Lucía']))
-qq = LineString([(-200, VC + 0.5), (200, VC + 0.5)]).intersection(santa)
-EYE_U = (qq if qq.geom_type == 'Point' else list(qq.geoms)[0]).x if not qq.is_empty else -7.5
-TAN5 = math.tan(math.radians(5.3)); HALF = math.radians(8)
-view_z = lambda v: 1.6 + max(0.0, v - VC) * TAN5
-ceil_at = lambda u, v: _ex22.allowed_at(F, *to_w(u, v))
-
-# ---- each group's additions in local coordinates: volumes (poly, z0, z1, label), ground (poly, kind), lines, trees, people, limits
-def additions(g):
-    vols, ground, lines, trees, limits, notes = [], [], [], [], [], []
-    S_ = clipL(Lstrip)
-    if g == 'farmers':
-        ground.append((S_.buffer(-2), 'rows'))
-        ground.append((clipL(Lbase.buffer(-14)).intersection(box(14, VC, 400, 400)), 'rows_far'))
-        vols.append((box(EYE_U - 46, VC - 6, EYE_U - 24, 72).intersection(Lstrip.buffer(-4)), 0, 6.0, 'farm hall · 1 floor'))
-        vols.append((box(EYE_U - 60, 150, EYE_U - 46, 200).intersection(Lstrip.buffer(-2)), 0, 5.0, 'covered market'))
-        lines.append((LineString([(EYE_U + 7, VC), (EYE_U + 7, 600)]), (95, 95, 95), 'acequia reopened'))
-        limits.append(('wall', LineString([(EYE_U - 5, VC), (EYE_U - 5, 230)]), 'FARMLAND LIMIT — no building between the avenue and the street'))
-        notes = ['fields kept on the strip; base land back to farming (phase 2)', 'farm hall and covered market, 1 floor', 'the acequia along Calle Santa Lucía reopened']
-    if g == 'residents':
-        R = groups.residents(F, gd)
-        ground.append((clipL(L(R.park)).buffer(-1), 'park'))
-        ground.append((clipL(L(R.allot)), 'rows'))
-        ground.append((clipL(L(R.prom)), 'path'))
-        vols.append((clipL(L(R.hall)), 0, 6.0, 'community hall · 2 floors'))
-        trees += [to_l(x, y) for x, y in R.trees + R.row]
-        limits.append(('view', None, 'PROTECTED VIEW TO SIERRA NEVADA — nothing above this plane'))
-        notes = ['the strip becomes a public park: allotments, meadow, orchard', 'community hall, 2 floors', 'promenade and trees along the fence · the base stays']
-    if g == 'municipality':
-        vols.append((box(EYE_U - 46, 150, EYE_U - 14, 215).intersection(Lstrip.buffer(-4)), 0, min(9.0, view_z(150) - 0.5), 'school / health centre'))
-        ground.append((box(EYE_U - 60, 215, EYE_U - 12, 250).intersection(Lstrip), 'square'))
-        for v0 in (VC - 8, 84):
-            h = min(9.0, math.floor((view_z(v0) - 0.6) / 3) * 3) if v0 > VC else 9.0
-            vols.append((box(EYE_U - 40, v0, EYE_U - 14, v0 + 36).intersection(Lstrip.buffer(-4)), 0, max(3.0, h), 'homes in the MC1 form'))
-        for u_ in (EYE_U + 40, EYE_U + 95): lines.append((LineString([(u_, VC), (u_, 700)]), GC['municipality'], 'street axis continued'))
-        limits.append(('view', None, 'PROTECTED VIEW TO SIERRA NEVADA — every building stays under this plane'))
-        notes = ['school / health centre and homes, stepped under the view plane', 'civic square at the metro stop', 'the town\'s streets continued into the base']
-    if g == 'developer':
-        D = groups.developer(F, gd)
-        for b in D.B:
-            q = clipL(L(b.g))
-            if not q.is_empty: vols.append((q, 0, b.floors * 3.0, f'housing blocks, {D.P["fl_min"]}–{D.P["fl_max"]} floors'))
-        for r in D.grid2c:
-            q = clipL(L(r))
-            if not q.is_empty and q.area > 100: vols.append((q, 0, 15.0, 'phase 2 (if the base leaves)'))
-        limits.append(('ceil', None, 'FLIGHT CEILING — the blocks rise to 1 m under it'))
-        limits.append(('view', None, 'PROTECTED VIEW — the blocks must stay under this plane'))
-        notes = [f'{len(D.B)} housing blocks, {D.P["fl_min"]}–{D.P["fl_max"]} floors, ≈ {D.P["dw1"]:.0f} homes (estimate)', 'shops on Avenida de Poniente',
-                 'phase 2 on the base only if the base leaves (light)']
-    if g == 'defence':
-        M = groups.defence(F, gd)
-        ground.append((S_.buffer(-2), 'meadow'))
-        ground.append((clipL(L(M.clear)), 'band'))
-        ground.append((clipL(L(M.road)), 'road'))
-        q = clipL(L(M.inner_fence.buffer(0.2)))
-        lines.append((L(M.inner_fence), GC['defence'], 'inner fence'))
-        limits.append(('band', clipL(L(gd.base.difference(gd.base.buffer(-11)))), 'SECURITY BAND — nothing within 11 m of the fence'))
-        limits.append(('ceil', None, 'FLIGHT CEILING — nothing above'))
-        notes = ['the base stays closed', 'the strip stays an open meadow: no buildings, no gatherings (our reading)', 'inner fence 6 m in, patrol road, masts']
-    if g == 'today':
-        limits += [('ceil', None, 'FLIGHT CEILING (RD 118/2019) — nothing above'), ('view', None, 'THE VIEW TO SIERRA NEVADA along Calle Santa Lucía')]
-        notes = ['the empty strip between Avenida de Poniente and Calle Santa Lucía, 1.7 ha', 'the base fence on the right', 'Calle Santa Lucía points at Veleta and Mulhacén']
-    return vols, ground, lines, trees, limits, notes
+# ---------------------------------------------------------------- the sheet and its map frame
+im = Image.open(SHEET).convert('RGB')
+if im.size != (1446, 2048): im = im.resize((1446, 2048), Image.LANCZOS)
+A = np.asarray(im).astype(int)
+FX0, FY0, FW, FH = 441200.0, 4108430.0, 2200.0, 3220.0
+U0, U1, V1 = 31.0, 1101.0, 1658.0                       # the map frame's border on the sheet (px)
+K = (U1 - U0) / FW
+to_px = lambda x, y: (U0 + (x - FX0) * K, V1 - (y - FY0) * K)
+to_m = lambda u, v: (FX0 + (u - U0) / K, FY0 + (V1 - v) / K)
+# the land-use diagram (right column): a smaller copy of the same map, 0.1063 px per m (fixed on the river park's west edge and
+# the base boundary along the line, and on the planning area's north and south edges)
+mini = lambda x, y: (1165 + (x - 441420) * 0.1063, 1194 - (y - 4110387) * 0.1063)
+r_, g_, b_ = A[..., 0], A[..., 1], A[..., 2]
 
 
-vols, ground_add, glines, trees, limits, notes = additions(GROUP)
-gcol = GC[GROUP]
+def zone(x, y):
+    u, v = mini(x, y); u, v = int(round(u)), int(round(v))
+    r, g, b = A[v, u]
+    if r > 205 and b > 175 and b < r - 18 and g > 200: return 'buffer'
+    if r < 100 and g < 45: return 'square'
+    if b > r + 12 and r > 135: return 'housing'
+    if b > r + 15: return 'civic'
+    if r > 140 and g < 90: return 'mixed'
+    if r > g + 30 and r < 140: return 'work'
+    if r > 185 and g > 165 and b < g - 30: return 'farm'
+    if r > 120 and g > 110 and b < g - 20: return 'green'
+    return 'other'
 
-# ---- canvas: sky, mountains, ground
-im = Image.new('RGB', (W, H), WHITE); d = ImageDraw.Draw(im, 'RGBA')
-for y in range(int(YH) - 1100, int(YH), 14):                     # sky: fine horizontal hatching, as in a pen drawing
-    a = int(26 + 50 * (y - (YH - 1100)) / 1100)
-    d.line([(0, y), (W, y)], fill=(150, 150, 150, a), width=2)
-# the Sierra Nevada: bearing of the view 107.1°; Veleta 112.2° / 6.1°, Mulhacén 109.2° / 5.3° (ridge between and around: schematic)
-VIEWB = 107.1
-def mpt(brg, ang): return (CX + FOC * math.tan(math.radians(brg - VIEWB)), YH - FOC * math.tan(math.radians(ang)))
-ridge = [(80, 1.2), (88, 2.1), (94, 3.0), (99, 3.8), (103, 4.4), (106, 4.9), (109.2, 5.3), (110.6, 5.0), (112.2, 6.1), (114, 5.2), (117, 4.6),
-         (121, 4.0), (126, 3.1), (132, 2.4), (140, 1.6), (150, 1.0)]
-rp = []
-for (b0, a0), (b1, a1) in zip(ridge, ridge[1:]):
-    for t in np.linspace(0, 1, 8, endpoint=False):
-        rp.append(mpt(b0 + (b1 - b0) * t, a0 + (a1 - a0) * t + (rng.uniform(-0.08, 0.08) if 0 < t < 1 else 0)))
-rp.append(mpt(*ridge[-1]))
-d.polygon(rp + [(rp[-1][0], YH), (rp[0][0], YH)], fill=(247, 247, 247))
-d.line(rp, fill=(95, 95, 95), width=3)
-for (bx, by), (cx_, cy_) in zip(rp, rp[1:]):                     # snow: short hatch under the ridge where it is high
-    if YH - by > FOC * math.tan(math.radians(4.0)):
-        d.line([(bx, by + 6), (bx - 10, by + 40)], fill=(180, 180, 180), width=2)
-for nm, brg, ang, hm, dx in (('Mulhacén 3,479 m', 109.2, 5.3, 30.3, -1), ('Veleta 3,396 m', 112.2, 6.1, 25.4, 1)):
-    x, y = mpt(brg, ang); tx = x + dx * 160; d.line([(x, y - 8), (tx, y - 90)], fill=(95, 95, 95), width=3)
-    d.text((tx, y - 100), f'{nm} · {hm} km', font=fnt('b', 30), fill=(70, 70, 70), anchor='rs' if dx < 0 else 'ls', stroke_width=6, stroke_fill=WHITE)
-d.rectangle([0, YH, W, H], fill=(243, 243, 243))
-def gpoly(g, fill, outline=None, w=1, z=0.0):
-    for q in (g.geoms if hasattr(g, 'geoms') else [g]):
-        if q.geom_type == 'Polygon' and not q.is_empty and q.area > 0.5:
-            d.polygon([P(x, y, z) for x, y in q.exterior.coords], fill=fill, outline=outline, width=w)
-gpoly(clipL(Lbase), (226, 226, 226))
-gpoly(Lstreets, (252, 252, 250), (190, 190, 190), 2)
-for g, kind in ground_add:
-    fills = {'rows': tint(gcol, 0.30), 'rows_far': tint(gcol, 0.2), 'park': tint(gcol, 0.16), 'path': tint(gcol, 0.25),
-             'square': tint(gcol, 0.30), 'meadow': tint((140, 140, 140), 0.3), 'band': tint(gcol, 0.4), 'road': tint(gcol, 0.6)}
-    gpoly(g, fills[kind] + (255,))
-    if kind in ('rows', 'rows_far', 'meadow'):
-        for q in (g.geoms if hasattr(g, 'geoms') else [g]):
-            if q.geom_type != 'Polygon' or q.is_empty: continue
-            mnx, mny, mxx, mxy = q.bounds
-            for uu in np.arange(mnx, mxx, 2.5 if kind != 'meadow' else 5):
-                s_ = LineString([(uu, mny), (uu, mxy)]).intersection(q)
-                for t in (s_.geoms if hasattr(s_, 'geoms') else [s_]):
-                    if t.is_empty or t.length < 1: continue
-                    a, b = t.coords[0], t.coords[-1]
-                    d.line([P(a[0], a[1], 0), P(b[0], b[1], 0)], fill=tuple(max(0, c - 70) for c in gcol) + (110,), width=2)
 
-# ---- solids, painted far to near; cut faces black with floor lines
-items = []
-def add_solid(g, z0, z1, kind, info=None):
-    for q in (g.geoms if hasattr(g, 'geoms') else [g]):
-        if q.geom_type != 'Polygon' or q.area < 2: continue
-        q = q.simplify(0.25); ring = list(q.exterior.coords)
-        if Polygon(ring).exterior.is_ccw: ring = ring[::-1]
-        for a, b in zip(ring, ring[1:]):
-            dx, dy = b[0] - a[0], b[1] - a[1]; ln = math.hypot(dx, dy)
-            if ln < 0.05: continue
-            nu, nv = -dy / ln, dx / ln
-            mu, mv = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-            if nu * (UC - mu) + nv * (VCAM - mv) <= 0: continue          # faces away from the camera
-            cut = abs(a[1] - VC) < 0.3 and abs(b[1] - VC) < 0.3
-            items.append((dist(mu, mv, (z0 + z1) / 2), 'wall', (a, b, z0, z1), kind, cut, info))
-        if ZC > z1: items.append((dist(q.centroid.x, q.centroid.y, z1) - 0.1, 'roof', (ring, z1), kind, False, info))
-for q, h, b in blds: add_solid(q, 0, h, 'ex')
-vols = [(clipL(q), z0, z1, lab_) for q, z0, z1, lab_ in vols]          # cut at A–A
-for q, z0, z1, lab_ in vols: add_solid(q, z0, z1, 'new', lab_)
-for u, v in trees:
-    if FRUST.contains(Point(u, v)): items.append((dist(u, v, 4), 'tree', (u, v), 'new', False, None))
-for v in (58, 95, 140, 210, 300):                                   # people on the street, for scale
-    items.append((dist(EYE_U - 2.5, v, 1), 'person', (EYE_U - 2.2 - rng.uniform(0, 1.5), v, rng.randint(0, 3)), 'ex', False, None))
-if GROUP in ('residents', 'farmers', 'municipality'):
-    for v in (66, 120, 170):
-        items.append((dist(EYE_U - 30, v, 1), 'person', (EYE_U - 24 - rng.uniform(0, 14), v, rng.randint(0, 3)), 'new', False, None))
-# the fence: a post every 3 m, two wires
-fen = clipL(L(fl))
-for seg in (fen.geoms if hasattr(fen, 'geoms') else [fen]):
-    if seg.length < 1: continue
-    for t in np.arange(0, seg.length, 3.0):
-        p = seg.interpolate(t); items.append((dist(p.x, p.y, 1.2), 'post', (p.x, p.y), 'ex', False, None))
-    items.append((dist(*seg.interpolate(seg.length / 2).coords[0], 2) + 30, 'wire', seg, 'ex', False, None))
+def mask_polys(m, min_area, open_px=1):
+    """a pixel mask → polygons in metres (runs per row, unioned), opened by open_px to drop thin lines"""
+    boxes = []
+    for v in range(m.shape[0]):
+        row = m[v]
+        if not row.any(): continue
+        d = np.diff(np.concatenate([[0], row.astype(int), [0]]))
+        for s, e in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]): boxes.append(box(s, v, e, v + 1))
+    g = unary_union(boxes)
+    if open_px: g = g.buffer(-open_px, join_style=2).buffer(open_px, join_style=2)
+    out = []
+    for q in getattr(g, 'geoms', [g]):
+        if q.geom_type != 'Polygon' or q.is_empty: continue
+        q = Polygon([to_m(*c) for c in q.exterior.coords], [[to_m(*c) for c in r.coords] for r in q.interiors]).simplify(1.2)
+        if q.area >= min_area: out.append(q)
+    return out
 
-def window_grid(a, b, z0, z1, col, w):
-    ln = math.hypot(b[0] - a[0], b[1] - a[1])
-    if ln < 4 or z1 - z0 < 3: return
-    fl_ = int((z1 - z0 + 0.1) // 3)
-    n = max(1, int(ln // 3.6)); step = ln / n
-    for f_ in range(fl_):
-        zb = z0 + f_ * 3 + 0.9; zt = zb + 1.4
-        for i in range(n):
-            t0 = (i * step + step / 2 - 0.6) / ln; t1 = (i * step + step / 2 + 0.6) / ln
-            p0 = (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0); p1 = (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)
-            pts = [P(p0[0], p0[1], zb), P(p1[0], p1[1], zb), P(p1[0], p1[1], zt), P(p0[0], p0[1], zt)]
-            if abs(pts[1][0] - pts[0][0]) < 3: continue
-            d.polygon(pts, outline=col, width=w)
 
-def person(u, v, kind, col):
-    x, y = P(u, v, 0); s = FOC / max(1, v - VCAM)                       # px per metre at that depth
-    hgt = 1.72 * s; hd = 0.11 * s
-    d.ellipse([x - hd, y - hgt, x + hd, y - hgt + 2 * hd], outline=col, width=max(1, int(s * 0.03)), fill=WHITE)
-    body = [(x - 0.22 * s, y - hgt + 2.2 * hd), (x + 0.22 * s, y - hgt + 2.2 * hd), (x + 0.17 * s, y - 0.85 * s), (x - 0.17 * s, y - 0.85 * s)]
-    d.polygon(body, fill=WHITE, outline=col, width=max(1, int(s * 0.03)))
-    d.line([(x - 0.08 * s, y - 0.85 * s), (x - 0.13 * s - (kind % 2) * 0.1 * s, y)], fill=col, width=max(1, int(s * 0.05)))
-    d.line([(x + 0.08 * s, y - 0.85 * s), (x + 0.12 * s + (kind % 2) * 0.1 * s, y)], fill=col, width=max(1, int(s * 0.05)))
+D = wd.load(FRAME)
+NWF = box(*D['FR'].bounds)
+# the planning area: what the land-use diagram colours (not green / other), plus the parks inside, east of the river
+ROI = box(441300, SY, X1 + 200, SY + DEPTH)
+newm = (b_ - r_ >= 5) & (r_ >= 215) & (g_ >= r_)
+lo_u, lo_v = to_px(ROI.bounds[0], ROI.bounds[3]); hi_u, hi_v = to_px(ROI.bounds[2], ROI.bounds[1])
+win = np.zeros_like(newm); win[int(max(lo_v, 0)):int(hi_v) + 2, int(max(lo_u, U0)):int(min(hi_u, U1))] = True
+# the train line along the planning area's north edge (today's fence there, extended east); the land-use diagram is too coarse
+# to tell the mixed-use front (MIXED_D m deep: one band along the train; the investors' double row is deeper) from the row behind it
+_a, _b = (441478.7, 4110336.2), (442449.0, 4110561.4)
+_k = 2000 / math.dist(_a, _b)
+TRAIN = LineString([_a, (_a[0] + (_b[0] - _a[0]) * _k, _a[1] + (_b[1] - _a[1]) * _k)])
+MIXED_D = 200.0 if ALT == 'investors' else 45.0
+NEW = []
+for q in mask_polys(newm & win, 60):
+    c = q.representative_point(); z = zone(c.x, c.y)
+    if z == 'mixed' and TRAIN.distance(c) > MIXED_D: z = 'housing'
+    if z in ('other', 'buffer') and q.area < 150: continue
+    hole = len(q.interiors) > 0
+    mrr = q.minimum_rotated_rectangle; rect = q.area / max(mrr.area, 1)
+    house, mfl = RULE
+    if z == 'mixed': fl, kind = mfl, 'mixed'
+    elif z == 'work': fl, kind = 9.0 / FL, 'work'
+    elif z == 'civic': fl, kind = 9.0 / FL, 'civic'
+    elif house == 'low': fl, kind = 2, 'housing'
+    elif house == 'high': fl, kind = (7 if hole else 6), 'housing'
+    else: fl, kind = (4 if (rect > 0.85 and not hole and q.area > 300) else 5), 'housing'
+    if z == 'housing' and house != 'low' and q.area < 450 and rect > 0.8 and q.distance(D['river']) < 150: fl = 4   # point houses by the river park
+    NEW.append(dict(g=q, h=fl * FL, kind=kind, new=True))
+# existing: Catastro inside frame_NW, the sheet's grey roofs elsewhere (2 floors assumed)
+OLD = []
+for g, b in D['blds']:
+    for q in getattr(g, 'geoms', [g]):
+        if q.geom_type == 'Polygon' and q.intersects(ROI) and q.area > 15:
+            OLD.append(dict(g=q, h=(b.get('lv') or 1) * 3.0, kind='old', new=False, src='catastro'))
+grey = (abs(r_ - g_) < 4) & (abs(g_ - b_) < 4) & (r_ >= 214) & (r_ <= 229)
+NEWU = unary_union([n['g'] for n in NEW]).buffer(4) if NEW else Polygon()
+for q in mask_polys(grey & win, 30, open_px=1.5):
+    if q.intersects(NWF.buffer(-5)) or q.intersects(NEWU): continue
+    w_ = q.minimum_rotated_rectangle; ex = w_.exterior.coords
+    a_, b2 = math.dist(ex[0], ex[1]), math.dist(ex[1], ex[2])
+    if q.area > 4000 or min(a_, b2) < 5 or max(a_, b2) / max(min(a_, b2), 1) > 8: continue      # roads and big merged areas
+    OLD.append(dict(g=q, h=6.0, kind='old', new=False, src='sheet'))
+print('%s: %d new buildings (%s), %d existing (%d Catastro, %d read off the sheet)' % (ALT, len(NEW),
+      ', '.join('%s %d' % (k, sum(1 for n in NEW if n['kind'] == k)) for k in ('housing', 'mixed', 'work', 'civic')),
+      len(OLD), sum(1 for o in OLD if o['src'] == 'catastro'), sum(1 for o in OLD if o['src'] == 'sheet')))
 
-def tree(u, v, col):
-    x, y = P(u, v, 0); s = FOC / max(1, v - VCAM); h = 4.6 * s; r = 2.3 * s
-    d.line([(x, y), (x, y - h)], fill=(70, 70, 70), width=max(1, int(0.18 * s)))
-    pts = []
-    for t in np.linspace(0, 2 * math.pi, 26, endpoint=False):
-        rr = r * (1 + 0.12 * math.sin(5 * t + u)); pts.append((x + rr * math.cos(t), y - h - 0.2 * r + 0.9 * rr * math.sin(t)))
-    d.polygon(pts, fill=tint((153, 43, 42), 0.16) + (235,), outline=(190, 119, 119), width=max(1, int(0.06 * s)))
-    for _ in range(int(6 + r / 6)):
-        a_ = rng.uniform(0, 2 * math.pi); rr = rng.uniform(0, 0.7) * r; cx, cy = x + rr * math.cos(a_), y - h - 0.2 * r + 0.8 * rr * math.sin(a_); q = max(2, 0.18 * r)
-        d.arc([cx - q, cy - q, cx + q, cy + q], 200, 340, fill=(190, 119, 119), width=max(1, int(0.04 * s)))
+# ---------------------------------------------------------------- projection (picture plane = the cut, metres)
+def P(x, y, z):
+    t = ED / (y - SY + ED)
+    return EX + (x - EX) * t, EH + (z * VEX - EH) * t
 
-for _, typ, geo, kind, cut, info in sorted(items, key=lambda t: -t[0]):
-    if typ == 'wall':
-        a, b, z0, z1 = geo
-        pts = [P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)]
-        if kind == 'ex':
-            fill, line, wcol = (CUT_EX := (24, 22, 22)) if cut else WHITE, INK, (120, 120, 120)
-        else:
-            fill, line, wcol = (tuple(int(c * 0.55) for c in gcol) if cut else tint(gcol, 0.42)), tuple(int(c * 0.55) for c in gcol), tuple(int(c * 0.6) for c in gcol)
-            if info and 'phase 2' in info: fill, wcol = tint(gcol, 0.14), tint(gcol, 0.4)
-        d.polygon(pts, fill=fill, outline=line, width=2)
-        if cut:
-            for zf in np.arange(z0 + 3, z1, 3): d.line([P(a[0], a[1], zf), P(b[0], b[1], zf)], fill=WHITE, width=3)
-        else: window_grid(a, b, z0, z1, wcol, 2)
-    elif typ == 'roof':
-        ring, z1 = geo
-        d.polygon([P(x, y, z1) for x, y in ring], fill=(236, 236, 236) if kind == 'ex' else tint(gcol, 0.6), outline=INK if kind == 'ex' else tuple(int(c * 0.55) for c in gcol), width=2)
-    elif typ == 'tree': tree(*geo, None)
-    elif typ == 'person': person(*geo, INK if kind == 'ex' else tuple(int(c * 0.6) for c in gcol))
-    elif typ == 'post':
-        u, v = geo; d.line([P(u, v, 0), P(u, v, 2.5)], fill=INK, width=max(1, int(FOC / max(1, v) * 0.08)))
-    elif typ == 'wire':
-        seg = geo; pts = [seg.interpolate(t) for t in np.arange(0, seg.length + 0.1, 2)]
-        for z in (2.5, 1.3): d.line([P(p.x, p.y, z) for p in pts], fill=INK, width=2)
+S = WMM / (X1 - X0)                                    # mm per metre in the picture plane (1:5000 at 420 mm)
+PXM = DPI / 25.4
+SOIL = 14.0                                            # m of ground band under the cut line
+ZTOP = P(EX, SY + DEPTH, 0)[1] + 4
+HL_MM, HB_MM = 16.0 if True else 0, 15.0                              # room for labels above and below
+W_PX = int(round(WMM * PXM)); PIC_H = (ZTOP + SOIL) * S
+H_PX = int(round((HL_MM + PIC_H + HB_MM) * PXM))
+SS = 2                                                 # supersampling of the picture
+def T(X, Z, ss=1): return ((X - X0) * S * PXM * ss, (HL_MM + (ZTOP - Z) * S) * PXM * ss)
 
-# the cut through the ground: layers (topsoil, fill, gravel), the cut line
-gy0, gy1 = P(CU0, VC, 0)[1], P(CU0, VC, -3)[1]
-xa, xb = P(CU0 - 40, VC, 0)[0], P(CU1 + 40, VC, 0)[0]
-d.rectangle([0, gy0, W, gy1], fill=(60, 60, 60))
-for i, (z0, z1, col) in enumerate(((0, -0.6, (36, 36, 36)), (-0.6, -1.8, (90, 90, 90)), (-1.8, -3, (130, 130, 130)))):
-    ya, yb = P(0, VC, z0)[1], P(0, VC, z1)[1]; d.rectangle([0, ya, W, yb], fill=col)
-    for k in range(400):
-        x = rng.uniform(0, W); y = rng.uniform(ya + 3, yb - 3); r = rng.uniform(1.5, 4.5) if i else 1.2
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(205, 205, 205, 120))
-d.line([(0, gy0), (W, gy0)], fill=INK, width=6)
+# ---- the ground: the sheet reduced to its land covers, seen in perspective
+cov = np.zeros(A.shape[:2], np.uint8)                  # 0 white ground
+CLS = [(1, (r_ < 150) & (g_ > r_ + 15) & (g_ > b_ + 10)),                      # tree crowns (dark green dots)
+       (2, (g_ > r_ + 8) & (g_ > b_ + 12) & (r_ >= 150)),                       # lawns, gardens, parks
+       (3, (r_ > g_ + 6) & (r_ > 215) & (b_ > 200)),                            # pale pink paving
+       (4, (abs(r_ - g_) < 5) & (abs(g_ - b_) < 5) & (r_ > 190) & (r_ < 236)),  # roads, yards, grey roofs
+       (5, (b_ > r_ + 25) & (r_ < 150)),                                        # water
+       (6, (r_ > b_ + 25) & (g_ > b_ + 15) & (r_ > 170) & (g_ > 170)),          # fields (khaki / straw)
+       (7, (b_ - r_ >= 5) & (r_ >= 215) & (g_ >= r_))]                          # new roofs (hidden under the volumes)
+for k, m in CLS: cov[m & (cov == 0)] = k
+covi = Image.fromarray(cov).filter(ImageFilter.ModeFilter(5))                  # labels, numbers and thin lines drop out
+cov = np.asarray(covi)
+PAL = np.array([(250, 249, 245), (150, 172, 128), (205, 220, 188), (240, 222, 216), (226, 224, 220), (150, 186, 212),
+                (226, 222, 190), (226, 224, 220)], float)
+FOG = np.array((252, 251, 248), float)
+gw, gh = W_PX * SS, int(round((HL_MM + ZTOP * S) * PXM * SS))
+Xs = X0 + (np.arange(gw) + 0.5) / (S * PXM * SS)
+Zs = ZTOP - ((np.arange(gh) + 0.5) / (PXM * SS) - HL_MM) / S
+pic = np.tile(np.array((255, 255, 255), float), (gh, gw, 1))
+for j in range(gh):
+    Z = Zs[j]
+    if Z <= 0 or Z >= EH: continue
+    t = 1 - Z / EH; y = SY + ED * (1 / t - 1)
+    if y > SY + DEPTH: continue
+    x = EX + (Xs - EX) / t
+    u, v = to_px(x, y)
+    ok = (u >= U0) & (u < U1 - 1) & (v >= 92) & (v < V1)
+    ui = np.clip(u.astype(int), 0, A.shape[1] - 1); vi = int(np.clip(v, 0, A.shape[0] - 1))
+    c = PAL[cov[vi, ui]]
+    f = np.clip((y - SY) / DEPTH, 0, 1) ** 1.6 * 0.75                       # haze with depth
+    c = c * (1 - f) + FOG * f
+    c[~ok] = (255, 255, 255)
+    pic[j] = c
+img = Image.fromarray(np.vstack([pic, np.full((H_PX * SS - gh, gw, 3), 255.0)]).astype(np.uint8))
+dr = ImageDraw.Draw(img)
 
-# group lines (acequia, street axes, inner fence)
-for ln_, col, lab_ in glines:
-    q = clipL(ln_)
-    for seg in (q.geoms if hasattr(q, 'geoms') else [q]):
-        if seg.is_empty or seg.length < 2: continue
-        pts = [seg.interpolate(t) for t in np.arange(0, seg.length, 2)]
-        for i in range(0, len(pts) - 1, 2): d.line([P(pts[i].x, pts[i].y, 0.05), P(pts[i + 1].x, pts[i + 1].y, 0.05)], fill=col, width=6)
+# ---- the volumes, far to near: walls facing the eye, then the roof
+INK = (40, 38, 36); RED = (153, 43, 42)
+def shade(base, nx, ny):
+    l = 0.78 + 0.22 * max(0, -ny / math.hypot(nx, ny) * 0.8 + nx / math.hypot(nx, ny) * 0.35)
+    return tuple(int(c * l) for c in base)
+vols = []
+for o in OLD + NEW:
+    g = o['g'].intersection(box(X0 - 600, SY, X1 + 600, SY + DEPTH))
+    for q in getattr(g, 'geoms', [g]):
+        if q.geom_type == 'Polygon' and q.area > 8: vols.append((q.bounds[1], q, o))
+vols.sort(key=lambda v: -v[0])
+lw = max(1, int(0.07 * PXM * SS))
+for _, q, o in vols:
+    h = o['h']; new = o['new']
+    f = np.clip((q.bounds[1] - SY) / DEPTH, 0, 1) ** 1.6 * 0.75
+    mix = lambda c: tuple(int(a * (1 - f) + b * f) for a, b in zip(c, FOG))
+    roof = mix((255, 255, 255) if new else (236, 234, 230)); wall = (236, 234, 231) if new else (222, 219, 214)
+    line = mix((34, 32, 30) if new else (168, 164, 158))
+    cs = list(q.exterior.coords)
+    if not Polygon(cs).exterior.is_ccw: cs = cs[::-1]
+    for (ax, ay), (bx, by) in zip(cs, cs[1:]):
+        nx, ny = by - ay, -(bx - ax)
+        mx, my = (ax + bx) / 2 - EX, (ay + by) / 2 - (SY - ED)
+        if nx * mx + ny * my < 0:
+            quad = [T(*P(ax, ay, 0), SS), T(*P(bx, by, 0), SS), T(*P(bx, by, h), SS), T(*P(ax, ay, h), SS)]
+            dr.polygon(quad, fill=mix(shade(wall, nx, ny)), outline=line, width=lw if new else 1)
+    dr.polygon([T(*P(x, y, h), SS) for x, y in cs], fill=roof, outline=line, width=lw if new else 1)
+    for r in q.interiors:                                                  # courtyards: the far inner walls show
+        rc = list(r.coords)
+        dr.polygon([T(*P(x, y, h), SS) for x, y in rc], fill=mix(shade(wall, 0, 1)), outline=line, width=lw)
 
-# ---- the rules where they bind
-labels = []
-def label(p, t, col, dx, dy, size=32):
-    labels.append((p, t, col, dx, dy, size))
-kinds = {k for k, *_ in limits}
-if 'ceil' in kinds:
-    us = np.arange(CU0 - 30, CU1 + 30, 1.0)
-    pts = [P(u, VC, ceil_at(u, VC)) for u in us if np.isfinite(ceil_at(u, VC))]
-    d.line(pts, fill=C_CEIL, width=6)
-    zc = ceil_at(EYE_U - 30, VC); t = [l for l in limits if l[0] == 'ceil'][0][2]
-    label(P(EYE_U - 30, VC, zc), t + f'  ({zc:.0f} m above the ground here)', C_CEIL, -120, -160)
-if 'view' in kinds:
-    e = P(EYE_U, VC, 1.6); far = VMAX
-    l_ = P(EYE_U - (far - VC) * math.tan(HALF), far, view_z(far)); r_ = P(EYE_U + (far - VC) * math.tan(HALF), far, view_z(far))
-    d.polygon([e, l_, r_], fill=C_VIEW + (55,), outline=C_VIEW + (230,), width=3)
-    m = mpt(109.2, 5.3); d.line([e, m], fill=C_VIEW, width=5)
-    r = 14; d.ellipse([e[0] - r, e[1] - r, e[0] + r, e[1] + r], fill=C_VIEW, outline=WHITE, width=4)
-    t = [l for l in limits if l[0] == 'view'][0][2]
-    label(P(EYE_U, 260, view_z(260)), t, C_VIEW, 160, -260)
-    for q, z0, z1, lab_ in vols:                                         # a block that rises through the plane: marked
-        for qq_ in (q.geoms if hasattr(q, 'geoms') else [q]):
-            if qq_.is_empty: continue
-            if any(v_ > VC and abs(u_ - EYE_U) <= (v_ - VC) * math.tan(HALF) + 1 and z1 > view_z(v_) for u_, v_ in qq_.exterior.coords):
-                c = P(qq_.centroid.x, qq_.centroid.y, z1 + 1.5); r = 20
-                d.line([(c[0] - r, c[1] - r), (c[0] + r, c[1] + r)], fill=C_LIMIT, width=7); d.line([(c[0] - r, c[1] + r), (c[0] + r, c[1] - r)], fill=C_LIMIT, width=7)
-for k, g, t in limits:
-    if k == 'wall':
-        a, b = g.coords[0], g.coords[-1]
-        a = (a[0], max(a[1], VC + 0.5))
-        d.polygon([P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], 4), P(a[0], a[1], 4)], fill=C_LIMIT + (45,), outline=C_LIMIT, width=4)
-        d.line([P(a[0], a[1], 0), P(b[0], b[1], 0)], fill=C_LIMIT, width=8)
-        label(P(a[0], a[1] + 30, 4), t, C_LIMIT, 60, -260)
-    if k == 'band':
-        gpoly(g, C_LIMIT + (50,), C_LIMIT, 4, 0.05)
-        label(P(5, 120, 0), t, C_LIMIT, 160, 120)
+# ---- the cut: ground band and the buildings the line cuts (their section, dark)
+L = LineString([(X0 - 10, SY), (X1 + 10, SY)])
+POCHE = (58, 54, 52)
+dr.rectangle([T(X0, 0, SS), T(X1, -SOIL, SS)], fill=(120, 112, 104))
+cut_new, cut_old = [], []
+for o in OLD + NEW:
+    seg = o['g'].intersection(L)
+    for s in getattr(seg, 'geoms', [seg]):
+        if s.geom_type == 'LineString' and s.length > 1.5:
+            a_, b2 = sorted([s.coords[0][0], s.coords[-1][0]])
+            dr.rectangle([T(a_, o['h'] * VEX, SS), T(b2, 0, SS)], fill=POCHE if o['new'] else (110, 104, 98))
+            (cut_new if o['new'] else cut_old).append((a_, b2, o))
+# the river in the cut: a notch of water (schematic depth)
+rx = [p.x for p in getattr(D['river'].intersection(L), 'geoms', [D['river'].intersection(L)]) if hasattr(p, 'x')]
+for x in rx:
+    dr.polygon([T(x - 9, 0, SS), T(x + 9, 0, SS), T(x + 4, -4, SS), T(x - 4, -4, SS)], fill=(150, 186, 212))
+dr.line([T(X0, 0, SS), T(X1, 0, SS)], fill=INK, width=max(2, int(0.25 * PXM * SS)))
+img = img.resize((W_PX, H_PX), Image.LANCZOS)
+dr = ImageDraw.Draw(img)
 
-# labels on the additions (one per kind)
-seen = set()
-for q, z0, z1, lab_ in sorted(vols, key=lambda r: r[0].centroid.y if not r[0].is_empty else 0):
-    if lab_ in seen or q.is_empty: continue
-    seen.add(lab_); c = q.representative_point()
-    if c.y < VC: continue
-    label(P(c.x, max(VC + 1, c.y), z1), 'NEW · ' + lab_, tuple(int(x * 0.7) for x in gcol), (-160 if len(seen) % 2 else 200), -150 - 70 * len(seen))
-for ln_, col, lab_ in glines:
-    q = clipL(ln_)
-    if not q.is_empty:
-        p = q.interpolate(min(q.length, 90)); label(P(p.x, p.y, 0), 'NEW · ' + lab_, col, 140, 90)
-for (x, y), t, col, dx, dy, size in labels:
-    tx, ty = x + dx, y + dy; d.line([(x, y), (tx, ty)], fill=col, width=3); r = 8; d.ellipse([x - r, y - r, x + r, y + r], fill=col)
-    f = fnt('b', size); tw = d.textlength(t, font=f); x0 = tx - tw - 14 if dx < 0 else tx - 14
-    d.rectangle([x0, ty - size - 2, x0 + tw + 28, ty + 14], fill=WHITE, outline=col, width=3); d.text((x0 + 14, ty), t, font=f, fill=col, anchor='ls')
-
-# ---- dimensions on the cut
-def dim_h(u0, u1, y, text):
-    x0, x1 = P(u0, VC, 0)[0], P(u1, VC, 0)[0]
-    d.line([(x0, y), (x1, y)], fill=INK, width=2)
-    for x in (x0, x1): d.line([(x - 10, y + 10), (x + 10, y - 10)], fill=INK, width=3); d.line([(x, y - 22), (x, y + 22)], fill=INK, width=2)
-    d.text(((x0 + x1) / 2, y - 12), text, font=fnt('r', 28), fill=INK, anchor='ms')
-yd = P(0, VC, -3)[1] + 70
-sv = LineString([(-200, VC + 0.4), (200, VC + 0.4)]).intersection(Lstrip)
-if not sv.is_empty:
-    su = [c[0] for c in (sv.coords if sv.geom_type == 'LineString' else list(sv.geoms)[0].coords)]
-    dim_h(min(su), max(su), yd, f'the strip {max(su) - min(su):.0f} m')
-    dim_h(max(su), 0, yd, f'street + verge {0 - max(su):.0f} m')
-for q, z0, z1, lab_ in vols:                                           # heights of the additions that are cut
-    for qq_ in (q.geoms if hasattr(q, 'geoms') else [q]):
-        if qq_.is_empty or qq_.bounds[1] > VC + 0.5: continue
-        cs = LineString([(-300, VC + 0.3), (300, VC + 0.3)]).intersection(qq_)
-        if cs.is_empty: continue
-        u0 = min(c[0] for g_ in (cs.geoms if hasattr(cs, 'geoms') else [cs]) for c in g_.coords)
-        x = P(u0, VC, 0)[0] - 30; ya, yb = P(u0, VC, 0)[1], P(u0, VC, z1)[1]
-        d.line([(x, ya), (x, yb)], fill=INK, width=2)
-        for y in (ya, yb): d.line([(x - 10, y + 10), (x + 10, y - 10)], fill=INK, width=3)
-        d.text((x - 14, (ya + yb) / 2), f'{z1:.0f} m', font=fnt('b', 30), fill=INK, anchor='rm')
-
-# ---- title, notes, key
-d.rectangle([0, 0, W, 250], fill=(255, 255, 255, 215))
-d.text((70, 120), NAME[GROUP], font=fnt('b', 92), fill=gcol if GROUP != 'today' else INK, anchor='ls')
-d.text((72, 185), 'Section perspective A–A · north edge of the Armilla air base · looking ESE along Calle Santa Lucía to the Sierra Nevada',
-       font=fnt('r', 32), fill=(90, 90, 90), anchor='ls')
-y = 80
-for t in notes: d.text((W - 70, y), t, font=fnt('b' if t == notes[0] else 'r', 32), fill=INK, anchor='rs'); y += 48
-ky = H - 40
-d.text((70, ky), 'Black line: what exists (Catastro, floors x 3 m) · black fill: cut' + ('' if GROUP == 'today' else ' · red: the group\'s additions (ours, schematic)') +
-       ' · dark grey: flight ceiling · pale red: protected view · black: limit', font=fnt('r', 27), fill=INK, anchor='ls')
-d.text((W - 70, ky), 'Windows schematic; ground flat; ridge schematic (Mulhacén, Veleta by bearing and height); people for scale.',
-       font=fnt('r', 24), fill=(110, 110, 110), anchor='rs')
-im.save(OUT, optimize=True); print('written', OUT)
+# ---------------------------------------------------------------- labels (from the sheet's land-use diagram along the line)
+FD = os.environ.get('FONT_DIR', '')
+def font(w, mm):
+    for ext in ('.ttf', '.woff'):
+        p = os.path.join(FD, 'IBMPlexSans-%s%s' % (w, ext))
+        if os.path.exists(p): return ImageFont.truetype(p, int(mm * PXM))
+    return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', int(mm * PXM))
+F_T, F_L, F_S = font('SemiBold', 3.2), font('Regular', 1.9), font('Regular', 1.5)
+px = lambda x: (x - X0) * S * PXM
+ytop = lambda Z: (HL_MM + (ZTOP - Z) * S) * PXM
+yg = ytop(0); yb = ytop(-SOIL)
+# zones along the line
+xs = np.arange(X0, X1, 4.0); zs = [zone(x, SY) for x in xs]
+runs = []
+for x, z in zip(xs, zs):
+    if runs and runs[-1][2] == z: runs[-1][1] = x + 4
+    else: runs.append([x, x + 4, z])
+fx = [p.x for p in getattr(D['fence'].intersection(L), 'geoms', [D['fence'].intersection(L)]) if hasattr(p, 'x')]
+NAMES = {'housing': 'housing', 'mixed': 'mixed use', 'work': {'farmers': 'agri-food hub', 'investors': 'business park',
+         'residents': 'workshops', 'municipalities': 'employment'}[ALT], 'civic': 'public facilities', 'green': 'parks + green link',
+         'farm': 'farmland: fields + orchards', 'square': {'farmers': 'market square', 'investors': 'central plaza',
+         'residents': 'neighbourhood square', 'municipalities': 'civic square'}[ALT]}
+below = []
+for a_, b2, z in runs:
+    if b2 - a_ < 40 or z in ('other', 'buffer'): continue
+    below.append(((a_ + b2) / 2, NAMES.get(z, z), a_, b2))
+# the planning area's east edge on the line (end of the coloured zones) and the west tip
+inside = [r for r in runs if r[2] not in ('other', 'buffer')]
+pa0, pa1 = (min(r[0] for r in inside), max(r[1] for r in inside)) if inside else (X0, X1)
+if rx: below.append((rx[0], 'Río Dílar + linear river park', rx[0] - 1, rx[0] + 1))
+below.append(((X0 + (rx[0] if rx else pa0)) / 2, 'Las Gabias (existing)', X0, rx[0] if rx else pa0))
+below.append(((pa1 + X1) / 2 + 40, 'buffer · train · air base (stays active)', pa1, X1))
+def label_row(items, y0, up):
+    items = sorted(items); placed = []
+    for x, txt, a_, b2 in items:
+        w = dr.textlength(txt, font=F_L); lx = px(x) - w / 2
+        lx = min(max(lx, 2), W_PX - w - 2); row = 0
+        while any(r == row and not (lx > e + 12 or lx + w < s - 12) for s, e, r in placed): row += 1
+        placed.append((lx, lx + w, row))
+        ty = y0 - (row + 1) * 2.6 * PXM if up else y0 + row * 2.6 * PXM + 0.6 * PXM
+        dr.text((lx, ty), txt, font=F_L, fill=INK)
+        if b2 - a_ > 2:                                                     # a bracket under the run
+            yy = yb + 0.8 * PXM
+            dr.line([(px(a_) + 3, yy), (px(b2) - 3, yy)], fill=(150, 146, 140), width=2)
+    return placed
+label_row([(x, t, a_, b2) for x, t, a_, b2 in below], yb + 1.8 * PXM, False)
+# above: what stands on the line — new building groups with their floors (estimate) and existing homes
+above = []
+groups = sorted(cut_new, key=lambda c: c[0])
+gi = []
+for a_, b2, o in groups:
+    if gi and a_ - gi[-1][1] < 130 and gi[-1][2] == o['kind']: gi[-1][1] = b2; gi[-1][3].append(o['h'])
+    else: gi.append([a_, b2, o['kind'], [o['h']]])
+for a_, b2, k, hs in gi:
+    f0, f1 = round(min(hs) / FL), round(max(hs) / FL)
+    fl = ('%d floors' % f0 if f0 == f1 else '%d–%d floors' % (f0, f1)) if k in ('housing', 'mixed') else '≈ 9 m'
+    above.append(((a_ + b2) / 2, '%s · %s' % ({'housing': 'new homes', 'mixed': 'mixed-use front', 'work': NAMES['work'],
+                                                'civic': 'public building'}[k], fl), a_, b2))
+# behind the line: the mixed-use front by the train, the work buildings, the existing town (projected anchor points)
+def behind(kind, txt):
+    gs = [n for n in NEW if n['kind'] == kind and n['g'].centroid.y > SY + 20 and X0 + 50 < n['g'].centroid.x < X1 - 50]
+    if not gs: return
+    gs.sort(key=lambda n: -n['g'].area); n = gs[0]; c = n['g'].centroid
+    Xp, Zp = P(c.x, c.y, n['h'])
+    hs = sorted({round(m['h'] / FL) for m in gs})
+    fl = ('%d floors' % hs[0] if len(hs) == 1 else '%d–%d floors' % (hs[0], hs[-1])) if kind in ('mixed', 'housing') else '≈ 9 m'
+    above.append((Xp, '%s · %s (behind)' % (txt, fl), Xp, Xp, Zp))
+behind('mixed', 'mixed-use front along the train'); behind('work', NAMES['work'])
+if not any(n['kind'] == 'civic' for a_, b2, n in cut_new): behind('civic', 'public building')
+_cz = P(441330, 4111000, 9)
+above.append((_cz[0], 'Churriana de la Vega (existing)', _cz[0], _cz[0], _cz[1]))
+above = [a + (None,) if len(a) == 4 else a for a in above]
+placed = []
+for x, txt, a_, b2, zb in sorted(above):
+    w = dr.textlength(txt, font=F_L); lx = min(max(px(x) - w / 2, 2), W_PX - w - 2); row = 0
+    while any(r == row and not (lx > e + 12 or lx + w < s - 12) for s, e, r in placed): row += 1
+    placed.append((lx, lx + w, row)); ty = (5.2 + row * 2.6) * PXM
+    dr.text((lx, ty), txt, font=F_L, fill=INK)
+    top = ytop(zb) if zb is not None else (min(ytop(o_['h'] * VEX) for a2, b3, o_ in cut_new if a_ <= a2 <= b2) if cut_new else yg)
+    dr.line([(px(x), ty + 2.3 * PXM), (px(x), top - 0.6 * PXM)], fill=INK, width=2)
+# title, scale and the honest note
+dr.text((0, 0.2 * PXM), 'SECTION A–A', font=F_T, fill=INK)
+dr.text((dr.textlength('SECTION A–A', font=F_T) + 3 * PXM, 1.2 * PXM),
+        'west → east along the model\'s section line, looking north · section-perspective', font=F_S, fill=(110, 106, 100))
+note = ('Cut: dark. Behind: the alternative as drawn on this sheet (footprints read off the map, ±2 m); new heights ESTIMATED from its '
+        'floor rule, 3.2 m per floor; existing: Catastro floors, outside its frame 2 floors assumed; heights ×%.1f. Schematic.' % VEX)
+dr.text((0, H_PX - 2.2 * PXM), note, font=F_S, fill=(110, 106, 100))
+# scale bar 0–100–200 m at the cut plane
+sx0 = W_PX - px(X0 + 250) + px(X0); yy = H_PX - 4.8 * PXM
+for i, (a_, b2) in enumerate(((0, 100), (100, 200))):
+    dr.rectangle([sx0 + a_ * S * PXM, yy, sx0 + b2 * S * PXM, yy + 0.9 * PXM], fill=INK if i == 0 else 'white', outline=INK, width=2)
+for v in (0, 100, 200): dr.text((sx0 + v * S * PXM, yy - 2.2 * PXM), '%d' % v + (' m' if v == 200 else ''), font=F_S, fill=INK, anchor='ma')
+img.save(OUT, dpi=(DPI, DPI))
+img.save(OUT[:-4] + '.pdf', resolution=DPI)
+print('%.0f x %.1f mm at %d dpi → %s' % (WMM, H_PX / PXM, DPI, OUT))
