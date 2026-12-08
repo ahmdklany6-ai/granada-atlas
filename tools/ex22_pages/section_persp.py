@@ -16,7 +16,9 @@ Where everything comes from — and what is an estimate:
     diagram gives at each building — an ESTIMATE, 3.2 m per floor, said on the drawing;
   · existing buildings: Catastro footprints and floors (data/ex22/frame_NW.json, 3 m per floor); outside that frame they are read
     off the sheet's grey roofs and drawn 2 floors high (ASSUMED, said on the drawing);
-  · heights ×VEXAG (1.5, as on the model and the laser sections); trees are flat dots on the ground, as on the sheet.
+  · heights ×VEXAG (1.5, as on the model and the laser sections). New buildings light red, with SCHEMATIC windows (one per floor and
+    4 m bay), shopfronts under the mixed-use front and clerestories on halls; trees schematic, one every 7 m where the sheet draws
+    tree crowns. No cut is drawn (owner, 8 Dec: nothing cut): the buildings on the line stand as elevations on a grey ground band.
 Usage: python3 tools/ex22_pages/section_persp.py <sheet.png> <alt key> <out.png> [frame_NW.json]
   alt key: municipalities | residents | farmers | investors (floor rule)   env FONT_DIR · DPI 300 · X0 441100 · X1 443200 ·
   SECT_Y 4110205 · EYE_D 900 · EYE_H 200 · DEPTH 900 · VEXAG 1.5 · WIDTH_MM 420 (the slot under the map)
@@ -184,24 +186,75 @@ for j in range(gh):
 img = Image.fromarray(np.vstack([pic, np.full((H_PX * SS - gh, gw, 3), 255.0)]).astype(np.uint8))
 dr = ImageDraw.Draw(img)
 
-# ---- the volumes, far to near: walls facing the eye, then the roof
+# ---- trees: one every TREE_GRID m where the sheet draws tree crowns (the sheet's trees are schematic, so are these)
+TG = E('TREE_GRID', 7.0)
+treem = (r_ < 150) & (g_ > r_ + 15) & (g_ > b_ + 10)
+TREES = []
+for j, y in enumerate(np.arange(SY + 3, SY + DEPTH, TG)):
+    xs_ = np.arange(X0 - 400 + (TG / 2 if j % 2 else 0), X1 + 400, TG)
+    u, v = to_px(xs_, y)
+    ok = (u >= U0) & (u < U1 - 1) & (v >= 92) & (v < V1)
+    for x, uu in zip(xs_[ok], u[ok]):
+        if treem[int(v), int(uu)]: TREES.append((x, y))
+NEWB = unary_union([n['g'] for n in NEW]).buffer(2) if NEW else Polygon()
+from shapely import prepared
+_nb = prepared.prep(NEWB)
+TREES = [(x, y) for x, y in TREES if not _nb.contains(Point(x, y))]
+
+# ---- the volumes and the trees, far to near: walls facing the eye (with their windows), then the roof
 INK = (40, 38, 36); RED = (153, 43, 42)
 def shade(base, nx, ny):
-    l = 0.78 + 0.22 * max(0, -ny / math.hypot(nx, ny) * 0.8 + nx / math.hypot(nx, ny) * 0.35)
+    l = 0.80 + 0.20 * max(0, -ny / math.hypot(nx, ny) * 0.8 + nx / math.hypot(nx, ny) * 0.35)
     return tuple(int(c * l) for c in base)
-vols = []
+items = []
 for o in OLD + NEW:
     g = o['g'].intersection(box(X0 - 600, SY, X1 + 600, SY + DEPTH))
     for q in getattr(g, 'geoms', [g]):
-        if q.geom_type == 'Polygon' and q.area > 8: vols.append((q.bounds[1], q, o))
-vols.sort(key=lambda v: -v[0])
-lw = max(1, int(0.07 * PXM * SS))
-for _, q, o in vols:
+        if q.geom_type == 'Polygon' and q.area > 8: items.append((q.bounds[1], 'b', q, o))
+for x, y in TREES: items.append((y - 2, 't', (x, y), None))
+items.sort(key=lambda v: -v[0])
+lw = max(1, int(0.06 * PXM * SS))
+def wpt(ax, ay, bx, by, s_, z): return T(*P(ax + (bx - ax) * s_, ay + (by - ay) * s_, z), SS)
+def windows(ax, ay, bx, by, h, kind, col, gl):
+    """schematic windows on one wall: one per floor of FL m and per 4 m bay (no window data); shopfronts under the mixed-use
+    front, a clerestory band on halls, tall windows on public buildings"""
+    Lw = math.dist((ax, ay), (bx, by)); n = max(1, int(Lw / 4.0))
+    wpx = abs(wpt(ax, ay, bx, by, 0.7 / n, 0)[0] - wpt(ax, ay, bx, by, 0.3 / n, 0)[0])
+    nf = max(1, int(round(h / FL)))
+    if wpx < 1.6:                                                         # too small to read: floor lines only
+        for k in range(1, nf):
+            dr.line([wpt(ax, ay, bx, by, 0, k * FL), wpt(ax, ay, bx, by, 1, k * FL)], fill=col, width=1)
+        return
+    if kind == 'work':
+        for i in range(n):
+            dr.polygon([wpt(ax, ay, bx, by, (i + .12) / n, h - 3.2), wpt(ax, ay, bx, by, (i + .88) / n, h - 3.2),
+                        wpt(ax, ay, bx, by, (i + .88) / n, h - 1.4), wpt(ax, ay, bx, by, (i + .12) / n, h - 1.4)], fill=col)
+        return
+    for k in range(nf):
+        z0, z1, s0, s1 = k * FL + 0.9, k * FL + 2.3, 0.28, 0.72
+        if kind == 'civic': z0, z1, s0, s1 = k * FL + 0.6, k * FL + 2.7, 0.1, 0.9
+        if kind == 'mixed' and k == 0: z0, z1, s0, s1 = 0.3, 3.0, 0.06, 0.94      # shopfront
+        for i in range(n):
+            dr.polygon([wpt(ax, ay, bx, by, (i + s0) / n, z0), wpt(ax, ay, bx, by, (i + s1) / n, z0),
+                        wpt(ax, ay, bx, by, (i + s1) / n, z1), wpt(ax, ay, bx, by, (i + s0) / n, z1)],
+                       fill=gl if (kind == 'mixed' and k == 0) else col)
+fogmix = lambda c, f: tuple(int(a * (1 - f) + b * f) for a, b in zip(c, FOG))
+for y0, typ, q, o in items:
+    f = np.clip((y0 - SY) / DEPTH, 0, 1) ** 1.6 * 0.75
+    mix = lambda c: fogmix(c, f)
+    if typ == 't':
+        x, y = q; t = ED / (y - SY + ED); hh = 8.0; rr = 2.6 * t * S * PXM * SS
+        bx_, bz_ = T(*P(x, y, 0), SS); cx_, cz_ = T(*P(x, y, hh * 0.62), SS)
+        dr.line([(bx_, bz_), (cx_, cz_)], fill=mix((120, 104, 88)), width=max(1, int(rr * 0.18)))
+        dr.ellipse([cx_ - rr, cz_ - rr * 1.15, cx_ + rr, cz_ + rr * 1.15], fill=mix((150, 172, 122)), outline=mix((108, 128, 88)), width=1)
+        continue
     h = o['h']; new = o['new']
-    f = np.clip((q.bounds[1] - SY) / DEPTH, 0, 1) ** 1.6 * 0.75
-    mix = lambda c: tuple(int(a * (1 - f) + b * f) for a, b in zip(c, FOG))
-    roof = mix((255, 255, 255) if new else (236, 234, 230)); wall = (236, 234, 231) if new else (222, 219, 214)
-    line = mix((34, 32, 30) if new else (168, 164, 158))
+    if new:
+        roof, wall, line = mix((248, 230, 226)), (238, 204, 197), mix((112, 52, 48))
+        win, glass = mix((104, 92, 96)), mix((92, 104, 116))
+    else:
+        roof, wall, line = mix((238, 236, 232)), (224, 221, 216), mix((172, 168, 162))
+        win = glass = None
     cs = list(q.exterior.coords)
     if not Polygon(cs).exterior.is_ccw: cs = cs[::-1]
     for (ax, ay), (bx, by) in zip(cs, cs[1:]):
@@ -210,28 +263,27 @@ for _, q, o in vols:
         if nx * mx + ny * my < 0:
             quad = [T(*P(ax, ay, 0), SS), T(*P(bx, by, 0), SS), T(*P(bx, by, h), SS), T(*P(ax, ay, h), SS)]
             dr.polygon(quad, fill=mix(shade(wall, nx, ny)), outline=line, width=lw if new else 1)
+            if new: windows(ax, ay, bx, by, h, o['kind'], win, glass)
     dr.polygon([T(*P(x, y, h), SS) for x, y in cs], fill=roof, outline=line, width=lw if new else 1)
     for r in q.interiors:                                                  # courtyards: the far inner walls show
         rc = list(r.coords)
-        dr.polygon([T(*P(x, y, h), SS) for x, y in rc], fill=mix(shade(wall, 0, 1)), outline=line, width=lw)
+        dr.polygon([T(*P(x, y, h), SS) for x, y in rc], fill=mix(shade(wall, 0, 1)), outline=line, width=lw if new else 1)
 
-# ---- the cut: ground band and the buildings the line cuts (their section, dark)
+# ---- the ground band (no cut drawn: the buildings on the line stand as elevations, as on the reference board)
 L = LineString([(X0 - 10, SY), (X1 + 10, SY)])
-POCHE = (58, 54, 52)
-dr.rectangle([T(X0, 0, SS), T(X1, -SOIL, SS)], fill=(120, 112, 104))
-cut_new, cut_old = [], []
+_t, _b = T(X0, 0, SS), T(X1, -SOIL, SS)
+for k in range(int(_b[1] - _t[1]) + 1):
+    c = int(178 + 52 * k / max(1, _b[1] - _t[1]))
+    dr.line([(_t[0], _t[1] + k), (_b[0], _t[1] + k)], fill=(c, c - 1, c - 3))
+cut_new, cut_old = [], []                                          # what stands on the line, for the labels
 for o in OLD + NEW:
     seg = o['g'].intersection(L)
     for s in getattr(seg, 'geoms', [seg]):
         if s.geom_type == 'LineString' and s.length > 1.5:
             a_, b2 = sorted([s.coords[0][0], s.coords[-1][0]])
-            dr.rectangle([T(a_, o['h'] * VEX, SS), T(b2, 0, SS)], fill=POCHE if o['new'] else (110, 104, 98))
             (cut_new if o['new'] else cut_old).append((a_, b2, o))
-# the river in the cut: a notch of water (schematic depth)
 rx = [p.x for p in getattr(D['river'].intersection(L), 'geoms', [D['river'].intersection(L)]) if hasattr(p, 'x')]
-for x in rx:
-    dr.polygon([T(x - 9, 0, SS), T(x + 9, 0, SS), T(x + 4, -4, SS), T(x - 4, -4, SS)], fill=(150, 186, 212))
-dr.line([T(X0, 0, SS), T(X1, 0, SS)], fill=INK, width=max(2, int(0.25 * PXM * SS)))
+dr.line([T(X0, 0, SS), T(X1, 0, SS)], fill=(120, 116, 110), width=max(1, int(0.12 * PXM * SS)))
 img = img.resize((W_PX, H_PX), Image.LANCZOS)
 dr = ImageDraw.Draw(img)
 
@@ -318,9 +370,10 @@ for x, txt, a_, b2, zb in sorted(above):
 # title, scale and the honest note
 dr.text((0, 0.2 * PXM), 'SECTION A–A', font=F_T, fill=INK)
 dr.text((dr.textlength('SECTION A–A', font=F_T) + 3 * PXM, 1.2 * PXM),
-        'west → east along the model\'s section line, looking north · section-perspective', font=F_S, fill=(110, 106, 100))
-note = ('Cut: dark. Behind: the alternative as drawn on this sheet (footprints read off the map, ±2 m); new heights ESTIMATED from its '
-        'floor rule, 3.2 m per floor; existing: Catastro floors, outside its frame 2 floors assumed; heights ×%.1f. Schematic.' % VEX)
+        'west → east along the model\'s section line, looking north', font=F_S, fill=(110, 106, 100))
+note = ('New buildings (light red): footprints read off this sheet (±2 m), heights ESTIMATED from the alternative\'s floor rule, 3.2 m per '
+        'floor; windows, shopfronts and trees schematic (no window or tree data). Existing (grey): Catastro floors, outside its frame 2 floors '
+        'assumed. Heights ×%.1f.' % VEX)
 dr.text((0, H_PX - 2.2 * PXM), note, font=F_S, fill=(110, 106, 100))
 # scale bar 0–100–200 m at the cut plane
 sx0 = W_PX - px(X0 + 250) + px(X0); yy = H_PX - 4.8 * PXM
