@@ -10,7 +10,10 @@ Reads one alternative's folder as panel_section.py wrote it and changes nothing 
         of the existing buildings — minus a band EDGE mm along the cut edge (the edge is the cut itself; a crown standing free
         stays a plain silhouette). Windows are schematic (no window data), as on the print.
   The alignment marks and print guides are left out (nothing is laid on the panel any more).
-Usage: python3 tools/ex22_pages/panel_laser_engrave.py <alt folder>…   env EDGE 0.5 (mm)
+Usage: python3 tools/ex22_pages/panel_laser_engrave.py <alt folder>…   env EDGE 0.5 (mm), SECTION 1
+SECTION=0 (owner, 9 Dec 2026: "without the sections on top"): the panel is cut straight along the section's ground line, the
+section is left off entirely, only the perspective is engraved; files are written as laser_panel_engrave_plain.*
+SECTION=cut: the section's silhouette is still cut along the top edge but nothing is engraved in it (laser_panel_engrave_outline.*).
 Writes in each folder: laser_panel_engrave.dxf (layers CUT, ENGRAVE: closed outlines — set ENGRAVE to fill), .svg and .pdf
 (CUT red 0.01 mm stroke, ENGRAVE black even-odd fill, true size) and laser_panel_engrave_preview.png. Not part of the site or of the tests."""
 import os, sys
@@ -22,6 +25,7 @@ from shapely import affinity
 from PIL import Image, ImageDraw
 
 EDGE = float(os.environ.get('EDGE', 0.5))
+SECTION = os.environ.get('SECTION', '1')                   # '1' section cut + engraved · 'cut' cut only · '0' left off
 
 
 def polys(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and not q.is_empty]
@@ -71,15 +75,17 @@ for D in sys.argv[1:]:
             sc = (np.roll(np.roll(rm, -dy, 0), dx, 1) ^ gm).sum()
             if fit is None or sc < fit[0]: fit = (sc, dx / 10, dy / 10)
     persp = affinity.translate(affinity.rotate(P, a, origin=c0), off[0] + fit[1], off[1] + fit[2])
+    if SECTION == '0': panel = panel.intersection(box(-1, -1, 1e4, PH))   # straight top edge, no section
     persp = persp.intersection(panel)
     # ---- the section's inner drawing, minus the band along the cut edge
     sec = sect.intersection(box(-1, PH, 1e4, 1e4))
     for r in [panel.exterior] + list(panel.interiors): sec = sec.difference(r.buffer(EDGE + 0.02, join_style=2))
     sec = sec.buffer(-0.04, join_style=2).buffer(0.04, join_style=2)
     sec = unary_union([q for q in polys(sec.intersection(panel)) if not (q.area < 0.15 and not q.interiors)])
+    if SECTION != '1': sec = Polygon()
     eng = shapely.set_precision(unary_union([persp, sec]), 0.001)
     x0, y0, x1, y1 = panel.bounds; W, H = x1 - x0, y1 - y0
-    out = os.path.join(D, 'laser_panel_engrave')
+    out = os.path.join(D, 'laser_panel_engrave' + {'1': '', '0': '_plain', 'cut': '_outline'}[SECTION])
     # DXF
     doc = ezdxf.new('R2010', units=4); m = doc.modelspace()
     doc.layers.add('CUT', color=1); doc.layers.add('ENGRAVE', color=7)
