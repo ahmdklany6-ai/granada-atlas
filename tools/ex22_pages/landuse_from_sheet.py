@@ -9,7 +9,7 @@ diagram (about ±5 m). The base is drawn fresh from the site's own open data: Op
 Dílar (data/vec/water.json) and the air base outline (data/vec/base_edge.json); the runway axis (dashed) is read from the diagram.
 
 Usage: python3 tools/ex22_pages/landuse_from_sheet.py <sheet.png> <alternative> <out.png>
-  alternative: municipalities | residents | farmers | investors   env FONT_DIR · MPP (metres per output pixel, default 1.0) · ZONE_TOL 8 · PURE 18 (colour distance) · SIGMA 1.1 (px of the small diagram) · MIN_PIECE 1500 m² · NEWB x0,y0,x1,y1 (the new base boundary, to give every alternative the same one)
+  alternative: municipalities | residents | farmers | investors   env FONT_DIR · MPP (metres per output pixel, default 1.0) · ZONE_TOL 8 · PURE 18 (colour distance) · SIGMA 1.1 (px of the small diagram) · MIN_PIECE 1500 m² · NEWB x0,y0,x1,y1 (the new base boundary, to give every alternative the same one) · DUMP <json>
 Writes <out>.png (254 dpi at MPP 1 → 1:10,000) and prints the measured area of each zone and of the planning area.
 Not part of the site or of the tests."""
 import json, os, sys, math, glob
@@ -177,6 +177,13 @@ for c in OUTSIDE:
     if not OUTSIDE[c].is_empty: Z[c] = unary_union([Z[c], OUTSIDE[c]])
 print('planning area (base land west of the new boundary): %.0f m²' % PAC.area)
 for c in present: print('  %-8s %8.0f m²' % (c, Z[c].area))
+
+if os.environ.get('DUMP'):                                               # the zones, the planning area and the runway axis (EPSG:25830)
+    from shapely.geometry import mapping
+    json.dump({'crs': 'EPSG:25830', 'alt': ALT, 'planning_area': mapping(PA), 'zones': {c: mapping(Z[c]) for c in present},
+               'outside': {c: mapping(g) for c, g in OUTSIDE.items() if not g.is_empty},
+               'runway': mapping(RUNWAY) if RUNWAY is not None else None}, open(os.environ['DUMP'], 'w'))
+    print('dumped', os.environ['DUMP'])
 
 # ---------------------------------------------------------------- draw
 def F(sz, wgt='r'):
