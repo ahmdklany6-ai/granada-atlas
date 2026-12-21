@@ -59,6 +59,21 @@ for s_ in [Point(*TRAIN.coords[2])] + STATIONS[1:]:          # a small green squ
     for b in near: blocks.remove(b); squares.append(b)
 FRONT_B = [b for b in blocks if b.distance(NORTH_EDGE) < 60]
 HOMES = [b for b in blocks if b.distance(NORTH_EDGE) >= 60]
+from shapely import affinity
+def villas(b, hw=11.0, hd=12.0, step=19.0, sb=5.0):
+    """detached houses on their lots, set back from the street, like Churriana's houses (schematic: one house a lot)"""
+    r = b.minimum_rotated_rectangle; c = np.array(r.exterior.coords)
+    e = max((c[1] - c[0], c[2] - c[1]), key=np.linalg.norm); ang = np.degrees(np.arctan2(e[1], e[0]))
+    q = affinity.rotate(b, -ang, origin=b.centroid); x0, y0, x1, y1 = q.bounds; inner = q.buffer(-2.5, join_style=2)
+    if y1 - y0 > 70: rows = list(np.arange(y0 + sb + hd / 2, y1 - sb - hd / 2 + .1, 24.0))   # a big block: lanes of lots
+    else: rows = [y0 + sb + hd / 2, y1 - sb - hd / 2] if y1 - y0 > 2 * (hd + sb) + 4 else [(y0 + y1) / 2]
+    out = []
+    for yc in rows:
+        for xc in np.arange(x0 + sb + hw / 2, x1 - sb, step):
+            h = box(xc - hw / 2, yc - hd / 2, xc + hw / 2, yc + hd / 2)
+            if inner.contains(h): out.append(affinity.rotate(h, ang, origin=b.centroid))
+    return out
+VILLAS = [h for b in HOMES for h in villas(b)]
 def perimeter(b, d=11):                                       # a perimeter block with a courtyard (schematic)
     inner = b.buffer(-d, join_style=2)
     return b.difference(inner) if inner.area > 400 else b
@@ -123,7 +138,7 @@ for g, n, col in [(BERM, 70, OLIVE), (PARK, 160, GREEN)] + [(q, 6, GREEN) for q 
 m += trees
 # our plan
 m.append(v.shp(MAIN, 'none', '#FFFFFF', 5.5) + v.shp(LOCAL, 'none', '#FFFFFF', 3))
-m.append('<path d="%s" fill="%s" fill-rule="evenodd"/>' % (' '.join(v.d(perimeter(b)) for b in HOMES), OXBLOOD))
+m.append('<path d="%s" fill="%s"/>' % (' '.join(v.d(h) for h in VILLAS), BURG))
 m.append('<path d="%s" fill="%s"/>' % (' '.join(v.d(b) for b in FRONT_B), RED))
 m.append(v.shp(OURS, 'none', INK, 1.1, 'stroke-dasharray="2 3"'))
 m.append(v.shp(FENCE, 'none', INK, 1.6))
@@ -150,14 +165,14 @@ p = PARK.representative_point(); lab(p.x - 150, p.y - 60, 'RIVER PARK', 10, OLIV
 X0, Y0 = 90, H - 46; k500 = 500 * v.k
 m.append('<line x1="%d" y1="%d" x2="%.1f" y2="%d" stroke="%s" stroke-width="2"/><text x="%.1f" y="%d" font-size="10" fill="%s" text-anchor="middle">500 m</text>' % (X0, Y0, X0 + k500, Y0, INK, X0 + k500 / 2, Y0 - 6, INK))
 m.append('<text x="%d" y="%d" font-size="13" font-weight="600" fill="%s">N ↑</text>' % (X0 - 50, Y0 + 4, INK))
-nb, area = len(HOMES) + len(FRONT_B), OURS.area / 1e6
+nb, area = len(VILLAS), OURS.area / 1e6
 side = ('<div class="side"><div class="k">Trial master plan · the base stays</div><h1>Our half, on the real site</h1>'
-        '<p>The existing towns in black; our new blocks in burgundy, the shopping front in red. Streets inside continue Churriana\'s streets.</p>'
+        '<p>The existing towns in black; our new homes in brown — detached villas, like Churriana\'s houses; the shopping front in red. Streets inside continue Churriana\'s streets.</p>'
         '<p><span class="sw" style="background:%s"></span>Metro line 1 — along the base edge, 3 stops</p>'
         '<p><span class="sw" style="background:repeating-linear-gradient(90deg,%s 0 6px,transparent 6px 9px)"></span>Metro line 2 — along Churriana to Las Gabias (route to be studied)</p>'
         '<p><span class="sw" style="background:%s"></span>Green hill between the train and the base</p>'
         '<p><span class="sw" style="background:%s"></span>Squares by the stops</p><p><span class="sw" style="background:%s"></span>Park along the Río Dílar, carried on beyond the site</p>'
-        '<p><b>We take</b> %.2f km² · <b>%d</b> schematic blocks.</p>'
+        '<p><b>We take</b> %.2f km² · about <b>%d</b> villas (schematic, one house a lot).</p>'
         '<p class="n">Planning hypothesis — block sizes, widths and line 2 are to be studied. No heights are set.</p></div>') % (BLUEDEEP, BLUEDEEP, OLIVE, GREEN2, GREEN, area, nb)
 css = FONT_CSS + """*{margin:0;padding:0;box-sizing:border-box}body{width:%dpx;height:%dpx;background:%s;font-family:Plex,sans-serif;color:%s;position:relative;overflow:hidden}
 svg{position:absolute;left:0;top:0;font-family:Plex,sans-serif}
@@ -169,4 +184,4 @@ svg{position:absolute;left:0;top:0;font-family:Plex,sans-serif}
 doc = ('<!doctype html><html><head><meta charset="utf-8"><style>%s</style></head><body><svg width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>%s'
        '<div class="foot">Data: OSM via data/vec · planning area from the land-use tool · schematic, not a design</div></body></html>') % (css, W, H, W, H, ''.join(m), side)
 open(os.path.join(OUT, 'mp_1_trial.html'), 'w', encoding='utf-8').write(doc)
-print('blocks', len(HOMES), 'front', len(FRONT_B), 'squares', len(squares), 'continued streets', len(cont))
+print('villas', len(VILLAS), 'blocks', len(HOMES), 'front', len(FRONT_B), 'squares', len(squares), 'continued streets', len(cont))
