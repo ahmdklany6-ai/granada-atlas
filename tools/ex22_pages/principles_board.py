@@ -73,119 +73,128 @@ LT = CREAM if DARK else RED                                    # what is red on 
 s = ['<rect width="%d" height="%d" fill="%s"/>' % (W, H, BG)]
 
 # =========================================================== the diagram (top, 0–830)
+# Owner's drawing on the board in Map Studio (21 Dec 2026, 6 notes): thin lines with arrows, placed where they drew them —
+# two metro lines, the hill between the metro and the base (a line, trees seen from the side), the park line, the shopping
+# front as a straight line, the base with its runway in the bottom-right corner. Points traced from their strokes.
 TOPH = 830
-S = np.array([770.0, 470.0])                                   # the metro stop at the heart of the quarter
-NB = np.array([1010.0, 215.0])                                 # the quiet neighbourhood
-METRO = Curve(((-30, 720), (240, 660), (520, 520), S), (S, (960, 425), (1160, 300), (1330, 205)), ((1330, 205), (1430, 150), (1500, 128), (1590, 105)))
-HILLP = METRO.off(78, .5, 1)                                    # the hill runs beside the metro, on the base side
-PARK = Curve(((-40, 300), (150, 300), (250, 430), (300, 560)), ((300, 560), (345, 680), (440, 790), (600, 860)))
-FRONT = Curve(((640, -20), (650, 140), (700, 300), S + np.array([-12, -28])))
+def smooth(*P, k=.18):                                           # a smooth curve through the traced points (Catmull–Rom)
+    P = [np.array(q, float) for q in P]; segs = []
+    for i in range(len(P) - 1):
+        p0, p1 = P[max(i - 1, 0)], P[i]; p2, p3 = P[i + 1], P[min(i + 2, len(P) - 1)]
+        segs.append((p1, p1 + (p2 - p0) * k, p2 - (p3 - p1) * k, p2))
+    return Curve(*segs)
+METRO1 = smooth((515, 800), (528, 745), (575, 690), (790, 620), (982, 555), (1090, 470), (1190, 330), (1321, 262), (1445, 229), (1500, 196))
+METRO2 = smooth((520, 92), (591, 111), (796, 188), (1123, 198), (1208, 180), (1372, 188), (1500, 232), (1560, 280))
+HILL = smooth((815, 790), (1000, 762), (1122, 717), (1210, 580), (1260, 536), (1572, 344))
+PARK = smooth((72, 266), (186, 308), (259, 352), (481, 547), (775, 641), (992, 780), (1080, 812), (1150, 815))
+FRONT = smooth((196, 660), (480, 442), (866, 100))
+RIVER = Curve(((-40, 300), (150, 300), (250, 430), (300, 560)), ((300, 560), (345, 680), (440, 790), (600, 860)))
 WALK = Curve(((-30, 800), (180, 810), (380, 700), (520, 620)), ((520, 620), (650, 550), (860, 590), (960, 520)),
              ((960, 520), (1050, 455), (1030, 330), (1110, 230)), ((1110, 230), (1180, 140), (1250, 80), (1300, -20)))
 ARRIVE = [Curve(((x, 44), (x - 4, 74), (x - 8, 100), (x - 14, y))) for x, y in ((905, 128), (1010, 112), (1115, 128))]
+S = METRO1.at(METRO1.nearest((1000, 540)))[0]                  # the stop: where the walking path meets the metro
+NB = np.array([1010.0, 215.0])                                  # the quiet neighbourhood
+BASE = np.array([1450.0, 585.0]); BRX, BRY = 143, 101           # the air base, as the owner drew it
+LW = 9                                                          # one line weight for every principle
+def ends(c, col, s=30, a=True, b=True):                        # arrowheads on both ends of a line
+    out = ''
+    if b: p, u = c.at(1); out += head_arrow(p + u * 4, ang(u), col, s)
+    if a: p, u = c.at(0); out += head_arrow(p - u * 4, ang(-u), col, s)
+    return out
+R10, R5 = 200, 108
 
-# walking circles (under everything)
-s.append('<circle cx="%.1f" cy="%.1f" r="228" fill="%s" fill-opacity=".10" stroke="%s" stroke-width="2.4" stroke-dasharray="9 8"/>' % (*S, BLUEDEEP, BLUEDEEP))
-s.append('<circle cx="%.1f" cy="%.1f" r="122" fill="%s" fill-opacity=".14" stroke="%s" stroke-width="2.4" stroke-dasharray="9 8"/>' % (*S, BLUEDEEP, BLUEDEEP))
+# walking circles and the quiet neighbourhood (under everything)
+s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s" fill-opacity=".10" stroke="%s" stroke-width="2.4" stroke-dasharray="9 8"/>' % (*S, R10, BLUEDEEP, BLUEDEEP))
+s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s" fill-opacity=".14" stroke="%s" stroke-width="2.4" stroke-dasharray="9 8"/>' % (*S, R5, BLUEDEEP, BLUEDEEP))
 s.append('<circle cx="%.1f" cy="%.1f" r="150" fill="%s" fill-opacity=".45" stroke="%s" stroke-width="2.4" stroke-dasharray="3 7"/>' % (*NB, PAPER, OXBLOOD))
-s.append(T(S[0] - 168, S[1] - 168, '10 MIN WALK', 14, BLUEDEEP, 'end', 700, 2.5))
-s.append(T(694, 342, '5 MIN WALK', 14, BLUEDEEP, 'end', 700, 2.5))
-s.append(T(NB[0] - 30, NB[1] - 4, 'QUIET', 16, OXBLOOD, 'middle', 700, 2.5) + T(NB[0] - 30, NB[1] + 16, 'NEIGHBOURHOOD', 16, OXBLOOD, 'middle', 700, 2.5))
-for a, k in zip(np.linspace(28, 152, 6), ('shops', 'cafe', 'health', 'school', 'market', 'stop')):     # everyday places, ≤ 10 min
-    q = S + 228 * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))]); s.append(icon(*q, k, 17))
+s.append(T(NB[0] - 30, NB[1] + 50, 'QUIET', 16, OXBLOOD, 'middle', 700, 2.5) + T(NB[0] - 30, NB[1] + 70, 'NEIGHBOURHOOD', 16, OXBLOOD, 'middle', 700, 2.5))
 for a, k in zip(np.linspace(120, 200, 4), ('homes', 'play', 'garden', 'community')):
     q = NB + 150 * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))]); s.append(icon(*q, k, 16, OXBLOOD))
+RING = (('shops', 200), ('cafe', 300), ('health', 132), ('school', 110), ('market', 64), ('stop', 232))
 LAB = {'shops': 'shops', 'cafe': 'café', 'health': 'health', 'school': 'school', 'market': 'market', 'stop': 'bus'}
-for a, k in zip(np.linspace(28, 152, 6), ('shops', 'cafe', 'health', 'school', 'market', 'stop')):
-    q = S + 262 * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
-    s.append(T(q[0], q[1] + 5, LAB[k], 13, BLUEDEEP, 'middle', 700, .5))
+for k, a in RING:                                               # everyday places, ≤ 10 min
+    u = np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
+    q = S + R10 * u; s.append(icon(*q, k, 17)); q = S + (R10 + 34) * u; s.append(T(q[0], q[1] + 5, LAB[k], 13, BLUEDEEP, 'middle', 700, .5))
+s.append(T(S[0] - 130, S[1] - 118, '10 MIN WALK', 14, BLUEDEEP, 'middle', 700, 2.5))
+s.append(T(S[0], S[1] + 88, '5 MIN WALK', 14, BLUEDEEP, 'middle', 700, 2.5))
 
-# 1 · river park
-s.append(stroke(PARK.d, KHAKI, 128, .8))
-s.append(stroke(PARK.d, LIGHTBLUE, 16))
-s.append(head_arrow(PARK.at(0)[0] + np.array([18, 0]), 180, KHAKI, 74))
-p, u = PARK.at(1); s.append(head_arrow(p - u * 10, ang(u), KHAKI, 74))
-s.append(on_path(pd(PARK.off(-46, .03, .5)), 'RIVER PARK · RÍO DÍLAR', OLIVE, 18, '55%', 6))
-s.append(T(30, 445, 'CONTINUES', 14, OLIVE, 'start', 700, 2.5) + T(30, 463, 'up the river', 13, OLIVE, 'start', 600, .3))
-s.append(T(640, 826, 'CONTINUES', 14, OLIVE, 'start', 700, 2.5) + T(640, 844, 'down the river', 13, OLIVE, 'start', 600, .3))
+# the river and its park line
+s.append(stroke(RIVER.d, LIGHTBLUE, 6))
+s.append(on_path(pd(RIVER.off(16, .52, .9)), 'RÍO DÍLAR', LIGHTBLUE, 13, '50%', 4, 2.5))
+s.append(stroke(PARK.d, KHAKI, LW) + ends(PARK, KHAKI))
+for k, f in enumerate(np.linspace(.04, .96, 16)):               # trees along the park line, seen from the side
+    p, _ = PARK.at(f)
+    if np.linalg.norm(p - S) < R10 + 24: continue               # keep the walking circle clear
+    s.append(tree(p[0], p[1] - LW / 2 + 1, .5 + .08 * (k % 2), ('round', 'tall', 'round', 'cone')[k % 4], k))
+s.append(on_path(pd(PARK.off(22, .06, .3)), 'PARK · ALONG THE RIVER', KHAKIPALE if DARK else OLIVE, 16, '50%', 6, 3))
 
-# 2 · green hill (beside the metro, base side) and the noise it stops
-s.append(stroke(pd(HILLP), OLIVE, 54))
-s.append(on_path(pd(METRO.off(86, .55, .95)), 'GREEN HILL AGAINST NOISE', KHAKIPALE, 15, '55%', 5, 2.5))
-for k, f in enumerate(np.linspace(.53, .98, 13)):
-    q = METRO.off(64, f, min(f + .01, 1))[0]; s.append(tree(q[0], q[1] + 4, .42 + .06 * (k % 3), ('round', 'cone', 'tall')[k % 3], k))
-for f in (.62, .74, .86):
-    q = METRO.off(150, f, f + .01)[0]; _, u = METRO.at(f); a = ang(u) + 90
-    s.append('<g transform="rotate(%.1f %.1f %.1f)">' % (a, *q) + ''.join(
-        '<path d="M%.1f,%.1f a%.1f,%.1f 0 0 1 0,%.1f" fill="none" stroke="%s" stroke-width="4" stroke-linecap="round" opacity="%.2f" transform="rotate(180 %.1f %.1f)"/>' % (
-            q[0] + 10 + r * .1, q[1] - r, r * .7, r, 2 * r, LT, 1 - i * .25, q[0] + 10, q[1]) for i, r in enumerate((12, 24, 36))) + '</g>')
-s.append(T(1490, 420, 'NOISE FROM', 14, LT, 'middle', 700, 2.5) + T(1490, 438, 'THE AIR BASE', 14, LT, 'middle', 700, 2.5))
-s.append(T(1490, 456, 'stopped by the hill', 13, LT, 'middle', 600, .3))
+# the hill: a line between the metro and the base, trees standing on it, HILL written above it
+s.append(stroke(HILL.d, OLIVE if not DARK else '#3E3415', LW + 2) + ends(HILL, OLIVE if not DARK else '#3E3415', 32))
+for k, f in enumerate(np.linspace(.3, .92, 6)):
+    p, _ = HILL.at(f); s.append(tree(p[0], p[1] - LW / 2, 1.0 + .15 * (k % 2), ('round', 'tall')[k % 2], k))
+s.append(on_path(pd(HILL.off(-74, .5, .98)), 'HILL', KHAKIPALE if DARK else OLIVE, 20, '50%', 0, 6))
 
-# 3 · metro along the base edge, stop at the heart, tram on the line
-s.append(rail(METRO.d, BLUEDEEP, 30))
-s.append(stroke('M-30,720 L-60,730', BLUEDEEP, 6))
-p, u = METRO.at(1); s.append(head_arrow(p, ang(u), BLUEDEEP, 62))
-s.append(T(1555, 70, 'TO ARMILLA · GRANADA', 15, BLUEDEEP, 'end', 700, 2.5))
-s.append(on_path(pd(METRO.off(-30, .06, .36)), 'METRO L1 · ALONG THE BASE EDGE', BLUEDEEP, 16, '50%', 6, 2.5))
-s.append('<g transform="rotate(-17.1 14 748)">' + T(14, 748, '← Las Gabias (to be studied)', 13, BLUEDEEP, 'start', 600, .3) + '</g>')
-p, u = METRO.at(.80)
-s.append('<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (*p, ang(u), tram(-70, 12, .55)))
-s.append('<circle cx="%.1f" cy="%.1f" r="22" fill="%s" stroke="%s" stroke-width="9"/>' % (*S, PAPER, BLUEDEEP))
-s.append(T(S[0] - 80, S[1] - 26, 'METRO STOP', 14, BLUEDEEP, 'end', 700, 2))
+# the air base and its runway, a plane coming in to land
+s.append('<ellipse cx="%.1f" cy="%.1f" rx="%d" ry="%d" fill="%s" stroke="%s" stroke-width="2.4" stroke-dasharray="6 6"/>' % (*BASE, BRX, BRY, OXBLOOD if DARK else KHAKIPALE, LT))
+s.append('<g transform="rotate(-12 %.1f %.1f)"><rect x="%.1f" y="%.1f" width="220" height="26" fill="%s"/>' % (*BASE, BASE[0] - 110, BASE[1] - 4, '#8A8478') +
+         '<path d="M%.1f,%.1f h204" stroke="%s" stroke-width="2.4" stroke-dasharray="12 9"/></g>' % (BASE[0] - 102, BASE[1] + 9, PAPER))
+s.append('<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>' % (BASE[0] + 150, BASE[1] - 110, BASE[0] + 10, BASE[1] - 2, LT))
+s.append('<g transform="translate(%.1f %.1f) rotate(-20)">%s</g>' % (BASE[0] + 62, BASE[1] - 36, plane(0, 0, .62, True, PAPER, BLUEDEEP, False)))
+s.append(T(BASE[0] - 30, BASE[1] + 64, 'AIR BASE', 16, LT, 'middle', 700, 3) + T(BASE[0] - 30, BASE[1] + 82, 'stays · runway', 13, LT, 'middle', 600, .3))
+for q, a in (((1330, 470), -128), ((1236, 676), -150)):        # noise from the base, stopped by the hill
+    s.append('<g transform="rotate(%.1f %.1f %.1f)">' % (a, *q) + ''.join('<path d="M%.1f,%.1f a%.1f,%.1f 0 0 1 0,%.1f" fill="none" stroke="%s" stroke-width="3.5" stroke-linecap="round" opacity="%.2f"/>' % (
+        q[0] + r * .2, q[1] - r, r * .7, r, 2 * r, LT, 1 - i * .25) for i, r in enumerate((10, 20, 30))) + '</g>')
+s.append(T(1530, 430, 'NOISE FROM', 13, LT, 'middle', 700, 2.5) + T(1530, 447, 'THE AIR BASE', 13, LT, 'middle', 700, 2.5) + T(1530, 464, 'stopped by the hill', 12, LT, 'middle', 600, .3))
 
-# 4 · shopping front from Churriana into the stop
-s.append(stroke(FRONT.d, LT, 38))
-for f in np.linspace(.06, .82, 15):
-    p, u = FRONT.at(f); n = np.array([-u[1], u[0]])
-    s.append(stroke('M%.1f,%.1f L%.1f,%.1f' % (*(p - n * 20), *(p + n * 20)), BG, 3.5, 1, 'butt'))
-s.append(on_path(pd(FRONT.off(-36, .02, .9)), 'SHOPPING FRONT', LT, 16, '42%', 6, 2.5))
-s.append(T(668, 30, 'FROM CHURRIANA', 14, LT, 'start', 700, 2.5))
+# two metro lines, the tram drawn on line 1, the stop where the walking path crosses
+for c, lab, off in ((METRO1, 'METRO · LINE 1', (.02, .3)), (METRO2, 'METRO · LINE 2', (.0, .3))):
+    s.append(stroke(c.d, BLUEDEEP, LW) + stroke(c.d, PAPER, 2, 1, 'butt', '2 10') + ends(c, BLUEDEEP, 30))
+    s.append(on_path(pd(c.off(-20, *off)), lab, BLUEPALE if DARK else BLUEDEEP, 15, '50%', 0, 3))
+f = METRO1.nearest((1330, 258)); p, u = METRO1.at(f)
+s.append('<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (*p, ang(u), tram(-66, LW / 2, .52)))
+f = METRO2.nearest((1290, 182)); p, u = METRO2.at(f)
+s.append('<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (*p, ang(u), tram(-66, LW / 2, .52)))
+s.append('<circle cx="%.1f" cy="%.1f" r="16" fill="%s" stroke="%s" stroke-width="7"/>' % (*S, PAPER, BLUEDEEP))
+s.append(T(S[0] + 26, S[1] + 34, 'METRO STOP', 14, BLUEPALE if DARK else BLUEDEEP, 'start', 700, 2))
+
+# the shopping front: a straight line, arrows both ways
+s.append(stroke(FRONT.d, LT, LW) + ends(FRONT, LT, 30))
+s.append(on_path(pd(FRONT.off(22, .3, .9)), 'SHOPPING FRONT · SHOPS ONLY', LT, 16, '50%', 6, 3))
+for k, f in enumerate(np.linspace(.12, .88, 6)):                # little shop awnings standing on the front
+    p, _ = FRONT.at(f)
+    if k % 2 == 0: s.append('<g transform="translate(%.1f %.1f) scale(.42)">%s</g>' % (p[0] - 26, p[1] - LW / 2, awning_shop(0, 0, 62, 72, CREAM, RED)))
 for c in ARRIVE:                                                 # Churriana's streets carried into the quarter
-    s.append(stroke(c.d, PAPER, 8, 1, 'butt', '14 8'))
-    p, u = c.at(1); s.append(head_arrow(p, ang(u), PAPER, 24))
+    s.append(stroke(c.d, PAPER, 6, 1, 'butt', '12 8'))
+    p, u = c.at(1); s.append(head_arrow(p, ang(u), PAPER, 20))
 s.append(T(1010, 28, "CHURRIANA'S STREETS CARRY ON", 13, OXBLOOD, 'middle', 700, 1.5))
 
 # the walking & cycling path
-s.append(stroke(WALK.d, CHART, 18) + stroke(WALK.d, PAPER, 2.6, 1, 'round', '2 9'))
-p, u = WALK.at(1); s.append(head_arrow(p, ang(u), CHART, 44))
-p, u = WALK.at(0); s.append(head_arrow(p + u * 6, ang(-u), CHART, 44))
-s.append(on_path(pd(WALK.off(-28, .02, .3)), 'WALK & CYCLE', '#6F6430', 15, '50%', 6, 2.5))
-s.append(T(1262, 52, 'to Churriana', 13, '#6F6430', 'end', 700, .3))
+s.append(stroke(WALK.d, CHART, 12) + stroke(WALK.d, PAPER, 2.2, 1, 'round', '2 9'))
+p, u = WALK.at(1); s.append(head_arrow(p, ang(u), CHART, 32))
+p, u = WALK.at(0); s.append(head_arrow(p + u * 6, ang(-u), CHART, 32))
+s.append(on_path(pd(WALK.off(-22, .02, .3)), 'WALK & CYCLE', '#6F6430', 15, '50%', 0, 2.5))
 
-# people, standing exactly on the ribbons
+# people, standing exactly on the lines
 F = []
 F.append(stand_on(WALK, .03, cyclist, .5, False, RED, CHART, BLUEDEEP, 0, 2, 'long'))
 F.append(stand_on(WALK, .22, person, .5, False, 'walk', BLUEDEEP, KHAKI, 2, 0, 'short', bag=CHART))
-F.append(stand_on(WALK, .30, stroller, .5, False, KHAKI, top=RED, bottom=INK, skin=1, hair=2, hs='long'))
-F.append(stand_on(WALK, .50, person, .5, False, 'run', CHART, INK, 4, 0))
-F.append(stand_on(WALK, .64, cyclist, .5, False, BLUEDEEP, RED, INK, 2, 1, 'cap', backpack=OLIVE))
-F.append(stand_on(WALK, .80, person, .5, False, 'walk', OXBLOOD, BLUEDEEP, 3, 3, 'bun'))
-F.append(stand_on(FRONT, .25, person, .48, False, 'walk', CHART, INK, 1, 1, 'long', dress=False, bag=OXBLOOD))
-F.append(stand_on(FRONT, .45, person, .48, True, 'stand', BLUEDEEP, KHAKI, 3, 0, 'short', cup=True))
-F.append(stand_on(FRONT, .62, person, .48, False, 'walk', PAPER, BLUEDEEP, 0, 3, 'bun', dress=True, bag=RED))
-F.append(person(S[0] - 52, S[1] + 6, .5, False, 'stand', RED, INK, 2, 1, 'long', phone=True) + child(S[0] - 36, S[1] + 6, .5, False, top=CHART, bottom=BLUEDEEP, skin=2))
-F.append(person(S[0] + 52, S[1] + 4, .5, True, 'stand', OLIVE, INK3, 5, 5, 'bald', coat=BURG, cane=True))
-F.append(person(*(METRO.off(78, .7, .71)[0] + np.array([0, 4])), .45, False, 'run', RED, INK, 0, 0))
-F.append(stand_on(PARK, .30, person, .5, True, 'walk', CHART, OLIVE, 3, 4, 'long') + stand_on(PARK, .30, dog, .5, True, lift=0) if False else
-         stand_on(PARK, .40, person, .5, True, 'walk', CHART, OLIVE, 3, 4, 'long'))
-p, _ = PARK.at(.40); F.append(dog(p[0] - 30, p[1], .5, True))
-for k, f in enumerate(np.linspace(.05, .95, 12)):            # trees along both banks
-    for side in (-1, 1):
-        if (f < .45 and side == -1) or (f > .55 and f < .7 and side == 1): continue
-        q = PARK.off(side * (40 + (k % 3) * 8), f, f + .01)[0]
-        F.append(tree(q[0], q[1] + 4, .5 + .08 * (k % 2), ('round', 'tall', 'round', 'cone')[(k + side) % 4], k))
-p, _ = PARK.at(.72); F.append(bench(p[0] - 50, p[1] - 30, .5) + person(p[0] - 54, p[1] - 30, .5, False, 'sit', OXBLOOD, BLUEDEEP, 4, 0))
-p, _ = PARK.at(.6); F.append(cyclist(p[0] + 36, p[1] + 44, .45, False, OLIVE, PAPER, INK, 1, 3, 'long'))
+F.append(stand_on(WALK, .34, stroller, .5, False, KHAKI, top=RED, bottom=INK, skin=1, hair=2, hs='long'))
+F.append(stand_on(WALK, .74, cyclist, .5, False, BLUEDEEP, RED, INK, 2, 1, 'cap', backpack=OLIVE))
+F.append(stand_on(FRONT, .32, person, .48, False, 'walk', CHART, INK, 1, 1, 'long', bag=OXBLOOD, lift=-LW / 2))
+F.append(stand_on(FRONT, .66, person, .48, True, 'stand', BLUEDEEP, KHAKI, 3, 0, 'short', cup=True, lift=-LW / 2))
+F.append(person(S[0] - 40, S[1] - 8, .5, False, 'stand', RED, INK, 2, 1, 'long', phone=True) + child(S[0] - 24, S[1] - 6, .5, False, top=CHART, bottom=BLUEDEEP, skin=2))
+F.append(stand_on(HILL, .44, person, .48, False, 'run', RED, INK, 0, 0, lift=-LW / 2))
+F.append(stand_on(PARK, .52, person, .5, False, 'walk', CHART, OLIVE, 3, 4, 'long', lift=-LW / 2))
+p, _ = PARK.at(.52); F.append(dog(p[0] + 24, p[1] - LW / 2, .5))
+F.append(stand_on(PARK, .2, cyclist, .45, False, OLIVE, PAPER, INK, 1, 3, 'long', lift=-LW / 2))
 s.append(''.join(F))
 
-# zoom circles, each tied to its ribbon by a leader line
-def zoom(cx, cy, r, inner, label, col, anchor):
+# zoom circles (now in the section band: the bottom-right corner is the base)
+def zoom(cx, cy, r, inner, label, col, anchor=None):
     cid = 'c%d' % next(PID)
-    return ('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="1.6"/>' % (cx, cy, *anchor, col) + '<circle cx="%.1f" cy="%.1f" r="4" fill="%s"/>' % (*anchor, col) +
-            '<clipPath id="%s"><circle cx="%s" cy="%s" r="%s"/></clipPath>' % (cid, cx, cy, r) + '<circle cx="%s" cy="%s" r="%s" fill="%s"/>' % (cx, cy, r + 6, PAPER) +
-            '<g clip-path="url(#%s)">%s</g>' % (cid, inner) + '<circle cx="%s" cy="%s" r="%s" fill="none" stroke="%s" stroke-width="4"/>' % (cx, cy, r, col) +
-            on_path('M%.1f,%.1f A%.1f,%.1f 0 0 0 %.1f,%.1f' % (cx - r - 14, cy, r + 14, r + 14, cx + r + 14, cy), label, col, 13, '50%', 4, 2.4))
+    return ('<clipPath id="%s"><circle cx="%s" cy="%s" r="%s"/></clipPath>' % (cid, cx, cy, r) + '<circle cx="%s" cy="%s" r="%s" fill="%s"/>' % (cx, cy, r + 5, PAPER) +
+            '<g clip-path="url(#%s)">%s</g>' % (cid, inner) + '<circle cx="%s" cy="%s" r="%s" fill="none" stroke="%s" stroke-width="3.5"/>' % (cx, cy, r, col) +
+            on_path('M%.1f,%.1f A%.1f,%.1f 0 0 0 %.1f,%.1f' % (cx - r - 13, cy, r + 13, r + 13, cx + r + 13, cy), label, col, 12, '50%', 4, 2.2))
 def z_stop(cx, cy):
     g = cy + 34
     return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, BLUEPALE) + '<rect x="%d" y="%d" width="200" height="80" fill="%s"/>' % (cx - 100, g, '#B9B2A6') +
@@ -204,14 +213,10 @@ def z_park(cx, cy):
             tree(cx - 70, g, .7, 'round', 0) + tree(cx + 70, g, .75, 'tall', 1) + tree(cx + 40, g - 2, .55, 'cone', 2) +
             bench(cx - 22, g, .55) + person(cx - 26, g, .55, False, 'sit', RED, BLUEDEEP, 2, 0) + cyclist(cx + 10, g + 20, .48, False, BLUEDEEP, CHART, INK, 0, 2, 'long') +
             person(cx - 62, g + 22, .5, False, 'walk', OXBLOOD, INK, 3, 1) + dog(cx - 38, g + 22, .45))
-s.append(zoom(1230, 762, 66, z_stop(1230, 762), 'THE STOP', BLUEDEEP, tuple(S + np.array([60, 60]))))
-s.append(zoom(1420, 762, 66, z_shops(1420, 762), 'SHOPS ON THE EDGE', LT, (735, 400)))
-s.append(zoom(1040, 762, 66, z_park(1040, 762), 'PARK LIFE', OLIVE, tuple(PARK.at(.88)[0])))
-
 # title
 s.append(T(64, 70, 'NEW ALTERNATIVE · THE BASE STAYS, WE TAKE HALF THE LAND', 14, OXBLOOD, 'start', 700, 2.4))
 s.append(T(60, 140, 'PLANNING', 64, OXBLOOD, 'start', 700, -1) + T(60, 204, 'PRINCIPLES', 64, OXBLOOD, 'start', 700, -1))
-s.append(T(64, 240, 'Four moves over each other — schematic, not to scale.', 15, OXBLOOD, 'start', 400, .3))
+s.append(T(64, 240, 'The principles over each other — schematic, not to scale.', 15, OXBLOOD, 'start', 400, .3))
 
 # =========================================================== the section (bottom, 860–1300)
 Y0, G = 860, 1215                                                 # band top, ground line
@@ -266,11 +271,14 @@ for i, r in enumerate((16, 30, 44)):
     s.append('<path d="M1405,%d a%d,%d 0 0 0 0,%d" fill="none" stroke="%s" stroke-width="4" stroke-linecap="round" opacity="%.2f"/>' % (G - 60 - r, r * .7, r, 2 * r, LT, 1 - i * .25))
 s.append('<path d="M1375,%d C1330,%d 1250,%d 1160,%d" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>' % (G - 110, G - 190, G - 230, G - 225, RED))
 s.append(head_arrow((1160, G - 225), 182, LT, 20))
-s.append(T(1150, G - 236, 'noise passes over the homes', 13, LT, 'end', 700, .3))
+s.append(T(1172, G - 246, 'noise passes over the homes', 13, LT, 'start', 700, .3))
+s.append(zoom(820, 952, 50, z_park(820, 952), 'PARK LIFE', OLIVE))
+s.append(zoom(950, 952, 50, z_stop(950, 952), 'THE STOP', BLUEDEEP))
+s.append(zoom(1080, 952, 50, z_shops(1080, 952), 'SHOPS ON THE FRONT', RED))
 # labels under the ground
 N_GROUND = len(s)
 for x, lab, sub, col in ((160, 'RIVER PARK', 'Río Dílar', OLIVE), (520, 'HOMES', 'quiet side · heights not set', INK), (785, 'STREET', 'trees · bikes', INK3),
-                         (985, 'METRO STOP', 'L1 along the base edge', BLUEDEEP), (1220, 'GREEN HILL', 'height to be set', OLIVE), (1362, 'FENCE', '', INK), (1500, 'AIR BASE', 'stays', OXBLOOD)):
+                         (985, 'METRO STOP', 'line 1', BLUEDEEP), (1220, 'GREEN HILL', 'height to be set', OLIVE), (1362, 'FENCE', '', INK), (1500, 'AIR BASE', 'stays', OXBLOOD)):
     s.append(T(x, G + 34, lab, 14, col, 'middle', 700, 2.2))
     if sub: s.append(T(x, G + 52, sub, 12, INK3, 'middle', 400, .3))
 s.append(T(1540, H - 14, 'Figures and drawings: our own, in a flat style. Planning hypothesis — not a design.', 11, INK3, 'end', 400, .3))
