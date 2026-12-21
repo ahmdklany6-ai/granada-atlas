@@ -67,7 +67,7 @@ def head(p, a, col, s=46):
     return '<path d="M%s Z" fill="%s"/>' % (' L'.join('%.1f,%.1f' % tuple(x) for x in q), col)
 def circle(x, y, r, fill='none', stroke_='none', sw=0, extra=''):
     return '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" stroke="%s" stroke-width="%s" %s/>' % (x, y, r, fill, stroke_, sw, extra)
-def tree(x, y, r=12, col=GREEN):
+def tree(x, y, r=12, col=GREEN):                                # a tree seen from above (plan)
     return circle(x, y, r, col) + circle(x - r * .32, y - r * .32, r * .38, '#FFFFFF', 'none', 0, 'opacity=".22"')
 def waves(x, y, col, n=4, step=16, r0=16, op=1, rot=0):       # arcs opening towards -x, rotated by rot
     s = ['<g transform="rotate(%s %.1f %.1f)">' % (rot, x, y)]
@@ -76,33 +76,54 @@ def waves(x, y, col, n=4, step=16, r0=16, op=1, rot=0):       # arcs opening tow
         s.append('<path d="M%.1f,%.1f A%.1f,%.1f 0 0 0 %.1f,%.1f" fill="none" stroke="%s" stroke-width="4.5" stroke-linecap="round" opacity="%.2f"/>' % (
             x + k * 2, y - r, r * .75, r, x + k * 2, y + r, col, op * (1 - k * .2)))
     return ''.join(s) + '</g>'
-def person(x, y, col=INK, s=1.0):                               # a plain stick-and-dot figure, not clip-art
-    return ('<g transform="translate(%.1f %.1f) scale(%s)" stroke="%s" stroke-width="3.2" stroke-linecap="round" fill="none">'
-            '<circle cx="0" cy="-30" r="5.5" fill="%s" stroke="none"/><path d="M0,-23 L0,-8 M0,-8 L-6,4 M0,-8 L6,4 M0,-19 L-7,-11 M0,-19 L7,-11"/></g>') % (x, y, s, col, col)
-def bike(x, y, col=INK, s=1.0):
-    return ('<g transform="translate(%.1f %.1f) scale(%s)" stroke="%s" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">'
-            '<circle cx="-12" cy="0" r="8"/><circle cx="12" cy="0" r="8"/><path d="M-12,0 L-3,-13 L8,-13 L12,0 M-3,-13 L0,0 L8,-13 M-6,-17 L0,-17"/>'
-            '<circle cx="2" cy="-31" r="5" fill="%s" stroke="none"/><path d="M2,-25 L-2,-16 L6,-12"/></g>') % (x, y, s, col, col)
+# flat illustrated figures, drawn here (not traced from anyone's library). Skin and hair tones are for the drawing only.
+SKIN = ['#E4BB9E', '#C48D6C', '#8F5D44', '#F1D2BA', '#A8714F']
+HAIR = [INK, BURG, OXBLOOD, '#3B2A20', OLIVE]
+def ptree(x, y, s=1.0, k=0):                                    # a tree in elevation: trunk and a round crown
+    c1, c2, c3 = [(GREEN, CHART, OLIVE), (OLIVE, GREEN, CHART), (GREEN, KHAKI, OLIVE)][k % 3]
+    return ('<g transform="translate(%.1f %.1f) scale(%s)"><rect x="-2.6" y="-26" width="5.2" height="26" rx="2" fill="%s"/>'
+            '<path d="M0,-14 L-8,-22 M0,-18 L7,-25" stroke="%s" stroke-width="2.4" stroke-linecap="round"/>'
+            '<circle cx="0" cy="-40" r="17" fill="%s"/><circle cx="-11" cy="-31" r="11" fill="%s"/><circle cx="11" cy="-33" r="12" fill="%s"/>'
+            '<circle cx="5" cy="-46" r="8" fill="%s" opacity=".55"/></g>') % (x, y, s, BURG, BURG, c1, c3, c1, c2)
+def walker(x, y, shirt=RED, pants=INK, skin=0, hair=0, s=1.0, flip=False, pose='walk', bag=None):
+    lf, rf = ((-10, 0), (10, 0)) if pose == 'walk' else ((-4, 0), (4, 0)) if pose == 'stand' else ((-14, -2), (13, -6))
+    la, ra = ((-12, -31), (12, -33)) if pose != 'stand' else ((-10, -30), (10, -30))
+    sk, hr = SKIN[skin % 5], HAIR[hair % 5]
+    g = ['<g transform="translate(%.1f %.1f) scale(%s,%s)">' % (x, y, -s if flip else s, s)]
+    g.append('<path d="M-2,-30 L%d,%d M2,-30 L%d,%d" stroke="%s" stroke-width="7.5" stroke-linecap="round" fill="none"/>' % (*lf, *rf, pants))
+    g.append('<ellipse cx="%d" cy="%d" rx="5.5" ry="3" fill="%s"/><ellipse cx="%d" cy="%d" rx="5.5" ry="3" fill="%s"/>' % (lf[0] + 2, lf[1] + 1, INK, rf[0] + 2, rf[1] + 1, INK))
+    g.append('<path d="M-6,-48 L%d,%d M6,-48 L%d,%d" stroke="%s" stroke-width="5" stroke-linecap="round" fill="none"/>' % (*la, *ra, sk))
+    g.append('<path d="M-9,-31 L-8,-49 Q0,-54 8,-49 L9,-31 Z" fill="%s"/>' % shirt)
+    g.append('<path d="M-7,-49 L-10,-40 M7,-49 L10,-40" stroke="%s" stroke-width="6" stroke-linecap="round"/>' % shirt)
+    if bag: g.append('<rect x="8" y="-36" width="9" height="11" rx="2" fill="%s"/>' % bag)
+    g.append('<rect x="-2.5" y="-56" width="5" height="6" fill="%s"/><circle cx="0" cy="-61" r="7.5" fill="%s"/>' % (sk, sk))
+    g.append('<path d="M-7.8,-61 A7.8,7.8 0 0 1 7.8,-62 Q4,-66 0,-65 Q-3,-62 -7.8,-61 Z" fill="%s"/>' % hr)
+    return ''.join(g) + '</g>'
+def child(x, y, shirt=CHART, skin=0, hair=0, s=1.0, flip=False):
+    return walker(x, y, shirt, BLUEDEEP, skin, hair, s * .62, flip, 'walk')
+def rider(x, y, frame=BLUEDEEP, shirt=CHART, pants=INK, skin=0, hair=0, s=1.0, flip=False):
+    sk, hr = SKIN[skin % 5], HAIR[hair % 5]
+    return ('<g transform="translate(%.1f %.1f) scale(%s,%s)">' % (x, y, -s if flip else s, s) +
+            '<circle cx="-21" cy="-13" r="13" fill="none" stroke="%s" stroke-width="3.2"/><circle cx="21" cy="-13" r="13" fill="none" stroke="%s" stroke-width="3.2"/>' % (INK, INK) +
+            '<path d="M-21,-13 L-4,-14 L-9,-33 L13,-33 L21,-13 M-4,-14 L13,-33 M13,-33 L16,-41 L22,-41 M-12,-35 L-5,-35" fill="none" stroke="%s" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>' % frame +
+            '<path d="M-8,-36 L4,-29 L0,-17 M-8,-36 L-3,-22 L-6,-14" fill="none" stroke="%s" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' % pants +
+            '<path d="M-10,-36 L-1,-58 Q5,-61 9,-56 L1,-35 Z" fill="%s"/>' % shirt +
+            '<path d="M5,-55 L18,-42" stroke="%s" stroke-width="5" stroke-linecap="round"/>' % sk +
+            '<rect x="3" y="-66" width="5" height="7" fill="%s" transform="rotate(25 5 -62)"/><circle cx="8" cy="-69" r="7.2" fill="%s"/>' % (sk, sk) +
+            '<path d="M0.8,-69 A7.4,7.4 0 0 1 15,-70 Q11,-75 6,-75 Q2,-73 0.8,-69 Z" fill="%s"/></g>' % hr)
+def plane(x, y, s=1.0, col=INK3):
+    return ('<g transform="translate(%s %s) scale(%s)" fill="%s"><path d="M-46,0 Q-40,-6 30,-5 Q46,-3 50,0 Q46,3 30,5 Q-40,6 -46,0 Z"/>'
+            '<path d="M-2,-4 L-14,-40 L-4,-40 L16,-4 Z M-2,4 L-14,40 L-4,40 L16,4 Z M-40,-3 L-48,-18 L-42,-18 L-30,-3 Z M-40,3 L-48,18 L-42,18 L-30,3 Z"/></g>') % (x, y, s, col)
+def on_curve(c, f, lift=0):                                     # a point on a curve, lifted a little so a figure stands on it
+    p, u = c.at(f); return p[0], p[1] + lift
 
 # ---------------------------------------------------------------- the composition
-BG = '#ECE7DD'
+BG = REDTINT
 s = ['<rect width="%d" height="%d" fill="%s"/>' % (W, H, BG)]
 
-# Churriana: today's fabric along the top
-import random; random.seed(7)
-s.append('<path d="M640,0 L1600,0 L1600,150 C1300,190 1000,205 640,215 Z" fill="%s"/>' % CREAM)
-for i in range(26):
-    for j in range(2):
-        x = 670 + i * 36 + random.randint(-3, 3); y = 22 + j * 66 + random.randint(-3, 3) + max(0, (i - 15) * -1.2)
-        if x > 1590 or i in (5, 11, 17): continue
-        if y + 48 > 205 - (x - 640) * 0.06: continue
-        s.append('<rect x="%d" y="%.0f" width="%d" height="%d" fill="#D2CCBF" rx="2"/>' % (x, y, 26 + random.randint(-4, 4), 40 + random.randint(-6, 4)))
-s.append(T(1110, 196, 'CHURRIANA DE LA VEGA · TODAY', 14, INK3, 'middle', 700, 3))
-
 # the air base: the right-hand side, below Armilla
-s.append('<path d="M1600,330 C1440,345 1330,420 1320,560 C1310,700 1330,860 1300,1000 L1600,1000 Z" fill="#D3CFC2"/>')
-s.append(stroke('M1480,480 L1500,930', '#B5AE9F', 42) + stroke('M1480,480 L1500,930', '#D3CFC2', 3, 1, 'butt', '22 18'))
-s.append(T(1530, 975, 'AIR BASE · STAYS', 16, INK3, 'end', 700, 3))
+s.append(plane(1490, 470, 1.25, OXBLOOD))
+s.append(T(1530, 975, 'AIR BASE · STAYS', 16, OXBLOOD, 'end', 700, 3))
 for y in (560, 700, 840):
     s.append(waves(1318, y, RED, 4, 15, 16, 1))
 s.append(T(1395, 640, 'NOISE', 15, RED, 'middle', 700, 3, rot=-90))
@@ -111,9 +132,10 @@ s.append(T(1395, 640, 'NOISE', 15, RED, 'middle', 700, 3, rot=-90))
 PARK = Curve(((-40, 360), (230, 330), (360, 560), (520, 690)), ((520, 690), (680, 820), (900, 860), (1160, 990)))
 s.append(stroke(PARK.d, KHAKI, 150, .55))
 s.append(stroke(PARK.d, LIGHTBLUE, 18))
-for k, f in enumerate(np.linspace(.03, .97, 30)):
+for k, f in enumerate(np.linspace(.03, .97, 26)):
     p, u = PARK.at(f); n = np.array([-u[1], u[0]]); side = 1 if k % 2 else -1
-    q = p + n * side * (42 + (k * 13) % 22); s.append(tree(*q, 11 + (k % 3) * 2))
+    if f < .2: continue
+    q = p + n * side * (40 + (k * 13) % 26) + np.array([0, 22]); s.append(ptree(*q, .8 + (k % 3) * .12, k))
 p, u = PARK.at(.0); s.append(head(p + u * -10, ang(-u), KHAKI, 70))
 s.append(on_path(PARK.d, 'RIVER PARK · RÍO DÍLAR', OLIVE, 20, '17%', -52))
 s.append(T(40, 460, 'CONTINUES', 15, OLIVE, 'start', 700, 3) + T(40, 480, 'along the river', 15, OLIVE, 'start', 400, .4))
@@ -121,9 +143,9 @@ s.append(T(40, 460, 'CONTINUES', 15, OLIVE, 'start', 700, 3) + T(40, 480, 'along
 # 2 · the green hill, between the base and the train
 HILL = Curve(((1260, 1030), (1230, 880), (1215, 700), (1225, 560)), ((1225, 560), (1240, 430), (1330, 330), (1470, 290)))
 s.append(stroke(HILL.d, OLIVE, 58))
-for f in np.linspace(.04, .96, 24):
+for f in np.linspace(.05, .95, 17):
     p, u = HILL.at(f); n = np.array([-u[1], u[0]])
-    s.append(tree(*(p + n * ((f * 97) % 1 - .5) * 30), 10 + (int(f * 50) % 3) * 2))
+    s.append(ptree(*(p + n * ((f * 97) % 1 - .5) * 26 + np.array([0, 16])), .62 + (int(f * 50) % 3) * .08, int(f * 40)))
 s.append(on_path(HILL.d, 'GREEN HILL AGAINST NOISE', OLIVE, 18, '33%', 48))
 s.append(stroke('M1255,1000 C1220,990 1180,985 1150,990', OLIVE, 20, .9))        # hill and park meet at the south tip
 
@@ -148,20 +170,16 @@ for a, lab in zip(np.linspace(172, 238, 4), ('shops', 'café', 'health', 'school
 # 4 · the commercial front on Churriana's edge, leading to the station
 FRONT = Curve(((560, 330), (760, 270), (930, 250), (1040, 330)), ((1040, 330), (1100, 370), (1120, 450), S1 + np.array([-8, -20])))
 for x0 in (640, 800, 960):                                          # Churriana's streets carried across the front
-    s.append(stroke('M%d,205 L%d,470' % (x0, x0 - 40), '#FFFFFF', 10, .95, 'butt', '16 9'))
+    s.append(stroke('M%d,330 L%d,470' % (x0 - 19, x0 - 40), '#FFFFFF', 10, .95, 'butt', '16 9'))
     s.append(head((x0 - 40, 480), 96, '#FFFFFF', 28))
 s.append(stroke(FRONT.d, RED, 40))
 for f in np.linspace(.05, .55, 13):                                  # shop units: white cuts across the band
     p, u = FRONT.at(f); n = np.array([-u[1], u[0]])
     s.append(stroke('M%.1f,%.1f L%.1f,%.1f' % (*(p - n * 22), *(p + n * 22)), BG, 4, 1, 'butt'))
 p, u = FRONT.at(1); s.append(head(p - u * 6, ang(u), RED, 40))
-s.append(on_path(FRONT.d, 'SHOPPING FRONT · SHOPS · CAFÉS', RED, 17, '58%', -30))
+s.append(on_path(FRONT.d, 'SHOPPING FRONT · SHOPS · CAFÉS', RED, 17, '64%', -30))
 s.append(T(760, 515, 'streets carry on', 14, INK3, 'middle', 700, .4))
 
-# homes on the quiet side
-for k, (x, y) in enumerate([(470, 420), (530, 450), (560, 380), (690, 430), (860, 430), (880, 520), (850, 600), (900, 690), (960, 620), (980, 700),
-                            (830, 700), (1000, 540)]):
-    s.append('<path d="M%d,%d h30 v-22 l-15,-12 l-15,12 Z" fill="#FFFFFF" stroke="%s" stroke-width="2" stroke-linejoin="round"/>' % (x, y, INK3))
 s.append(T(740, 650, 'HOMES · QUIET SIDE', 17, INK, 'middle', 700, 3))
 
 # the walking & cycling path that ties everything together
@@ -176,7 +194,22 @@ s.append(stroke(HILL.d, CHART, 6, 1, 'round', '1 11', 'transform="translate(0 0)
 s.append(on_path(WALK.d, 'WALK & CYCLE', '#6F6430', 15, '18%', -16))
 s.append(T(880, 52, 'to Churriana', 14, '#6F6430', 'start', 700, .4))
 s.append(T(1185, 600, 'path on the hill', 13, '#6F6430', 'end', 700, .3, rot=-84))
-s.append(person(392, 548, INK, .9) + bike(270, 628, INK, .9) + person(675, 345, INK, .85) + person(1040, 448, INK, .85) + bike(150, 712, INK, .85))
+P = []
+x, y = on_curve(WALK, .10, 4); P.append(rider(x, y, BLUEDEEP, CHART, INK, 1, 0, .9))
+x, y = on_curve(WALK, .26, 4); P.append(walker(x, y, BLUEDEEP, OLIVE, 2, 0, .9))
+x, y = on_curve(WALK, .40, 4); P.append(walker(x, y, RED, INK, 0, 1, .95) + child(x + 20, y + 2, CHART, 3, 2))
+x, y = on_curve(WALK, .55, 4); P.append(walker(x, y, CHART, BLUEDEEP, 4, 0, .9, True))
+x, y = on_curve(WALK, .86, 4); P.append(rider(x, y, RED, LIGHTBLUE, OLIVE, 3, 3, .85, True))
+x, y = on_curve(LOOP, .18, 4); P.append(walker(x, y, OXBLOOD, KHAKI, 1, 2, .9) + walker(x + 22, y + 3, LIGHTBLUE, INK, 3, 4, .88))
+x, y = on_curve(LOOP, .45, 4); P.append(rider(x, y, OLIVE, RED, INK, 2, 0, .85))
+x, y = on_curve(LOOP, .8, 4); P.append(walker(x, y, BLUEDEEP, INK, 0, 3, .85, pose='run'))
+x, y = on_curve(FRONT, .30, -6); P.append(walker(x, y, CHART, INK, 1, 1, .85, bag=OXBLOOD) + walker(x + 26, y + 2, BLUEDEEP, OLIVE, 4, 0, .85, True))
+x, y = on_curve(FRONT, .13, -6); P.append(walker(x, y, LIGHTBLUE, INK, 3, 2, .85, pose='stand'))
+x, y = S1[0] - 62, S1[1] + 40; P.append(walker(x, y, RED, BLUEDEEP, 2, 1, .9, pose='stand') + child(x - 22, y + 1, LIGHTBLUE, 0, 0, 1, True))
+x, y = on_curve(HILL, .62, 6); P.append(walker(x + 8, y, RED, INK, 4, 2, .7, pose='run'))
+x, y = on_curve(PARK, .35, 30); P.append(walker(x, y, OXBLOOD, INK, 0, 0, .85, True) + rider(x - 60, y + 22, BLUEDEEP, CHART, INK, 2, 1, .8))
+x, y = on_curve(PARK, .70, 24); P.append(walker(x, y, CHART, OLIVE, 3, 4, .85) + child(x + 20, y + 1, RED, 1, 1))
+s.append(''.join(P))
 
 # zoom circles: one small drawing per move
 def zoom(cx, cy, r, inner, label, col, la=0):
@@ -190,21 +223,21 @@ def z_hill(cx, cy):
             '<rect x="%d" y="%d" width="200" height="60" fill="#C4B987"/>' % (cx - 100, g) +
             '<rect x="%d" y="%d" width="18" height="44" fill="#FFFFFF" stroke="%s" stroke-width="2"/>' % (cx - 78, g - 44, INK3) +
             '<rect x="%d" y="%d" width="40" height="16" rx="3" fill="%s"/>' % (cx - 46, g - 18, BLUEDEEP) +
-            '<path d="M%d,%d Q%d,%d %d,%d Z" fill="%s"/>' % (cx + 2, g, cx + 26, g - 62, cx + 50, g, OLIVE) + tree(cx + 18, g - 36, 7) + tree(cx + 32, g - 38, 7) +
+            '<path d="M%d,%d Q%d,%d %d,%d Z" fill="%s"/>' % (cx + 2, g, cx + 26, g - 62, cx + 50, g, OLIVE) + ptree(cx + 18, g - 36, .35) + ptree(cx + 32, g - 40, .38, 1) +
             waves(cx + 78, g - 22, RED, 3, 9, 9, 1))
 def z_shops(cx, cy):
-    out = '<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, REDTINT)
+    out = '<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, PAPER)
     for i in range(4):
         x = cx - 70 + i * 36
         out += '<rect x="%d" y="%d" width="30" height="38" fill="%s"/><path d="M%d,%d h30 l-3,9 h-24 Z" fill="%s"/><rect x="%d" y="%d" width="11" height="16" fill="#FFFFFF"/>' % (
             x, cy - 14, RED, x, cy - 14, OXBLOOD, x + 4, cy + 8)
-    return out + '<rect x="%d" y="%d" width="200" height="8" fill="#FFFFFF"/>' % (cx - 100, cy + 24) + person(cx - 30, cy + 58, INK, .7) + person(cx + 20, cy + 60, INK, .7)
+    return out + '<rect x="%d" y="%d" width="200" height="8" fill="#FFFFFF"/>' % (cx - 100, cy + 24) + walker(cx - 34, cy + 66, BLUEDEEP, INK, 1, 0, .62, bag=CHART) + walker(cx + 22, cy + 68, CHART, OLIVE, 3, 2, .62, True)
 def z_river(cx, cy):
     out = '<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, KHAKIPALE)
     out += stroke('M%d,%d C%d,%d %d,%d %d,%d' % (cx - 100, cy + 30, cx - 30, cy + 10, cx + 20, cy + 50, cx + 100, cy + 30), LIGHTBLUE, 16)
     out += stroke('M%d,%d L%d,%d' % (cx - 100, cy - 2, cx + 100, cy - 8), CHART, 7)
-    for x in (-70, -40, -5, 30, 62): out += tree(cx + x, cy - 28 + (x % 3) * 4, 11)
-    return out + bike(cx - 10, cy - 10, INK, .6) + person(cx + 40, cy - 8, INK, .6)
+    for i, x in enumerate((-72, -42, -8, 30, 64)): out += ptree(cx + x, cy - 4 + (i % 2) * 3, .62, i)
+    return out + rider(cx - 12, cy - 2, RED, LIGHTBLUE, INK, 1, 0, .55) + walker(cx + 44, cy - 2, BLUEDEEP, INK, 3, 1, .55, True)
 s.append(zoom(200, 880, 78, z_river(200, 880), 'ALONG THE RIVER', OLIVE))
 s.append(zoom(1030, 140, 0, '', '', RED) if False else '')
 s.append(zoom(430, 900, 64, z_shops(430, 900), 'ON THE EDGE', RED))
@@ -213,9 +246,9 @@ s.append(zoom(1000, 860, 0, '', '', OLIVE) if False else '')
 s.append(zoom(1460, 745, 70, z_hill(1460, 745), 'HILL · SECTION', OLIVE))
 
 # title
-s.append(T(64, 76, 'NEW ALTERNATIVE · THE BASE STAYS, WE TAKE HALF THE LAND', 14, RED, 'start', 700, 2.4))
-s.append(T(60, 148, 'FOUR MOVES,', 62, INK, 'start', 700, -1) + T(60, 210, 'ONE PLACE', 62, INK, 'start', 700, -1))
-s.append(T(64, 248, 'Planning principles — schematic, not to scale; the hill\'s height is not set.', 15, INK3, 'start', 400, .3))
+s.append(T(64, 76, 'NEW ALTERNATIVE · THE BASE STAYS, WE TAKE HALF THE LAND', 14, OXBLOOD, 'start', 700, 2.4))
+s.append(T(60, 148, 'FOUR MOVES,', 62, OXBLOOD, 'start', 700, -1) + T(60, 210, 'ONE PLACE', 62, OXBLOOD, 'start', 700, -1))
+s.append(T(64, 248, 'Planning principles — schematic, not to scale; the hill\'s height is not set.', 15, OXBLOOD, 'start', 400, .3))
 
 FONT_CSS = ''.join("@font-face{font-family:Plex;src:url('file://%s') format('truetype');font-weight:%d}" % (os.path.join(FONTS, f), w)
                    for f, w in (('IBMPlexSans-Regular.ttf', 400), ('IBMPlexSans-Medium.ttf', 500), ('IBMPlexSans-SemiBold.ttf', 600), ('IBMPlexSans-SemiBold.ttf', 700)))
