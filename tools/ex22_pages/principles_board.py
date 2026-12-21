@@ -10,14 +10,15 @@ Bottom: a schematic section from the river to the base. Not to scale; heights ar
 usage: python3 tools/ex22_pages/principles_board.py <out dir> <font dir with IBMPlexSans-*.ttf>
 render: node tools/ex22_pages/group_icons_render.js <out dir> bs_board
 Not part of the site or of the tests."""
-import os, sys, html, math
+import os, re, sys, html, math
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from flat_people import *
 OUT, FONTS = sys.argv[1:3]
 os.makedirs(OUT, exist_ok=True)
 W, H = 1600, 1300
-BG = REDTINT
+DARK = bool(os.environ.get('DARK'))                             # DARK=1: our dark red as the background
+BG = RED if DARK else REDTINT
 e = html.escape
 
 class Curve:
@@ -68,6 +69,7 @@ def rail(d, col, w):
 def stand_on(c, f, fn, *a, lift=0, **k):              # a figure whose feet sit exactly on a ribbon's centre line
     p, _ = c.at(f); return fn(p[0], p[1] + lift, *a, **k)
 
+LT = CREAM if DARK else RED                                    # what is red on the light version
 s = ['<rect width="%d" height="%d" fill="%s"/>' % (W, H, BG)]
 
 # =========================================================== the diagram (top, 0–830)
@@ -80,7 +82,7 @@ PARK = Curve(((-40, 300), (150, 300), (250, 430), (300, 560)), ((300, 560), (345
 FRONT = Curve(((640, -20), (650, 140), (700, 300), S + np.array([-12, -28])))
 WALK = Curve(((-30, 800), (180, 810), (380, 700), (520, 620)), ((520, 620), (650, 550), (860, 590), (960, 520)),
              ((960, 520), (1050, 455), (1030, 330), (1110, 230)), ((1110, 230), (1180, 140), (1250, 80), (1300, -20)))
-ARRIVE = [Curve(((x, -20), (x - 10, 60), (x - 20, 120), (x - 30, y))) for x, y in ((905, 80), (1010, 66), (1115, 80))]
+ARRIVE = [Curve(((x, 44), (x - 4, 74), (x - 8, 100), (x - 14, y))) for x, y in ((905, 128), (1010, 112), (1115, 128))]
 
 # walking circles (under everything)
 s.append('<circle cx="%.1f" cy="%.1f" r="228" fill="%s" fill-opacity=".10" stroke="%s" stroke-width="2.4" stroke-dasharray="9 8"/>' % (*S, BLUEDEEP, BLUEDEEP))
@@ -116,9 +118,9 @@ for f in (.62, .74, .86):
     q = METRO.off(150, f, f + .01)[0]; _, u = METRO.at(f); a = ang(u) + 90
     s.append('<g transform="rotate(%.1f %.1f %.1f)">' % (a, *q) + ''.join(
         '<path d="M%.1f,%.1f a%.1f,%.1f 0 0 1 0,%.1f" fill="none" stroke="%s" stroke-width="4" stroke-linecap="round" opacity="%.2f" transform="rotate(180 %.1f %.1f)"/>' % (
-            q[0] + 10 + r * .1, q[1] - r, r * .7, r, 2 * r, RED, 1 - i * .25, q[0] + 10, q[1]) for i, r in enumerate((12, 24, 36))) + '</g>')
-s.append(T(1490, 420, 'NOISE FROM', 14, RED, 'middle', 700, 2.5) + T(1490, 438, 'THE AIR BASE', 14, RED, 'middle', 700, 2.5))
-s.append(T(1490, 456, 'stopped by the hill', 13, RED, 'middle', 600, .3))
+            q[0] + 10 + r * .1, q[1] - r, r * .7, r, 2 * r, LT, 1 - i * .25, q[0] + 10, q[1]) for i, r in enumerate((12, 24, 36))) + '</g>')
+s.append(T(1490, 420, 'NOISE FROM', 14, LT, 'middle', 700, 2.5) + T(1490, 438, 'THE AIR BASE', 14, LT, 'middle', 700, 2.5))
+s.append(T(1490, 456, 'stopped by the hill', 13, LT, 'middle', 600, .3))
 
 # 3 · metro along the base edge, stop at the heart, tram on the line
 s.append(rail(METRO.d, BLUEDEEP, 30))
@@ -133,16 +135,16 @@ s.append('<circle cx="%.1f" cy="%.1f" r="22" fill="%s" stroke="%s" stroke-width=
 s.append(T(S[0] - 80, S[1] - 26, 'METRO STOP', 14, BLUEDEEP, 'end', 700, 2))
 
 # 4 · shopping front from Churriana into the stop
-s.append(stroke(FRONT.d, RED, 38))
+s.append(stroke(FRONT.d, LT, 38))
 for f in np.linspace(.06, .82, 15):
     p, u = FRONT.at(f); n = np.array([-u[1], u[0]])
     s.append(stroke('M%.1f,%.1f L%.1f,%.1f' % (*(p - n * 20), *(p + n * 20)), BG, 3.5, 1, 'butt'))
-s.append(on_path(pd(FRONT.off(-36, .02, .9)), 'SHOPPING FRONT', RED, 16, '42%', 6, 2.5))
-s.append(T(668, 30, 'FROM CHURRIANA', 14, RED, 'start', 700, 2.5))
+s.append(on_path(pd(FRONT.off(-36, .02, .9)), 'SHOPPING FRONT', LT, 16, '42%', 6, 2.5))
+s.append(T(668, 30, 'FROM CHURRIANA', 14, LT, 'start', 700, 2.5))
 for c in ARRIVE:                                                 # Churriana's streets carried into the quarter
     s.append(stroke(c.d, PAPER, 8, 1, 'butt', '14 8'))
     p, u = c.at(1); s.append(head_arrow(p, ang(u), PAPER, 24))
-s.append(T(1010, 30, "CHURRIANA'S STREETS CARRY ON", 13, OXBLOOD, 'middle', 700, 1.5))
+s.append(T(1010, 28, "CHURRIANA'S STREETS CARRY ON", 13, OXBLOOD, 'middle', 700, 1.5))
 
 # the walking & cycling path
 s.append(stroke(WALK.d, CHART, 18) + stroke(WALK.d, PAPER, 2.6, 1, 'round', '2 9'))
@@ -203,7 +205,7 @@ def z_park(cx, cy):
             bench(cx - 22, g, .55) + person(cx - 26, g, .55, False, 'sit', RED, BLUEDEEP, 2, 0) + cyclist(cx + 10, g + 20, .48, False, BLUEDEEP, CHART, INK, 0, 2, 'long') +
             person(cx - 62, g + 22, .5, False, 'walk', OXBLOOD, INK, 3, 1) + dog(cx - 38, g + 22, .45))
 s.append(zoom(1230, 762, 66, z_stop(1230, 762), 'THE STOP', BLUEDEEP, tuple(S + np.array([60, 60]))))
-s.append(zoom(1420, 762, 66, z_shops(1420, 762), 'SHOPS ON THE EDGE', RED, (735, 400)))
+s.append(zoom(1420, 762, 66, z_shops(1420, 762), 'SHOPS ON THE EDGE', LT, (735, 400)))
 s.append(zoom(1040, 762, 66, z_park(1040, 762), 'PARK LIFE', OLIVE, tuple(PARK.at(.88)[0])))
 
 # title
@@ -213,7 +215,7 @@ s.append(T(64, 240, 'Four moves over each other — schematic, not to scale.', 1
 
 # =========================================================== the section (bottom, 860–1300)
 Y0, G = 860, 1215                                                 # band top, ground line
-s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (Y0, W, H - Y0, PAPER))
+s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (Y0, W, H - Y0, OXBLOOD if DARK else PAPER))
 s.append(T(60, Y0 + 40, 'SECTION · FROM THE RIVER TO THE AIR BASE', 15, OXBLOOD, 'start', 700, 2.4))
 s.append(T(60, Y0 + 60, 'Schematic: no heights are set yet — homes, hill and fence are drawn to explain the order, not their size.', 13, INK3, 'start', 400, .3))
 s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (G, W, H - G, '#C9BFA9'))
@@ -252,25 +254,35 @@ for x, y, k in ((1130, G - 66, 'round'), (1165, G - 116, 'cone'), (1275, G - 128
     s.append(tree(x, y + 4, .85, k, x % 4))
 s.append(person(1220, G - 150, .7, False, 'run', RED, INK, 1, 0) + person(1250, G - 150, .7, True, 'walk', BLUEDEEP, KHAKI, 4, 2, 'long'))
 # fence and base
-s.append('<path d="M1360,%d V%d" stroke="%s" stroke-width="3"/>' % (G, G - 70, INK) + ''.join('<path d="M%d,%d V%d" stroke="%s" stroke-width="1"/>' % (1360 + k * 0, G - 70, G, INK) for k in range(1)))
-s.append('<path d="M1356,%d L1364,%d M1352,%d H1368" stroke="%s" stroke-width="2"/>' % (G - 70, G - 78, G - 70, INK))
+FC = CREAM if DARK else INK                                     # fence: two posts, a mesh panel, a top wire
+s.append(''.join('<path d="M%d,%d V%d" stroke="%s" stroke-width="3"/>' % (x, G, G - 72, FC) for x in (1346, 1374)) +
+         '<path d="M1346,%d L1374,%d" stroke="%s" stroke-width="1.5"/>' % (G - 66, G - 66, FC) +
+         '<clipPath id="mesh"><rect x="1346" y="%d" width="28" height="66"/></clipPath><g clip-path="url(#mesh)">' % (G - 66) +
+         ''.join('<path d="M%d,%d l14,66 M%d,%d l-14,66" stroke="%s" stroke-width=".8" opacity=".7"/>' % (1346 + k, G - 66, 1346 + k, G - 66, FC) for k in range(-14, 43, 7)) + '</g>' +
+         '<path d="M1340,%d L1352,%d M1368,%d L1380,%d" stroke="%s" stroke-width="2"/>' % (G - 72, G - 80, G - 72, G - 80, FC))
 s.append('<rect x="1372" y="%d" width="228" height="8" fill="%s"/>' % (G - 6, '#8A8478'))
-s.append(plane(1480, G - 2, .95, True))
+s.append(plane(1480, G - 2, .95, True, PAPER if DARK else LIGHTBLUE, BLUEDEEP))
 for i, r in enumerate((16, 30, 44)):
-    s.append('<path d="M1405,%d a%d,%d 0 0 0 0,%d" fill="none" stroke="%s" stroke-width="4" stroke-linecap="round" opacity="%.2f"/>' % (G - 60 - r, r * .7, r, 2 * r, RED, 1 - i * .25))
+    s.append('<path d="M1405,%d a%d,%d 0 0 0 0,%d" fill="none" stroke="%s" stroke-width="4" stroke-linecap="round" opacity="%.2f"/>' % (G - 60 - r, r * .7, r, 2 * r, LT, 1 - i * .25))
 s.append('<path d="M1375,%d C1330,%d 1250,%d 1160,%d" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>' % (G - 110, G - 190, G - 230, G - 225, RED))
-s.append(head_arrow((1160, G - 225), 182, RED, 20))
-s.append(T(1150, G - 236, 'noise passes over the homes', 13, RED, 'end', 700, .3))
+s.append(head_arrow((1160, G - 225), 182, LT, 20))
+s.append(T(1150, G - 236, 'noise passes over the homes', 13, LT, 'end', 700, .3))
 # labels under the ground
+N_GROUND = len(s)
 for x, lab, sub, col in ((160, 'RIVER PARK', 'Río Dílar', OLIVE), (520, 'HOMES', 'quiet side · heights not set', INK), (785, 'STREET', 'trees · bikes', INK3),
                          (985, 'METRO STOP', 'L1 along the base edge', BLUEDEEP), (1220, 'GREEN HILL', 'height to be set', OLIVE), (1362, 'FENCE', '', INK), (1500, 'AIR BASE', 'stays', OXBLOOD)):
     s.append(T(x, G + 34, lab, 14, col, 'middle', 700, 2.2))
     if sub: s.append(T(x, G + 52, sub, 12, INK3, 'middle', 400, .3))
 s.append(T(1540, H - 14, 'Figures and drawings: our own, in a flat style. Planning hypothesis — not a design.', 11, INK3, 'end', 400, .3))
 
+if DARK:                                                        # texts on the dark reds: light versions of the same hues
+    TXT = {OLIVE: KHAKIPALE, BLUEDEEP: BLUEPALE, INK3: REDTINT, '#6F6430': KHAKIPALE, OXBLOOD: PAPER, INK: PAPER, RED: CREAM}
+    s = [re.sub(r'(<text[^>]*?fill=")(#[0-9A-Fa-f]{6})', lambda m: m.group(1) + TXT.get(m.group(2), m.group(2)), x) if i < N_GROUND else x for i, x in enumerate(s)]
+
 FONT_CSS = ''.join("@font-face{font-family:Plex;src:url('file://%s') format('truetype');font-weight:%d}" % (os.path.join(FONTS, f), w)
                    for f, w in (('IBMPlexSans-Regular.ttf', 400), ('IBMPlexSans-Medium.ttf', 500), ('IBMPlexSans-SemiBold.ttf', 600), ('IBMPlexSans-SemiBold.ttf', 700)))
 svg = '<svg width="%d" height="%d" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg" style="font-family:Plex,sans-serif">%s</svg>' % (W, H, W, H, ''.join(s))
-open(os.path.join(OUT, 'bs_board.html'), 'w', encoding='utf-8').write(
+NAME = 'bs_board_dark' if DARK else 'bs_board'
+open(os.path.join(OUT, NAME + '.html'), 'w', encoding='utf-8').write(
     '<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}</style></head><body>%s</body></html>' % (FONT_CSS, W, H, svg))
-print('bs_board.html')
+print(NAME + '.html')
