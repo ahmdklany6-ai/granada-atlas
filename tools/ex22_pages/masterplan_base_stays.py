@@ -70,6 +70,7 @@ ST2 = [L2.interpolate(.38, normalized=True)]
 
 # ---------------------------------------------------------------- drawing
 W, H = 1600, 1100
+CIRC = (512, 512, 412)                                        # the plan sits in a circle (owner's sketch, 21 Dec)
 cx, cy = OURS.centroid.x + 520, OURS.centroid.y - 80
 SPAN = 3300
 v = View(cx - SPAN / 2, cy - SPAN * (H - 80) / W / 2, cx + SPAN / 2, cy + SPAN * (H - 80) / W / 2, W)
@@ -90,9 +91,13 @@ defs = """<defs>
 <mask id="vig"><rect width="%d" height="%d" fill="url(#fade)"/></mask>
 <pattern id="kept" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9A938A" stroke-width=".8"/></pattern>
 </defs>""" % (v.xy(*OURS.centroid.coords[0])[0] / W, v.xy(*OURS.centroid.coords[0])[1] / H, W, H)
+defs += '<defs><clipPath id="circ"><circle cx="%d" cy="%d" r="%d"/></clipPath></defs>' % CIRC
 m = [defs, '<rect width="%d" height="%d" fill="%s"/>' % (W, H, PAPER)]
 # the existing world (faded towards the edges)
-ctx = ['<g mask="url(#vig)">']
+RIVER_GREEN = DILAR.buffer(70).intersection(FAB_IN).difference(BASE.difference(OURS).buffer(-1))
+m.append('<g filter="url(#wash)" opacity=".85">' + v.shp(RIVER_GREEN, GREEN2, 'none', 0, 'fill-opacity=".55"') + '</g>')
+m.append(v.shp(DILAR, 'none', BLUEDEEP, 3.2, 'stroke-opacity=".9"'))     # the river runs on beyond the circle
+ctx = ['<g clip-path="url(#circ)">']
 ctx.append(v.shp(BASE.difference(KEPT), '#E7E4DC', 'none'))
 ctx.append(v.shp(KEPT, 'url(#kept)', 'none'))
 for pr, g in STREETS:
@@ -100,11 +105,9 @@ for pr, g in STREETS:
     ctx.append(v.shp(g, 'none', '#BDB7AC', w))
 ctx.append('<path d="%s" fill="%s"/>' % (' '.join(v.d(g) for _, g in B if not g.intersects(OURS.buffer(-20))), INK))
 ctx.append(v.shp(RWY, 'none', '#8F887E', 9) + v.shp(RWY, 'none', PAPER, 1, 'stroke-dasharray="10 8"'))
-ctx.append('</g>')
 m += ctx
 # greens: washes (river park running beyond the site, the hill, squares)
-RIVER_GREEN = DILAR.buffer(70).intersection(FAB_IN).difference(BASE.difference(OURS).buffer(-1))
-m.append('<g filter="url(#wash)" opacity=".85">' + v.shp(RIVER_GREEN, GREEN2, 'none', 0, 'fill-opacity=".55"') +
+m.append('<g filter="url(#wash)" opacity=".85">' +
          v.shp(PARK, GREEN, 'none') + v.shp(BERM.buffer(6), OLIVE, 'none') +
          ''.join(v.shp(s_, GREEN2, 'none') for s_ in squares) + '</g>')
 for pr, g in WAT:
@@ -129,12 +132,12 @@ m.append(v.shp(TRAIN, 'none', BLUEDEEP, 3.4) + v.shp(TRAIN_ON, 'none', BLUEDEEP,
 m.append(v.shp(L2, 'none', BLUEDEEP, 3.4, 'stroke-dasharray="9 5"'))
 for st, col in [(s_, BLUEDEEP) for s_ in ST1] + [(s_, BLUEDEEP) for s_ in ST2]:
     X, Y = v.xy(st.x, st.y); m.append('<circle cx="%.1f" cy="%.1f" r="6" fill="#fff" stroke="%s" stroke-width="3"/>' % (X, Y, col))
+m.append('</g>')                                              # end of the circle
 # labels
 def lab(x, y, t, size=11, col=INK, anchor='middle', w=600, ls=1.6, rot=None): m.append(v.txt(x, y, t, size, col, anchor, w, ls, rot))
-lab(441900, 4110900, 'CHURRIANA DE LA VEGA', 12, INK, w=700)
-lab(444050, 4111150, 'ARMILLA', 12, INK3)
+lab(v.x0 + 480 / v.k, v.y1 - 150 / v.k, 'CHURRIANA DE LA VEGA', 12, INK, w=700)
+m[-1] = m[-1].replace('<text ', '<text stroke="%s" stroke-width="4" paint-order="stroke" ' % PAPER)
 lab(440950, 4110500, 'LAS GABIAS', 12, INK3)
-lab(443700, 4109100, 'AIR BASE · STAYS', 12, INK3)
 lab(442900, 4109900, 'KEPT BY THE BASE', 10, INK3, rot=-88)
 lab(442150, 4108600, 'RÍO DÍLAR', 11, BLUEDEEP, rot=-42)
 dirs = np.array(TRAIN_IN.coords)
