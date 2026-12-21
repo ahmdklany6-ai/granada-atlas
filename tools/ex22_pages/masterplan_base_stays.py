@@ -4,10 +4,10 @@ the frame. Inside our half the owner's principles sit on the real geometry: metr
 line 2 along Churriana's edge, the green hill between the train and the base, the park along the river, the shopping
 front on Churriana's edge. Streets inside the half continue Churriana's streets; blocks, widths and the line-2 route are
 our planning hypothesis (schematic). No heights are set.
-usage: python3 tools/ex22_pages/masterplan_base_stays.py <zones_alt1.json> <out dir> <font dir>
+usage: [BAU=<bau.json>] python3 tools/ex22_pages/masterplan_base_stays.py <zones_alt1.json> <out dir> <font dir>
 render: node tools/ex22_pages/group_icons_render.js <out dir> mp_
 Not part of the site or of the tests."""
-import os, sys, glob, html
+import os, sys, glob, html, json
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box, MultiLineString
 from shapely.ops import unary_union, substring, polygonize, linemerge
@@ -90,7 +90,13 @@ cx, cy = OURS.centroid.x + 520, OURS.centroid.y - 80
 SPAN = 3300
 v = View(cx - SPAN / 2, cy - SPAN * (H - 80) / W / 2, cx + SPAN / 2, cy + SPAN * (H - 80) / W / 2, W)
 FAB_IN = box(v.x0, v.y0, v.x1, v.y1)
-B = load(os.path.join(VEC, 'buildings_lite.json'))
+B = []                                                        # all buildings (data/vec/buildings tiles), not the light set
+for fn in glob.glob(os.path.join(VEC, 'buildings', '44[0-4]_41[01][0-9].json')): B += load(fn)
+B = [(pr, g.buffer(0)) for pr, g in B]
+# the owner counts the town as the plans in force leave it by 2040 as the present state (as on the alternatives' sheets):
+# BAU=<bau.json> (west_plan.py full frame_NW.json with BASELINE=1 DUMP_BAU=…, DIP=<Diputación planning layers>) adds those houses
+if os.environ.get('BAU'):
+    B += [({'bau': 1}, Polygon(o['r']).buffer(0)) for o in json.load(open(os.environ['BAU'])) if len(o['r']) > 3]
 WAT = load(os.path.join(VEC, 'water.json'))
 defs = """<defs>
 <filter id="wash" x="-10%%" y="-10%%" width="120%%" height="120%%">
