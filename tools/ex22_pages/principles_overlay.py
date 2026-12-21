@@ -118,19 +118,21 @@ def on_curve(c, f, lift=0):                                     # a point on a c
     p, u = c.at(f); return p[0], p[1] + lift
 
 # ---------------------------------------------------------------- the composition
-BG = REDTINT
+DARK = bool(os.environ.get('DARK'))                             # DARK=1: our dark red as the background
+BG = RED if DARK else REDTINT
+LT = CREAM if DARK else RED                                    # what is red on the light version
 s = ['<rect width="%d" height="%d" fill="%s"/>' % (W, H, BG)]
 
 # the air base: the right-hand side, below Armilla
 s.append(plane(1490, 470, 1.25, OXBLOOD))
 s.append(T(1530, 975, 'AIR BASE · STAYS', 16, OXBLOOD, 'end', 700, 3))
 for y in (560, 700, 840):
-    s.append(waves(1318, y, RED, 4, 15, 16, 1))
-s.append(T(1395, 640, 'NOISE', 15, RED, 'middle', 700, 3, rot=-90))
+    s.append(waves(1318, y, LT, 4, 15, 16, 1))
+s.append(T(1395, 640, 'NOISE', 15, LT, 'middle', 700, 3, rot=-90))
 
 # 1 · the river park along the Dílar, from the top-left down to the south tip
 PARK = Curve(((-40, 360), (230, 330), (360, 560), (520, 690)), ((520, 690), (680, 820), (900, 860), (1160, 990)))
-s.append(stroke(PARK.d, KHAKI, 150, .55))
+s.append(stroke(PARK.d, KHAKI, 150, .9 if DARK else .55))
 s.append(stroke(PARK.d, LIGHTBLUE, 18))
 for k, f in enumerate(np.linspace(.03, .97, 26)):
     p, u = PARK.at(f); n = np.array([-u[1], u[0]]); side = 1 if k % 2 else -1
@@ -153,7 +155,7 @@ s.append(stroke('M1255,1000 C1220,990 1180,985 1150,990', OLIVE, 20, .9))       
 TRAIN = Curve(((1150, 1040), (1140, 880), (1125, 700), (1135, 560)), ((1135, 560), (1150, 380), (1300, 240), (1560, 170)))
 S1, _ = TRAIN.at(.47); S2, _ = TRAIN.at(.24)
 for p in (S1, S2):
-    s.append(circle(*p, 165, BLUEDEEP, BLUEDEEP, 2.2, 'fill-opacity=".09" stroke-dasharray="8 7"'))
+    s.append(circle(*p, 165, BLUEPALE if DARK else BLUEDEEP, BLUEPALE if DARK else BLUEDEEP, 2.2, 'fill-opacity=".09" stroke-dasharray="8 7"'))
 s.append(rail(TRAIN.d, BLUEDEEP, 34))
 p, u = TRAIN.at(1); s.append(head(p, ang(u), BLUEDEEP, 64))
 s.append(T(1545, 140, 'TO ARMILLA · GRANADA', 16, BLUEDEEP, 'end', 700, 2.5))
@@ -172,12 +174,12 @@ FRONT = Curve(((560, 330), (760, 270), (930, 250), (1040, 330)), ((1040, 330), (
 for x0 in (640, 800, 960):                                          # Churriana's streets carried across the front
     s.append(stroke('M%d,330 L%d,470' % (x0 - 19, x0 - 40), '#FFFFFF', 10, .95, 'butt', '16 9'))
     s.append(head((x0 - 40, 480), 96, '#FFFFFF', 28))
-s.append(stroke(FRONT.d, RED, 40))
+s.append(stroke(FRONT.d, LT, 40))
 for f in np.linspace(.05, .55, 13):                                  # shop units: white cuts across the band
     p, u = FRONT.at(f); n = np.array([-u[1], u[0]])
     s.append(stroke('M%.1f,%.1f L%.1f,%.1f' % (*(p - n * 22), *(p + n * 22)), BG, 4, 1, 'butt'))
-p, u = FRONT.at(1); s.append(head(p - u * 6, ang(u), RED, 40))
-s.append(on_path(FRONT.d, 'SHOPPING FRONT · SHOPS · CAFÉS', RED, 17, '64%', -30))
+p, u = FRONT.at(1); s.append(head(p - u * 6, ang(u), LT, 40))
+s.append(on_path(FRONT.d, 'SHOPPING FRONT · SHOPS · CAFÉS', LT, 17, '64%', -30))
 s.append(T(760, 515, 'streets carry on', 14, INK3, 'middle', 700, .4))
 
 s.append(T(740, 650, 'HOMES · QUIET SIDE', 17, INK, 'middle', 700, 3))
@@ -197,18 +199,18 @@ s.append(T(1185, 600, 'path on the hill', 13, '#6F6430', 'end', 700, .3, rot=-84
 P = []
 x, y = on_curve(WALK, .10, 4); P.append(rider(x, y, BLUEDEEP, CHART, INK, 1, 0, .9))
 x, y = on_curve(WALK, .26, 4); P.append(walker(x, y, BLUEDEEP, OLIVE, 2, 0, .9))
-x, y = on_curve(WALK, .40, 4); P.append(walker(x, y, RED, INK, 0, 1, .95) + child(x + 20, y + 2, CHART, 3, 2))
+x, y = on_curve(WALK, .40, 4); P.append(walker(x, y, LT, INK, 0, 1, .95) + child(x + 20, y + 2, CHART, 3, 2))
 x, y = on_curve(WALK, .55, 4); P.append(walker(x, y, CHART, BLUEDEEP, 4, 0, .9, True))
-x, y = on_curve(WALK, .86, 4); P.append(rider(x, y, RED, LIGHTBLUE, OLIVE, 3, 3, .85, True))
+x, y = on_curve(WALK, .86, 4); P.append(rider(x, y, LT, LIGHTBLUE, OLIVE, 3, 3, .85, True))
 x, y = on_curve(LOOP, .18, 4); P.append(walker(x, y, OXBLOOD, KHAKI, 1, 2, .9) + walker(x + 22, y + 3, LIGHTBLUE, INK, 3, 4, .88))
-x, y = on_curve(LOOP, .45, 4); P.append(rider(x, y, OLIVE, RED, INK, 2, 0, .85))
+x, y = on_curve(LOOP, .45, 4); P.append(rider(x, y, OLIVE, LT, INK, 2, 0, .85))
 x, y = on_curve(LOOP, .8, 4); P.append(walker(x, y, BLUEDEEP, INK, 0, 3, .85, pose='run'))
 x, y = on_curve(FRONT, .30, -6); P.append(walker(x, y, CHART, INK, 1, 1, .85, bag=OXBLOOD) + walker(x + 26, y + 2, BLUEDEEP, OLIVE, 4, 0, .85, True))
 x, y = on_curve(FRONT, .13, -6); P.append(walker(x, y, LIGHTBLUE, INK, 3, 2, .85, pose='stand'))
-x, y = S1[0] - 62, S1[1] + 40; P.append(walker(x, y, RED, BLUEDEEP, 2, 1, .9, pose='stand') + child(x - 22, y + 1, LIGHTBLUE, 0, 0, 1, True))
-x, y = on_curve(HILL, .62, 6); P.append(walker(x + 8, y, RED, INK, 4, 2, .7, pose='run'))
+x, y = S1[0] - 62, S1[1] + 40; P.append(walker(x, y, LT, BLUEDEEP, 2, 1, .9, pose='stand') + child(x - 22, y + 1, LIGHTBLUE, 0, 0, 1, True))
+x, y = on_curve(HILL, .62, 6); P.append(walker(x + 8, y, LT, INK, 4, 2, .7, pose='run'))
 x, y = on_curve(PARK, .35, 30); P.append(walker(x, y, OXBLOOD, INK, 0, 0, .85, True) + rider(x - 60, y + 22, BLUEDEEP, CHART, INK, 2, 1, .8))
-x, y = on_curve(PARK, .70, 24); P.append(walker(x, y, CHART, OLIVE, 3, 4, .85) + child(x + 20, y + 1, RED, 1, 1))
+x, y = on_curve(PARK, .70, 24); P.append(walker(x, y, CHART, OLIVE, 3, 4, .85) + child(x + 20, y + 1, LT, 1, 1))
 s.append(''.join(P))
 
 # zoom circles: one small drawing per move
@@ -240,7 +242,7 @@ def z_river(cx, cy):
     return out + rider(cx - 12, cy - 2, RED, LIGHTBLUE, INK, 1, 0, .55) + walker(cx + 44, cy - 2, BLUEDEEP, INK, 3, 1, .55, True)
 s.append(zoom(200, 880, 78, z_river(200, 880), 'ALONG THE RIVER', OLIVE))
 s.append(zoom(1030, 140, 0, '', '', RED) if False else '')
-s.append(zoom(430, 900, 64, z_shops(430, 900), 'ON THE EDGE', RED))
+s.append(zoom(430, 900, 64, z_shops(430, 900), 'ON THE EDGE', LT))
 s.append(zoom(1460, 560 - 210, 0, '', '', OLIVE) if False else '')
 s.append(zoom(1000, 860, 0, '', '', OLIVE) if False else '')
 s.append(zoom(1460, 745, 70, z_hill(1460, 745), 'HILL · SECTION', OLIVE))
@@ -252,7 +254,11 @@ s.append(T(64, 248, 'Planning principles — schematic, not to scale; the hill\'
 
 FONT_CSS = ''.join("@font-face{font-family:Plex;src:url('file://%s') format('truetype');font-weight:%d}" % (os.path.join(FONTS, f), w)
                    for f, w in (('IBMPlexSans-Regular.ttf', 400), ('IBMPlexSans-Medium.ttf', 500), ('IBMPlexSans-SemiBold.ttf', 600), ('IBMPlexSans-SemiBold.ttf', 700)))
+if DARK:                                                        # texts on the dark red: light versions of the same hues
+    TXT = {OLIVE: KHAKIPALE, BLUEDEEP: BLUEPALE, INK3: REDTINT, '#6F6430': KHAKIPALE, OXBLOOD: PAPER, INK: PAPER}
+    import re
+    s = [re.sub(r'(<text[^>]*?fill=")(#[0-9A-Fa-f]{6})', lambda m: m.group(1) + TXT.get(m.group(2), m.group(2)), x) for x in s]
 svg = '<svg width="%d" height="%d" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg" style="font-family:Plex,sans-serif">%s</svg>' % (W, H, W, H, ''.join(s))
-open(os.path.join(OUT, 'bs_overlay.html'), 'w', encoding='utf-8').write(
+open(os.path.join(OUT, 'bs_overlay_dark.html' if DARK else 'bs_overlay.html'), 'w', encoding='utf-8').write(
     '<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}</style></head><body>%s</body></html>' % (FONT_CSS, W, H, svg))
-print('bs_overlay.html')
+print('bs_overlay_dark.html' if DARK else 'bs_overlay.html')
