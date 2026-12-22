@@ -1,5 +1,5 @@
 """Exercise 2.2 · Alternative A "The civic corridor" (owner, 22 Dec 2026): the board layout the owner sent, redrawn in the graphic
-language of our planning-principles boards (pink ground, cream band, IBM Plex capitals, flat people, blue metro with white dots)
+language of our planning-principles boards (cream ground, IBM Plex capitals, flat people, blue metro with white dots)
 and on the real site: base, fence line, river, streets, buildings and L1 come from the present state, the blocks are our proposal.
 Street widths are the owner's: A 20 m, B 12 m, C 12 m, metro corridor 24 m. All sections are drawn to scale across the street.
 
@@ -20,7 +20,7 @@ PRES, OUT, FONTS = sys.argv[2:5]
 W, H, BAND_Y = 3000, 2120, 1530
 polys, lin, U, big = K.polys, K.lin, K.U, K.big
 SHOPC, CIVC, OFFC, HOMEC, LAWNC, TREEC, TREEL, MET = '#BC4B40', OXBLOOD, '#86A6B6', '#DFAE92', '#A9B277', '#7E8B4A', '#C3BC83', BLUEDEEP
-e = html.escape
+e = html.escape; GROUND = PAPER                                   # owner, 22 Dec: no pink ground
 def T(x, y, s, z=16, fill=INK, anchor='start', w=700, ls=1.5, halo=None):
     return '<text x="%.1f" y="%.1f" font-size="%s" fill="%s" text-anchor="%s" font-weight="%s" letter-spacing="%s"%s>%s</text>' % (x, y, z, fill, anchor, w, ls, ' stroke="%s" stroke-width="%s" stroke-linejoin="round" paint-order="stroke"' % halo if halo else '', e(s))
 poly = lambda p, f, ex='': '<path d="M%sZ" fill="%s" %s/>' % ('L'.join('%.1f,%.1f' % tuple(q) for q in p), f, ex)
@@ -109,18 +109,18 @@ MX0, MY1, MW = 440480, 4112290, 1400; k = MW / 4060.
 pen = K.Pen(MX0, MY1, k); pt = pen.p
 def raster():
     Image.MAX_IMAGE_PIXELS = None; ims = []; z = 2
-    for n, col in ((0, '#D3A99D'), (4, '#F6E7E1'), (5, '#FBF3EF')):
+    for n, col in ((0, '#DDD8D0'), (4, '#DAD5CD'), (5, '#C6BFB6')):
         im = Image.open(os.path.join(PRES, 'layer_%02d.png' % n)).convert('RGBA'); f = im.width / K.FW
         y0 = MY1 - BAND_Y / k; a = im.crop((int((MX0 - K.FX) * f), int((K.FY + K.FH - MY1) * f), int((MX0 + MW / k - K.FX) * f), int((K.FY + K.FH - y0) * f))).resize((MW * z, BAND_Y * z), Image.LANCZOS)
         al = a.split()[3].point(lambda v: min(255, int(v * (1 if n != 4 else 1.5)))); c = Image.new('RGBA', a.size, col); c.putalpha(al); ims.append(c)
-    q = Image.new('RGBA', ims[0].size, REDTINT)
+    q = Image.new('RGBA', ims[0].size, GROUND)
     for c in ims: q.alpha_composite(c)
     b = io.BytesIO(); q.convert('RGB').save(b, 'JPEG', quality=92); return base64.b64encode(b.getvalue()).decode()
 F = pen.fill
 def shadow(g, d=7): return F(translate(g, d, -d), INK, .16)
 def rail(ln, col=MET, new=False):
     p = [pt(c) for c in ln.coords]
-    return line(p, REDTINT, 15) + (line(p, col, 9) + line(p, PAPER, 3.4, '1 11') if not new else line(p, col, 9, '19 10', 'butt'))
+    return line(p, GROUND, 15) + (line(p, col, 9) + line(p, PAPER, 3.4, '1 11') if not new else line(p, col, 9, '19 10', 'butt'))
 def stop(c, r=11): x, y = pt(c); return '<circle cx="%.1f" cy="%.1f" r="%s" fill="%s" stroke="%s" stroke-width="6"/>' % (x, y, r, PAPER, MET)
 def plan_trees(g, step, seed):
     rnd = random.Random(seed); x0, y0, x1, y1 = g.bounds; o = []; g = g.buffer(-8); from shapely.prepared import prep; pg = prep(g); y = y0
@@ -133,12 +133,12 @@ def plan_trees(g, step, seed):
             x += step
         y += step
     return ''.join(o)
-s = [rect(0, 0, W, H, REDTINT), '<image href="data:image/jpeg;base64,%s" x="0" y="0" width="%d" height="%d"/>' % (raster(), MW, BAND_Y)]
-s.append('<defs><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stop-color="%s"/><stop offset="1" stop-color="%s" stop-opacity="0"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="%s" stop-opacity="0"/><stop offset="1" stop-color="%s"/></linearGradient></defs>' % ((REDTINT,) * 4))
-s.append(pen.line(K.DIL, REDTINT, 40) + pen.line(K.DIL, LIGHTBLUE, 24))
+s = [rect(0, 0, W, H, GROUND), '<image href="data:image/jpeg;base64,%s" x="0" y="0" width="%d" height="%d"/>' % (raster(), MW, BAND_Y)]
+s.append('<defs><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stop-color="%s"/><stop offset="1" stop-color="%s" stop-opacity="0"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="%s" stop-opacity="0"/><stop offset="1" stop-color="%s"/></linearGradient></defs>' % ((GROUND,) * 4))
+s.append(pen.line(K.DIL, GROUND, 40) + pen.line(K.DIL, LIGHTBLUE, 24))
 s.append(rect(0, 0, MW, 330, 'url(#gt)') + rect(MW - 130, 0, 132, BAND_Y, 'url(#gr)'))
-s.append(F(K.KEEP, '#EFE3DC') + F(K.RWY.buffer(22, cap_style=2) if K.RWY.geom_type != 'Polygon' else K.RWY, '#D3C6BF') + F(K.BLD.intersection(K.KEEP), '#C9B4AB'))
-s.append(F(WEST, PAPER) + F(park, LAWNC) + plan_trees(park.difference(K.RIV.buffer(20)), 38, 4))
+s.append(F(K.KEEP, '#ECE8E0') + F(K.RWY.buffer(22, cap_style=2) if K.RWY.geom_type != 'Polygon' else K.RWY, '#D2CCC3') + F(K.BLD.intersection(K.KEEP), '#C4BCB2'))
+s.append(F(WEST, '#FFFFFF') + F(park, LAWNC) + plan_trees(park.difference(K.RIV.buffer(20)), 38, 4))
 s.append(pen.line(K.RIV, PAPER, 40) + pen.line(K.RIV, LIGHTBLUE, 27))
 s.append(F(hill, '#97A15A') + plan_trees(hill, 34, 9) + F(green_l, LAWNC) + F(U(sq_).buffer(-5), LAWNC) + plan_trees(unary_union([green_l, U(sq_)]), 28, 5))
 s.append(F(U(homes), '#F5E4D8') + F(HC, '#C5CA98') + shadow(HB) + F(HB, HOMEC))
@@ -153,11 +153,11 @@ s += [rail(K.L1)] + [rail(m, new=True) for m in NEWM]
 yy = lambda y: min(FENCE_M.coords, key=lambda c: abs(c[1] - y))
 s += [stop((q.x, q.y)) for q in K.STOPS] + [stop(K.ARM)] + [stop(yy(y), 13) for y in ystat] + [stop(FRONT_NEW.interpolate(f, normalized=True).coords[0]) for f in (.36, .66)] + [stop(EAST.interpolate(f, normalized=True).coords[0]) for f in (.27, .55)]
 for u in (.25, .5, .75):                                                       # Churriana's streets carry on
-    a, b = pt(np.add(P(u, 0), (-22, 330))), pt(np.add(P(u, 0), (-4, 62))); s.append(line([a, b], PAPER, 9, '22 12', 'butt') + poly([(b[0] - 14, b[1] - 6), (b[0] + 15, b[1] - 8), (b[0] + 3, b[1] + 18)], PAPER))
-pk = [pt(c) for c in K.S(*[off(-160).interpolate(t, normalized=True).coords[0] for t in (.2, .4, .6, .8)]).coords]; s.append(on_line(pk, 'RIVER PARK', OLIVE, 21, 26, 5, '46%', (REDTINT, 6)))
+    a, b = pt(np.add(P(u, 0), (-22, 330))), pt(np.add(P(u, 0), (-4, 62))); s.append(line([a, b], RED, 7, '20 11', 'butt') + poly([(b[0] - 14, b[1] - 6), (b[0] + 15, b[1] - 8), (b[0] + 3, b[1] + 18)], RED))
+pk = [pt(c) for c in K.S(*[off(-160).interpolate(t, normalized=True).coords[0] for t in (.2, .4, .6, .8)]).coords]; s.append(on_line(pk, 'RIVER PARK', OLIVE, 21, 26, 5, '46%', (GROUND, 6)))
 ff = [pt(np.add(K.NW, (300, 160))), pt(np.add(K.N0, (-500, 160)))]
 b_ = pt((443770, 4109350)); s.append('<g transform="translate(%.1f %.1f) rotate(-90)">%s</g>' % (b_[0] + 4, b_[1], T(0, 0, 'AIR BASE STAYS', 19, OXBLOOD, 'middle', 700, 4)))
-for n, c in (('CHURRIANA', (442500, 4111560)), ('ARMILLA', (444180, 4111330)), ('LAS GABIAS', (440890, 4109990))): s.append(T(*pt(c), n, 19, OXBLOOD, 'middle', 700, 3, (REDTINT, 7)))
+for n, c in (('CHURRIANA', (442500, 4111560)), ('ARMILLA', (444180, 4111330)), ('LAS GABIAS', (440890, 4109990))): s.append(T(*pt(c), n, 19, OXBLOOD, 'middle', 700, 3, (GROUND, 7)))
 s.append(T(60, 84, 'ALTERNATIVE A', 27, OXBLOOD, 'start', 700, 6) + T(56, 176, 'THE CIVIC CORRIDOR', 92, OXBLOOD, 'start', 700, -1.5))
 sb = lambda m: 60 + m * k; y = 1462; s.append(''.join(rect(sb(a), y, (b - a) * k, 9, c, 'stroke="%s" stroke-width="1.6"' % INK) for a, b, c in ((0, 250, INK), (250, 500, PAPER), (500, 1000, INK))) + ''.join(T(sb(m), y - 12, t, 18, INK, 'middle', 600, 0) for m, t in ((0, '0'), (250, '250'), (500, '500'), (1000, '1,000 m'))))
 s.append('<g transform="translate(%.0f %d)"><circle r="21" fill="none" stroke="%s" stroke-width="2.4"/><path d="M0,-32 L8,6 L0,1 L-8,6 Z" fill="%s"/></g>' % (sb(1000) + 90, y - 4, INK, INK) + T(sb(1000) + 90, y - 42, 'N', 17, INK, 'middle', 700, 0))
@@ -174,8 +174,8 @@ LAY = [('GREEN', 'river park, hill, squares', LAWNC, lambda o: o.fill(unary_unio
        ('STREETS AND METRO', '', None, lambda o: o.line(loc_g, KHAKI, 9) + o.line(sec_g, '#D27F63', 20) + o.line(prim_g, RED, 30) + o.line(U([m.intersection(WEST.buffer(90)) for m in NEWM[:2]]), MET, 26, '70 34'))]
 for i, (n, sub, c, f) in enumerate(LAY):
     y = 118 + i * 218; o = Obl(LX - 6, y)
-    s.append(o.fill(translate(WEST, 16, -40), INK, .13) + o.fill(WEST, PAPER) + f(o) + o.fill(WEST, 'none', 1, OXBLOOD, 9))
-    if i: s.append(line([(LX + 380, y - 18), (LX + 640, y - 18)], '#CFA59A', 1.6, '2 7'))
+    s.append(o.fill(translate(WEST, 16, -40), INK, .13) + o.fill(WEST, '#FFFFFF') + f(o) + o.fill(WEST, 'none', 1, OXBLOOD, 9))
+    if i: s.append(line([(LX + 380, y - 18), (LX + 640, y - 18)], '#CFC8BE', 1.6, '2 7'))
     x = LX + 392
     if c: s.append(rect(x, y + 52, 30, 30, c) + T(x + 44, y + 75, n, 20, INK, 'start', 700, 1.4) + T(x + 44, y + 100, sub, 17, INK3, 'start', 500, 0))
     else:
