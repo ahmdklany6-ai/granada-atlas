@@ -97,17 +97,22 @@ if MODE == 'circle':
         s.append(tree(q[0], q[1] + 4, .42, 'round', int(t) % 4))
     s.append(on_line(arc(RB + 24, 178, 2), 'THE BELT · PUBLIC · SHOPS · PARKS', PAPER, 14, '50%', 5, 3))
     # the river and its park, from the north-west down to the cut line
-    RIV = [(560, 96), (600, 250), (628, 420), (660, 600), (712, 760), (735, 846)]
+    # the owner's black line (22 Dec), drawn as a meandering river ("بخط ملولو")
+    RIV = [(480, 245), (478, 305), (498, 358), (557, 411), (613, 464), (644, 531), (657, 597), (670, 690), (690, 770), (736, 846)]
     from scipy.interpolate import make_interp_spline
-    t_ = np.linspace(0, 1, len(RIV)); sp = make_interp_spline(t_, np.array(RIV, float), k=3); rv = sp(np.linspace(0, 1, 140))
-    nrm = np.gradient(rv, axis=0); nrm = np.c_[nrm[:, 1], -nrm[:, 0]]; nrm /= np.linalg.norm(nrm, axis=1)[:, None]
-    park = rv - nrm * 34                                             # the park on the base side of the river
+    def _nrm(a):
+        n = np.gradient(a, axis=0); n = np.c_[n[:, 1], -n[:, 0]]; return n / np.linalg.norm(n, axis=1)[:, None]
+    u = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(RIV, float), axis=0).T))]; u /= u[-1]
+    sp = make_interp_spline(u, np.array(RIV, float), k=3); tt = np.linspace(0, 1, 400); rv0 = sp(tt); n0 = _nrm(rv0)
+    rv = rv0 + n0 * (15 * np.sin(tt * 2 * np.pi * 6.5) * np.minimum(1, np.minimum(tt, 1 - tt) * 12))[:, None]
+    nrm = _nrm(rv)
+    park = rv0 - n0 * 24                                             # the park on the base side of the river
     s.append(stroke(pl(park), GREEN, 46))
-    for k in range(8, 140, 14):
-        s.append(tree(*(rv[k] - nrm[k] * 38 + [0, 8]), .5, ('round', 'tall')[k % 2], k % 4))
+    for k in range(20, 400, 40):
+        s.append(tree(*(rv0[k] - n0[k] * 30 + [0, 8]), .5, ('round', 'tall')[k % 2], k % 4))
     s.append(stroke(pl(rv), LIGHTBLUE, 16) + stroke(pl(rv), BLUEDEEP, 2, None, .5))
-    s.append(on_line(rv[10:70], 'RÍO DÍLAR', BLUEDEEP if not DARK else LIGHTBLUE, 13, '50%', -14, 2.5))
-    s.append(on_line(park[60:125], 'RIVER PARK', PAPER, 13, '50%', 5, 2.5))
+    s.append(on_line(rv0[30:200] + n0[30:200] * 6, 'RÍO DÍLAR', BLUEDEEP if not DARK else LIGHTBLUE, 13, '50%', -14, 2.5))
+    s.append(on_line(park[200:360], 'RIVER PARK', PAPER, 13, '50%', 5, 2.5))
     # the bike loop around everything (owner's black line)
     RBK = RR[1]                                                  # owner, 22 Dec: "make this ring the bike one"
     bk = arc(RBK, 180, 0, 160)
@@ -130,6 +135,7 @@ if MODE == 'circle':
         if not 0 < a < math.pi:
             continue
         r = RR[1] + 30 + min(p.distance(BASE), 2300) / 2300 * 60
+        if nm == 'Las Gabias': r = 440                           # clear of the river park
         q = C + r * np.array([math.cos(a), -math.sin(a)])
         s.append('<circle cx="%.1f" cy="%.1f" r="8" fill="%s" stroke="%s" stroke-width="3"/>' % (*q, PAPER, OXBLOOD))
         s.append(T(q[0], q[1] - 15, nm.upper(), 13, PAPER if DARK else INK, 'middle', 700, 1.6))
