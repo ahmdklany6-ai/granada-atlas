@@ -114,8 +114,29 @@ for a, k in zip(np.linspace(120, 200, 4), ('homes', 'play', 'garden', 'community
     q = NB + 150 * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))]); s.append(icon(*q, k, 16, OXBLOOD))
 RING = (('shops', 200), ('cafe', 300), ('health', 132), ('school', 110), ('market', 64), ('stop', 232))
 LAB = {'shops': 'shops', 'cafe': 'café', 'health': 'health', 'school': 'school', 'market': 'market', 'stop': 'bus'}
+_LINES = np.vstack([c.pts for c in (PARK, WALK, METRO1, METRO2, HILL, FRONT)] + [PARK.off(36), HILL.off(24)])
+def _clear(a, r=R10):                                           # how far a ring point (icon + its label) is from every line
+    u = np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
+    return min(min(np.min(np.linalg.norm(_LINES - (S + rr * u), axis=1)), np.linalg.norm(NB - (S + rr * u)) - 150) for rr in (r - 18, r, r + 18, r + 36))
+_ring = dict(RING); PLACE = {}
+_busy = [S + R10 * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))]) for k, a in RING if k not in ('health', 'school', 'market')]
+_busy += [HILL.at(f)[0] - (0, h) for f in np.linspace(.3, .92, 6) for h in (20, 45, 70)]   # the trees standing on the hill
+_busy += [S + (40, 25), S + (120, 25), S + (80, 25), S + (0, 85), S + (-130, -120), S]           # METRO STOP · 5 MIN WALK · 10 MIN WALK labels, the stop
+def _free(p):                                                    # clearance of an icon (and its label below) from lines, labels, other icons
+    q = [p, p + (0, 22), p + (-22, 30), p + (22, 30)]
+    return min(min(np.min(np.linalg.norm(_LINES - x, axis=1)) for x in q), np.linalg.norm(NB - p) - 170,
+               min(np.linalg.norm(b - p) for b in _busy) - 46)
+for k in ('health', 'school', 'market'):                        # moved off the lines to where they can be seen (owner, 22 Dec)
+    a = _ring[k]; home = S + R10 * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
+    if _free(home) > 22: PLACE[k] = home; _busy.append(home); continue
+    cand = [S + (x, y) for x in range(-200, 201, 6) for y in range(-200, 201, 6) if R5 + 24 < math.hypot(x, y) < R10 - 4]
+    cand = [p for p in cand if _free(p) > 22]
+    PLACE[k] = min(cand, key=lambda p: np.linalg.norm(p - home)); _busy.append(PLACE[k])
+RING = tuple((k, _ring[k]) for k, _ in RING)
 for k, a in RING:                                               # everyday places, ≤ 10 min
     u = np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
+    if k in PLACE:                                              # inside the circle, label under the icon
+        q = PLACE[k]; s.append(icon(*q, k, 17)); s.append(T(q[0], q[1] + 37, LAB[k], 13, BLUEDEEP, 'middle', 700, .5)); continue
     q = S + R10 * u; s.append(icon(*q, k, 17)); q = S + (R10 + 34) * u; s.append(T(q[0], q[1] + 5, LAB[k], 13, BLUEDEEP, 'middle', 700, .5))
 s.append(T(S[0] - 130, S[1] - 118, '10 MIN WALK', 14, BLUEDEEP, 'middle', 700, 2.5))
 s.append(T(S[0], S[1] + 88, '5 MIN WALK', 14, BLUEDEEP, 'middle', 700, 2.5))
