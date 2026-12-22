@@ -261,6 +261,7 @@ if MODE == 'real': s.append(T(64, ky + 4 * 92 + 14, 'the further from the fence,
 Y0, G = 860, 1215
 s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (Y0, W, H - Y0, OXBLOOD if DARK else PAPER))
 s.append(T(60, Y0 + 40, 'SECTION · FROM THE TOWN TO THE BASE, UNDER THE FLIGHT CEILING', 15, PAPER if DARK else OXBLOOD, 'start', 700, 2.4))
+_sec0 = len(s)
 M = 3.3                                                         # px per metre of height (heights to scale; lengths not)
 ZONES = [(60, 380, 3), (380, 690, 2), (690, 990, 1), (990, 1240, 0)]   # x from, x to, band index — far to near
 CEILM = [(60, 76), (380, 60), (690, 30), (990, 15), (1240, 13), (1330, 10)]
@@ -322,6 +323,25 @@ for (x0_, x1_, b) in ZONES:
              T(xm, G + 73, prog, 12, INK, 'middle', 600, .2))
     s.append('<path d="M%.1f,%d V%d" stroke="%s" stroke-width="1" stroke-dasharray="3 4"/>' % (x1_, G + 12, G + 66, INK3))
 s.append(T(1290, G + 38, 'HILL · FENCE', 17, INK, 'middle', 700, 1.6) + T(1480, G + 38, 'AIR BASE', 17, INK, 'middle', 700, 1.6) + T(1480, G + 58, 'stays', 13, INK3, 'middle', 500, .2))
+
+if os.environ.get('SECTION_IMG'):                               # owner, 22 Dec: the section in 3D, from the owner's pictures (not in the repo)
+    del s[_sec0:]
+    _sj = json.load(open(os.path.splitext(os.environ['SECTION_IMG'])[0] + '.json')); SX, _sh = _sj['centres'], _sj['height']
+    s.append('<image href="%s" x="0" y="%.1f" width="1600" height="%.1f"/>' % (img_uri(Image.open(os.environ['SECTION_IMG'])), G - _sh + 2, _sh))
+    # the flight ceiling over the pictures: high far from the base, low at the fence
+    cy0, cy1 = G - _sh - 6, G - _sh * .62
+    s.append('<path d="M40,%.1f L%.1f,%.1f" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="10 7"/>' % (cy0, SX[7], cy1, LT))
+    s.append(T(48, cy0 - 12, 'FLIGHT CEILING · rises away from the base', 13, LT, 'start', 700, 1.2))
+    s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (G, W, H - G, PAPER))
+    s.append('<path d="M20,%d H1580" stroke="%s" stroke-width="2"/>' % (G, INK))
+    LAB = (('OVER 60 M', 'towers · offices · shops', FILL[3]), ('30–60 M', 'homes · shops below', FILL[2]), ('BIKE RING', 'trees · bikes', RED),
+           ('15–30 M', 'homes · school · health', FILL[1]), ('METRO STOP', 'on the belt', BLUEDEEP), ('METRO', 'line 1', BLUEDEEP),
+           ('THE BELT', 'park · public', FILL[0]), ('FENCE', 'base edge', INK), ('AIR BASE', 'stays', OXBLOOD))
+    for a_, b_ in zip(SX, SX[1:]):
+        s.append('<path d="M%.1f,%d V%d" stroke="%s" stroke-width="1" stroke-dasharray="3 4"/>' % ((a_ + b_) / 2, G + 12, G + 66, INK3))
+    for x, (lab, sub, col) in zip(SX, LAB):
+        s.append('<rect x="%.1f" y="%d" width="28" height="4" fill="%s"/>' % (x - 14, G + 12, col))
+        s.append(T(x, G + 38, lab, 16, INK, 'middle', 700, 1.4) + T(x, G + 58, sub, 12, INK3, 'middle', 500, .2))
 
 FONT_CSS = ''.join("@font-face{font-family:Plex;src:url('file://%s') format('truetype');font-weight:%d}" % (os.path.join(FONTS, f), w)
                    for f, w in (('IBMPlexSans-Regular.ttf', 400), ('IBMPlexSans-Medium.ttf', 500), ('IBMPlexSans-SemiBold.ttf', 600), ('IBMPlexSans-SemiBold.ttf', 700)))

@@ -5,6 +5,7 @@ them at 2x for print, and writes <out>.png plus <out>.json (each picture's centr
 usage: python3 tools/ex22_pages/section_strip.py <owner's section image> <out prefix> [--pick 0,1,2,...] [--add img:x0,y0,x1,y1 ...]
   --pick  which of the eight pictures to use, in order (a picture may repeat)
   --add   another of the owner's pictures, cropped to the box (no label row), cut out the same way, added after the picked ones
+  --order mix them: p<i> = the owner's i-th section picture, a<j> = the j-th added one, optional @<scale> (e.g. p1@1.4,a0,p3)
 The pictures are the owner's and stay out of the repo. Not part of the site or of the tests."""
 import sys, json
 from collections import deque
@@ -29,10 +30,11 @@ def cut_out(im):
 
 args = sys.argv[1:]
 SRC, OUT = args[:2]
-PICK, ADD = None, []
+PICK, ADD, ORDER = None, [], None
 for i, x in enumerate(args):
     if x == '--pick': PICK = [int(v) for v in args[i + 1].split(',')]
     if x == '--add': ADD.append(args[i + 1])
+    if x == '--order': ORDER = args[i + 1].split(',')
 
 im = Image.open(SRC).convert('RGB')
 ImageDraw.Draw(im).rectangle((1200, 195, 1385, 292), fill=im.getpixel((2, 2)))   # the noise arrow drawn over the fence: ours replaces it
@@ -50,13 +52,22 @@ while x < W:
 tiles = []
 for x0, x1 in runs:
     t = rgba.crop((x0, 0, x1, rgba.height)); tiles.append(t.crop(t.getbbox()))
+orig = list(tiles)
 if PICK: tiles = [tiles[i] for i in PICK]
-H0 = tiles[0].height                                            # added pictures are scaled to the river park's height
+H0 = tiles[0].height if not ORDER else orig[0].height                                            # added pictures are scaled to the river park's height
 for spec in ADD:
     path, box = spec.rsplit(':', 1)
     t = cut_out(Image.open(path).convert('RGB').crop(tuple(int(v) for v in box.split(','))))
     t = t.crop(t.getbbox()); k = H0 * 1.05 / t.height
     tiles.append(t.resize((round(t.width * k), round(t.height * k)), Image.LANCZOS))
+if ORDER:                                                       # p<i> / a<j>, optional @scale
+    added = tiles[len(tiles) - len(ADD):] if ADD else []
+    out = []
+    for tok in ORDER:
+        tok, _, sc = tok.partition('@'); t = (orig if tok[0] == 'p' else added)[int(tok[1:])]
+        if sc: t = t.resize((round(t.width * float(sc)), round(t.height * float(sc))), Image.LANCZOS)
+        out.append(t)
+    tiles = out
 print(len(tiles), 'pictures', [t.size for t in tiles])
 # side by side, touching (a small overlap), bottoms on one ground line, scaled to fill the board's width
 OV = 6; total = sum(t.width for t in tiles) - OV * (len(tiles) - 1)
