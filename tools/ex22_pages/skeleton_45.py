@@ -334,15 +334,17 @@ def freec():
 def draw(kind, i, a, pen):
     """the alternative as named groups, bottom first"""
     G = []; add = lambda n, *s: G.append((n, [q for z in s for q in z]))
+    MW = a.__dict__.get('main', [])
     site = {'A': WEST, 'B': BASE, 'C': None}[kind]
     if kind == 'C':
         cut = lambda g: g.buffer(0).difference(BASE.buffer(6))
-        free = a.name in ('Five gates', 'The clover', 'South gate', 'Constellation'); O = [g.buffer(0).intersection(side0 if a.name != 'The clover' else box(X0, Y0, X1, Y1)).difference(BASE.buffer(6)).difference(RIV.buffer(100)) for g in a.__dict__.get('rings') or offs(380, 720, 1080)]
+        free = a.__dict__.get('free') or a.name in ('Five gates', 'The clover', 'South gate', 'Constellation'); O = [g.buffer(0).intersection(side0 if a.name != 'The clover' and not a.__dict__.get('wide') else box(X0, Y0, X1, Y1)).difference(BASE.buffer(6)).difference(RIV.buffer(100)) for g in a.__dict__.get('rings') or offs(380, 720, 1080)]
+        raw = a.__dict__.get('raw')
         O[1] = O[1].union(O[0]); O[2] = O[2].union(O[1]); bands = [O[0], O[1].difference(O[0]), O[2].difference(O[1])]
         add('Height bands', *[pen.fill(b, BAND[j], (.55, .5, .5)[j]) for j, b in enumerate(bands)], *[pen.line(LineString(q.exterior.coords).difference(BASE.buffer(130)).difference(RIV.buffer(125)), '#C9785A', 5, '6 20') for g in O for q in polys(g)])
         belt = Polygon(list(RA(0, 1, 130).coords) + list(RA(0, 1, 8).coords)[::-1]).buffer(0).difference(NB8).intersection(side0); belt = unary_union([q for q in polys(belt.buffer(0).buffer(-7).buffer(7)) if q.area > 1500])
         park = PARK0.union(U(a.greens).difference(NB8).buffer(-8).buffer(8)).difference(BASE.buffer(6))
-        lim = box(X0, Y0, X1, Y1) if free else O[2]; park = park.intersection(O[2].union(RIV.buffer(260)).union(PARK0)); shops, civ, wk = (cut(U(z)).intersection(lim) for z in (a.shops, a.civics, a.works)); land = freec().intersection(O[2]).difference(unary_union([shops, civ, wk, park, U(a.cars).buffer(13), U(a.walks).buffer(7)]))
+        lim = box(X0, Y0, X1, Y1) if free else O[2]; park = park if a.__dict__.get('free') else park.intersection(O[2].union(RIV.buffer(260)).union(PARK0)); shops, civ, wk = (cut(U(z)).intersection(lim) for z in (a.shops, a.civics, a.works)); land = (O[2].difference(BLD.intersection(O[2].buffer(40)).buffer(26, quad_segs=1)).difference(ROADS.buffer(18)).buffer(-24).buffer(24) if a.__dict__.get('wide') else freec().intersection(O[2])).difference(unary_union([shops, civ, wk, park, U(a.cars).buffer(13), U(a.walks).buffer(7)]))
         fine = a.fine or MultiLineString([RA(0, 1, d) for d in range(150, 1400, 92)] + [L(R(t, 60), R(t, 1400)) for t in np.linspace(0, 1, 46)])
         cells = [q for q in polys(land.difference(fine.buffer(6, quad_segs=1)).buffer(-3).buffer(3)) if q.area > 1100]
         lv = lambda q: 0 if O[0].contains(q.centroid) else 1 if O[1].contains(q.centroid) else 2
@@ -368,7 +370,7 @@ def draw(kind, i, a, pen):
         if kind == 'B': cars = [x.difference(spine.buffer(4)) if False else x for x in cars]
         ways = unary_union([U(cars).buffer(13), U(walks).buffer(8), U(a.metro).buffer(15)])
         land = homes.difference(unary_union([shops, civ, gr, fx.buffer(9), ways]))
-        cells = [q for q in polys(land.difference(a.fine.buffer(6, quad_segs=1)).buffer(-4).buffer(4)) if q.area > 1500]
+        cells = [q for q in polys(land.difference(a.fine.buffer(a.__dict__.get('fw', 6), quad_segs=1)).difference(a.__dict__.get('nodes', Polygon())).buffer(-4).buffer(4)) if q.area > 1500]
         cen = [Point(q) for q in a.stars] + ([Point(443352, y) for y in (4110500, 4109700, 4108900)] if kind == 'A' else [])
         dd = lambda q: min(q.centroid.distance(z) for z in cen); near1 = 560 if kind == 'A' else 640
         lv = lambda q: 0 if dd(q) < near1 else 1 if dd(q) < near1 * 1.75 else 2
@@ -395,6 +397,7 @@ def draw(kind, i, a, pen):
         add('Base that stays', pen.fill(BASE, '#EFEDE8', .5), pen.line(LineString(BASE.exterior.coords), INK, 11, '40 24'))
         add('Bike ring', pen.line(RA(0, 1, 215), '#FFFFFF', 16), pen.line(RA(0, 1, 215), BIKE, 9, '26 16'))
     w = 19 if kind != 'C' else 20
+    for n_, ops_ in a.__dict__.get('extra', []): add(n_, *[getattr(pen, m_)(*z_) for m_, *z_ in ops_])
     add('Car streets', *[pen.line(x, '#FFFFFF', w + 9) for x in cars], *[pen.line(x, CAR, w) for x in cars])
     add('Walking streets', *[pen.line(x, '#FFFFFF', 15) for x in walks], *[pen.line(x, WALK, 8) for x in walks])
     ar = a.arrows or (gate(PB, .2, .4, .58) if kind == 'B' else gate(PA, .3, .6) if kind == 'A' else [])
@@ -436,10 +439,11 @@ def legend(k, x, y, z, gap):
     return ''.join(o)
 
 
-def job(z): return draw(z[0], z[1], SETS[z[0]][1][z[1] - 1], Rec())
+def job(z): return POST(z, draw(z[0], z[1], SETS[z[0]][1][z[1] - 1], Rec()))
+POST = lambda z, G: G
 
 
-if __name__ == '__main__':
+def main(sub='Urban skeleton, 15 alternatives'):
     from PIL import Image
     Image.MAX_IMAGE_PIXELS = None; q = None
     for n in (0, 4, 5, 6):                                                     # buildings, small and main streets, runway
@@ -448,18 +452,22 @@ if __name__ == '__main__':
         f = q.width / FW; z = q.crop((int((x0 - FX) * f), int((FY + FH - y1) * f), int((x1 - FX) * f), int((FY + FH - y0) * f))).convert('RGB'); h = round(3660 * (y1 - y0) / (x1 - x0))
         z.resize((3660, h), Image.LANCZOS).save(os.path.join(OUT, 'base_%s.jpg' % k), quality=92); z.resize((1830, h // 2), Image.LANCZOS).save(os.path.join(OUT, 'base_%s_s.jpg' % k), quality=90)
     only = os.environ.get('ONLY', 'ABC')
+    pl = lambda a: a.__dict__.get('place'); GY0 = 104
     from multiprocessing import Pool
     jobs = [(k, i) for k in only for i in range(1, 16)]
     with Pool(os.cpu_count()) as po: DONE = dict(zip(jobs, po.map(job, jobs, 1)))
     for k in only:
-        title, L_ = SETS[k]; assert len(L_) == 15, (k, len(L_)); (x0, y0, x1, y1) = WINS[k]; w0, h0 = x1 - x0, y1 - y0; H = round(1830 * h0 / w0); CW, CH, GX, GY = 900, round(900 * h0 / w0), 44, 104; cells = []
+        title, L_ = SETS[k]; assert len(L_) == 15, (k, len(L_)); (x0, y0, x1, y1) = WINS[k]; w0, h0 = x1 - x0, y1 - y0; H = round(1830 * h0 / w0); CW, CH, GX, GY = 900, round(900 * h0 / w0), 44, 104 + (84 if pl(L_[0]) else 0); cells = []; ty = 140 if pl(L_[0]) else 58
         for i, a in enumerate(L_, 1):
             cid = '%s%02d' % (k, i); pen = Pen(x0, y1, 1830 / w0); g = play(DONE[k, i], pen)
-            open(os.path.join(OUT, cid + '.html'), 'w').write(page(1830, H + 150, tx(40, 78, '%s%d' % (k, i), 50, RED, 700) + tx(140 if i < 10 else 168, 78, a.name, 50, INK, 700) + legend(k, 40, 122, 15, 24 if k != 'C' else 14) + '<g transform="translate(0,150)"><svg width="1830" height="%d" viewBox="0 0 1830 %d"><image href="base_%s.jpg" width="1830" height="%d"/>' % (H, H, k, H) + ''.join(s for _, s in g) + towns(pen, 21) + '</svg></g>'))
+            open(os.path.join(OUT, cid + '.html'), 'w').write(page(1830, H + 150, tx(40, 78, '%s%d' % (k, i), 50, RED, 700) + tx(140 if i < 10 else 168, 78, a.name, 50, INK, 700) + (tx(1790, 58, a.place, 27, RED, 600, 'end') + tx(1790, 90, a.rule, 23, '#4D3D37', 400, 'end') if pl(a) else '') + legend(k, 40, 122, 14, 12 if k != 'C' else 6) + '<g transform="translate(0,150)"><svg width="1830" height="%d" viewBox="0 0 1830 %d"><image href="base_%s.jpg" width="1830" height="%d"/>' % (H, H, k, H) + ''.join(s for _, s in g) + towns(pen, 21) + '</svg></g>'))
             pa = Pen(FX, FY + FH, 1000 / 10000 * 72 / 25.4)
             open(os.path.join(OUT, 'overlay', '%s_%s.svg' % (cid, a.name.replace(' ', '_'))), 'w').write('<svg xmlns="http://www.w3.org/2000/svg" width="841mm" height="594mm" viewBox="0 0 %.3f %.3f">' % (FW * pa.k, FH * pa.k) + ''.join('<g id="%s">%s</g>' % (n.replace(' ', '_'), s) for n, s in play(DONE[k, i], pa)) + '</svg>')
             c_, r_ = (i - 1) % 5, (i - 1) // 5; x, y = 60 + c_ * (CW + GX), 250 + r_ * (CH + GY)
-            cells.append('<g transform="translate(%d,%d)">' % (x, y) + tx(0, 40, '%d' % i, 38, RED, 700) + tx(56 if i > 9 else 34, 40, a.name, 38, INK, 600) + '<svg y="58" width="%d" height="%d" viewBox="0 0 1830 %d"><image href="base_%s_s.jpg" width="1830" height="%d"/>' % (CW, CH, H, k, H) + ''.join(s for _, s in g) + towns(pen, 30) + '</svg><rect y="58" width="%d" height="%d" fill="none" stroke="#DDDAD0" stroke-width="1.5"/></g>' % (CW, CH))
+            cells.append('<g transform="translate(%d,%d)">' % (x, y) + tx(0, 40, '%d' % i, 38, RED, 700) + tx(56 if i > 9 else 34, 40, a.name, 38, INK, 600) + (tx(0, 82, a.place, 27, RED, 600) + tx(0, 118, a.rule, 27, '#4D3D37', 400) if pl(a) else '') + '<svg y="%d"' % ty + ' width="%d" height="%d" viewBox="0 0 1830 %d"><image href="base_%s_s.jpg" width="1830" height="%d"/>' % (CW, CH, H, k, H) + ''.join(s for _, s in g) + towns(pen, 30) + '</svg><rect y="%d" width="%d" height="%d" fill="none" stroke="#DDDAD0" stroke-width="1.5"/></g>' % (ty, CW, CH))
         W_ = 120 + 5 * CW + 4 * GX; H_ = 250 + 3 * (CH + GY) + 20
-        open(os.path.join(OUT, 'board_%s.html' % k), 'w').write(page(W_, H_, tx(60, 110, title, 76, INK, 700, ls=-1) + tx(W_ - 60, 110, 'Urban skeleton, 15 alternatives', 40, RED, 600, 'end') + legend(k, 60, 182, 26, 38) + ''.join(cells)))
+        open(os.path.join(OUT, 'board_%s.html' % k), 'w').write(page(W_, H_, tx(60, 110, title, 76, INK, 700, ls=-1) + tx(W_ - 60, 110, sub, 40, RED, 600, 'end') + legend(k, 60, 182, 26, 38) + ''.join(cells)))
         print(k, [a.name for a in L_])
+
+
+if __name__ == '__main__': main()
