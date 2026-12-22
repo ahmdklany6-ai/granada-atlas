@@ -109,12 +109,17 @@ if MODE == 'circle':
     s.append(on_line(rv[10:70], 'RÍO DÍLAR', BLUEDEEP if not DARK else LIGHTBLUE, 13, '50%', -14, 2.5))
     s.append(on_line(park[60:125], 'RIVER PARK', PAPER, 13, '50%', 5, 2.5))
     # the bike loop around everything (owner's black line)
-    bk = arc(RR[3] - 22, 180, 0, 160)
+    RBK = RR[1]                                                  # owner, 22 Dec: "make this ring the bike one"
+    bk = arc(RBK, 180, 0, 160)
     s.append(stroke(pl(bk), INK, 9) + stroke(pl(bk), CHART, 3, '10 8'))
-    s.append(on_line(arc(RR[3] - 46, 118, 62), 'BIKE LOOP AROUND THE BASE', PAPER if DARK else OXBLOOD, 13, '50%', 5, 2.5))
-    for t in (132, 48):
-        q = C + (RR[3] - 22) * np.array([math.cos(math.radians(t)), -math.sin(math.radians(t))])
+    s.append(on_line(arc(RBK - 24, 122, 58), 'BIKE LOOP AROUND THE BASE', PAPER if DARK else OXBLOOD, 13, '50%', 5, 2.5))
+    for t in (140, 40):
+        q = C + RBK * np.array([math.cos(math.radians(t)), -math.sin(math.radians(t))])
         s.append('<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (q[0], q[1], 90 - t, cyclist(0, -3, .42, False, RED, CHART, BLUEDEEP, t % 5, 1)))
+    # the run & bike path along the river park, as the owner drew it (olive line), down to the bike ring and the belt
+    RUN = [(474, 202), (475, 215), (475, 228), (475, 240), (482, 252), (493, 262), (504, 274), (514, 283), (526, 290), (538, 297), (550, 303), (563, 309), (575, 318), (588, 325), (600, 331), (612, 339), (623, 349), (633, 359), (643, 370), (649, 382), (653, 395), (657, 407), (661, 419), (664, 432), (664, 445), (660, 460), (659, 472), (659, 484), (659, 497), (659, 509), (659, 522), (659, 539), (662, 556), (666, 570), (667, 584), (670, 596), (672, 609), (676, 623), (681, 641), (686, 658), (689, 674), (690, 688), (693, 700), (697, 714), (703, 726), (710, 739), (717, 752), (726, 762), (734, 773), (743, 787), (754, 800), (765, 813), (774, 825), (780, 836), (782, 846)]   # traced on the owner's sheet (sheet px / 2)
+    s.append(stroke(pl(RUN), INK, 7) + stroke(pl(RUN), CHART, 2.4, '8 7'))
+    s.append(on_line(RUN[len(RUN) // 2 - 6:len(RUN) // 2 + 6], 'RUN & BIKE PATH', PAPER if DARK else OXBLOOD, 12, '50%', -9, 2))
     # the metro: over the base and down its right side, on the belt's outer edge
     mt = arc(RR[0], 172, 0, 140)
     s.append(stroke(pl(mt), BLUEDEEP, 12) + stroke(pl(mt), PAPER, 7, '3 5') + stroke(pl(mt), BLUEDEEP, 2))
@@ -143,6 +148,24 @@ if MODE == 'circle':
     s.append('</g>')
     s.append('<path d="M0,%.1f H%d" stroke="%s" stroke-width="3"/>' % (C[1], W, LT))
     s.append(T(C[0], C[1] - 12, 'AIR BASE · STAYS', 14, INK, 'middle', 700, 3).replace('<text ', '<text stroke="%s" stroke-width="5" paint-order="stroke" ' % PAPER, 1))
+    # zoom circles with the owner's renders, each tied by a leader to its place (owner, 22 Dec: "use the renders from before")
+    def zoom_img(cx, cy, r, src, label, anchor):
+        if not src or not os.path.exists(src):
+            return ''
+        i = 'z%d' % next(PID); im = Image.open(src).convert('RGB'); im.thumbnail((360, 360))
+        ax, ay = anchor; v = np.array([ax - cx, ay - cy], float); v /= np.linalg.norm(v); ex, ey = cx + v[0] * (r + 4), cy + v[1] * (r + 4)
+        return ('<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="2"/><circle cx="%.1f" cy="%.1f" r="5" fill="%s"/>' % (ex, ey, ax, ay, LT, ax, ay, LT) +
+                '<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/><clipPath id="%s"><circle cx="%.1f" cy="%.1f" r="%d"/></clipPath>' % (cx, cy, r + 4, PAPER, i, cx, cy, r) +
+                '<image href="%s" x="%.1f" y="%.1f" width="%d" height="%d" preserveAspectRatio="xMidYMid slice" clip-path="url(#%s)"/>' % (img_uri(im, 'JPEG'), cx - r, cy - r, 2 * r, 2 * r, i) +
+                '<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="3"/>' % (cx, cy, r + 4, LT) +
+                on_arc(cx, cy, r + 10, label, PAPER if DARK else OXBLOOD, 13, False, 2.5))
+    IMG = os.environ.get('IMG_DIR', '')
+    J = lambda f: os.path.join(IMG, f)
+    s.append(zoom_img(300, 330, 74, J('park_sq.jpg'), 'RIVER PARK', (580, 425)))
+    s.append(zoom_img(720, 170, 56, J('shops_sq.jpg'), 'SHOPS ON THE BELT', (905, 660)))
+    s.append(zoom_img(1152, 104, 60, J('tram_stop.png'), 'THE STOP', (985, 632)))
+    s.append(zoom_img(1405, 207, 56, J('kept_sq.jpg'), 'PUBLIC BUILDINGS', (1148, 725)))
+    s.append(zoom_img(1515, 335, 50, J('homes_sq.jpg'), 'HOMES, HIGHER OUT', (1490, 715)))
     # the buildings growing outward on the cut line, right of the base (owner, 22 Dec: "add this back"); floors ≈ schematic
     g0 = C[1]
     def block(x, w, fl, col=CREAM, roof=RED):
@@ -223,12 +246,12 @@ s.append(T(64, 70, 'NEW ALTERNATIVE · THE BASE STAYS, BUILDINGS GROW WITH DISTA
 s.append(T(60, 140, 'PLANNING', 64, TX, 'start', 700, -1) + T(60, 204, 'PRINCIPLES', 64, TX, 'start', 700, -1))
 s.append(T(64, 244, 'RINGS · THE BELT AROUND THE BASE' if MODE == 'circle' else 'RINGS · AS THE CEILING REALLY RUNS', 16, LT, 'start', 700, 2.6))
 ky = 300
-for i, (h, fl, use) in enumerate(BANDS):
+for i, (h, fl, use) in enumerate(BANDS if MODE == 'real' else []):
     y = ky + i * 92
     s.append('<rect x="64" y="%d" width="58" height="58" rx="4" fill="%s" fill-opacity="%.2f" stroke="%s" stroke-width="1.5"/>' % (y, FILL[i], min(1, FILL_OP[i] + .15), LT))
     s.append(T(138, y + 18, h.upper(), 16, TX, 'start', 700, 1.6) + T(138, y + 38, fl, 13, TX, 'start', 600, .3) +
              T(138, y + 55, use, 13, TX, 'start', 400, .3))
-s.append(T(64, ky + 4 * 92 + 14, 'the further from the fence,', 15, TX, 'start', 700, .3) + T(64, ky + 4 * 92 + 34, 'the higher we may build', 15, TX, 'start', 700, .3))
+if MODE == 'real': s.append(T(64, ky + 4 * 92 + 14, 'the further from the fence,', 15, TX, 'start', 700, .3) + T(64, ky + 4 * 92 + 34, 'the higher we may build', 15, TX, 'start', 700, .3))
 
 # ------------------------------------------------------------------ the section: from the far town to the base, under the ceiling
 Y0, G = 860, 1215
