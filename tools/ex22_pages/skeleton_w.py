@@ -5,7 +5,8 @@ Real geometry from skeleton_board.py (base, runway, rivers, streets, buildings, 
 strips, the metro routes in and around the base and the stops are our planning hypothesis.
 
 usage: HE_FONT=<woff> python3 tools/ex22_pages/skeleton_w.py <zones_alt1.json> <out dir> <font dir>
-render: node tools/ex22_pages/group_icons_render.js <out dir> skelw_
+CLEAN=1 leaves out every word, pin and frame and writes the three maps as separate sheets (skelc_1..3) and side by side (skelc_all).
+render: node tools/ex22_pages/group_icons_render.js <out dir> skelw_   (or skelc_)
 Not part of the site or of the tests."""
 import os, sys, math, random
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -108,6 +109,10 @@ def pin(F, at, fx, fy, t, col=INK):
     return ('<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="1.2"/><circle cx="%.1f" cy="%.1f" r="4" fill="%s" stroke="#FFFFFF" stroke-width="1.4"/>' % (x, y, X, Y, col, x, y, col) +
             Tx(tx, ty, t, 16.5, col, a, 600, .3, 'stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" paint-order="stroke"'))
 
+
+CLEAN = bool(os.environ.get('CLEAN'))
+if CLEAN:
+    Tx = pin = lambda *a, **k: ''
 
 TERT = unary_union([g for p, g in loadw(os.path.join(VEC, 'streets_major.json'), lambda p: p.get('hw', '').startswith('tertiary'), ALLW.buffer(300))])
 CITY = BLD.intersection(ALLW.buffer(60)); TOWN = CITY.difference(BASE.buffer(5)); INB = CITY.intersection(BASE)
@@ -214,6 +219,12 @@ for F, t in zip(Fs, ('The base stays', 'All the base', 'Rings around the base'))
     s.append(Tx(F.x, F.y - 24, t, 27, RED, 'start', 600, 0) + F.body)
     s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="#C9CED0" stroke-width="1.2"/>' % (F.x, F.y, F.w, F.h))
 s.append(Tx(*F0.p((q.x + 60, q.y - 250)), 'Air base', 19, INK3, 'middle', 600, .5))
+if CLEAN:
+    def sheet(name, x, y, w, h, z, body):
+        open(os.path.join(OUT, name), 'w', encoding='utf-8').write('<!doctype html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}</style></head><body><svg width="%d" height="%d" viewBox="%s %s %s %s" xmlns="http://www.w3.org/2000/svg" style="display:block"><rect x="%s" y="%s" width="%s" height="%s" fill="#FFFFFF"/>%s</svg></body></html>' % (w * z, h * z, w * z, h * z, x, y, w, h, x, y, w, h, body))
+    for i, F in enumerate(Fs): sheet('skelc_%d.html' % (i + 1), F.x, F.y, F.w, F.h, 2.6, F.body)
+    sheet('skelc_all.html', X0, PY, W - 2 * X0, PW, 1.6, ''.join(F.body for F in Fs))
+    sys.exit()
 H = int(PY + PW + 60)
 HEF = os.environ.get('HE_FONT', '')
 FONT_CSS = ("@font-face{font-family:PlexHe;src:url('file://%s') format('woff')}" % HEF if HEF else '') + ''.join(
