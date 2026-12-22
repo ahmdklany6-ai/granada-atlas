@@ -160,8 +160,17 @@ s.append(T(S[0] + 26, S[1] + 34, 'METRO STOP', 14, BLUEPALE if DARK else BLUEDEE
 # the shopping front: a straight line, arrows both ways
 s.append(stroke(FRONT.d, LT, LW) + ends(FRONT, LT, 30))
 s.append(on_path(pd(FRONT.off(22, .3, .9)), 'SHOPPING FRONT · SHOPS ONLY', LT, 16, '50%', 6, 3))
-p, _ = FRONT.at(FRONT.nearest((580, 353)))                    # one big shop on the front (owner, 22 Dec)
-s.append('<g transform="translate(%.1f %.1f) scale(1.35)">%s</g>' % (p[0] - 42, p[1] - LW / 2, awning_shop(0, 0, 62, 72, CREAM, RED)))
+def big_shop(w, h):                                             # one large shop, its front on the shopping front (owner's sketch, 22 Dec)
+    a = h * .14; out = ['<rect x="0" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (-h, w, h, CREAM),
+                        '<rect x="0" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (-h, w, h * .16, OXBLOOD),
+                        '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (w * .06, -h * .58, w * .62, h * .58, LIGHTBLUE),
+                        '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (w * .74, -h * .58, w * .2, h * .58, INK3)]
+    for k in range(9):
+        out.append('<path d="M%.1f,%.1f h%.1f l-2,%.1f h-%.1f Z" fill="%s"/>' % (k * w / 9, -h * .7, w / 9, a, w / 9 - 3, RED if k % 2 == 0 else PAPER))
+    out.append('<text x="%.1f" y="%.1f" font-size="%.1f" fill="%s" text-anchor="middle" font-weight="700" letter-spacing="3">SHOPS</text>' % (w / 2, -h * .87, h * .1, PAPER))
+    return ''.join(out)
+SA, SD = np.array([496.0, 421.0]), np.array([660.0, 281.0])     # the owner's blue rectangle: its front side on the line
+s.append('<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (*SA, ang(SD - SA), big_shop(np.linalg.norm(SD - SA), 167)))
 for c in ARRIVE:                                                 # Churriana's streets carried into the quarter
     s.append(stroke(c.d, PAPER, 6, 1, 'butt', '12 8'))
     p, u = c.at(1); s.append(head_arrow(p, ang(u), PAPER, 20))
@@ -194,7 +203,14 @@ def zoom(cx, cy, r, inner, label, col, anchor=None):
     return ('<clipPath id="%s"><circle cx="%s" cy="%s" r="%s"/></clipPath>' % (cid, cx, cy, r) + '<circle cx="%s" cy="%s" r="%s" fill="%s"/>' % (cx, cy, r + 5, PAPER) +
             '<g clip-path="url(#%s)">%s</g>' % (cid, inner) + '<circle cx="%s" cy="%s" r="%s" fill="none" stroke="%s" stroke-width="3.5"/>' % (cx, cy, r, col) +
             on_path('M%.1f,%.1f A%.1f,%.1f 0 0 0 %.1f,%.1f' % (cx - r - 13, cy, r + 13, r + 13, cx + r + 13, cy), label, col, 12, '50%', 4, 2.2))
+TRAM_B64 = None
+if os.environ.get('TRAM_IMG'):                                  # the owner's own tram-stop picture (22 Dec), cut out; not in the repo
+    import base64
+    TRAM_B64 = base64.b64encode(open(os.environ['TRAM_IMG'], 'rb').read()).decode()
 def z_stop(cx, cy):
+    if TRAM_B64:
+        return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, PAPER) +
+                '<image href="data:image/png;base64,%s" x="%d" y="%d" width="190" height="77"/>' % (TRAM_B64, cx - 112, cy - 40))
     g = cy + 34
     return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, BLUEPALE) + '<rect x="%d" y="%d" width="200" height="80" fill="%s"/>' % (cx - 100, g, '#B9B2A6') +
             tram(cx - 90, g, .5) + '<rect x="%d" y="%d" width="80" height="6" fill="%s"/>' % (cx - 5, g - 1, INK3) +
@@ -253,9 +269,8 @@ s.append(stroller(530, G, .8, False, INK3, top=BLUEDEEP, bottom=KHAKI, skin=4, h
 s.append('<rect x="700" y="%d" width="170" height="6" fill="%s"/>' % (G - 4, INK3))
 s.append(tree(720, G, 1.0, 'tall', 2) + cyclist(785, G - 2, .8, False, BLUEDEEP, CHART, INK, 2, 3, 'long') + person(850, G, .8, True, 'walk', OXBLOOD, BLUEDEEP, 3, 1, 'bun'))
 # metro stop (880–1080)
-if os.environ.get('TRAM_IMG'):                                  # the owner's own tram-stop picture (22 Dec), cut out; not in the repo
-    import base64
-    _b = base64.b64encode(open(os.environ['TRAM_IMG'], 'rb').read()).decode()
+if TRAM_B64:
+    _b = TRAM_B64
     s.append('<image href="data:image/png;base64,%s" x="866" y="%d" width="232" height="%d" preserveAspectRatio="xMidYMax meet"/>' % (_b, G - 96, 96))
 else:
     s.append('<rect x="880" y="%d" width="210" height="12" fill="%s"/>' % (G - 12, '#A79F90'))
