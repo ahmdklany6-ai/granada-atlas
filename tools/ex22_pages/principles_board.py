@@ -220,20 +220,22 @@ def z_stop(cx, cy):
     return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, BLUEPALE) + '<rect x="%d" y="%d" width="200" height="80" fill="%s"/>' % (cx - 100, g, '#B9B2A6') +
             tram(cx - 90, g, .5) + '<rect x="%d" y="%d" width="80" height="6" fill="%s"/>' % (cx - 5, g - 1, INK3) +
             person(cx + 20, g, .55, True, 'stand', RED, INK, 1, 2, 'long', phone=True) + person(cx + 42, g, .55, False, 'stand', CHART, BLUEDEEP, 3, 0) + child(cx + 56, g, .55, top=BLUEDEEP, bottom=INK, skin=3))
+def _sq_img(env):                                                # an owner's square picture (22 Dec) filling a zoom circle; not in the repo
+    if not os.environ.get(env): return None
+    import base64
+    p = os.environ[env]; mime = 'jpeg' if p.lower().endswith(('.jpg', '.jpeg')) else 'png'
+    return 'data:image/%s;base64,%s' % (mime, base64.b64encode(open(p, 'rb').read()).decode())
+SHOPS_SRC, PARK_SRC = _sq_img('SHOPS_IMG'), _sq_img('PARK_IMG')
+def _circle_img(src, cx, cy): return '<image href="%s" x="%d" y="%d" width="106" height="106"/>' % (src, cx - 53, cy - 53)
 def z_shops(cx, cy):
+    if SHOPS_SRC: return _circle_img(SHOPS_SRC, cx, cy)
     g = cy + 40
     return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, PAPER) + awning_shop(cx - 95, g, 62, 72, CREAM, RED) + awning_shop(cx - 31, g, 62, 72, KHAKIPALE, OLIVE) +
             awning_shop(cx + 33, g, 62, 72, CREAM, BLUEDEEP) + '<rect x="%d" y="%d" width="200" height="60" fill="%s"/>' % (cx - 100, g, '#D8D2C4') +
             person(cx - 50, g + 14, .55, False, 'walk', BLUEDEEP, INK, 0, 1, 'long', bag=RED) + stroller(cx - 10, g + 16, .5, False, INK3, top=CHART, bottom=INK, skin=2, hs='bun', hair=3) +
             person(cx + 60, g + 12, .55, True, 'stand', OXBLOOD, KHAKI, 4, 0, cup=True))
-PARK_B64 = None
-if os.environ.get('PARK_IMG'):                                  # the owner's river-park picture (22 Dec), cut out; not in the repo
-    import base64
-    PARK_B64 = base64.b64encode(open(os.environ['PARK_IMG'], 'rb').read()).decode()
 def z_park(cx, cy):
-    if PARK_B64:
-        return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, PAPER) +
-                '<image href="data:image/png;base64,%s" x="%d" y="%d" width="104" height="99"/>' % (PARK_B64, cx - 54, cy - 52))
+    if PARK_SRC: return _circle_img(PARK_SRC, cx, cy)
     g = cy + 34
     return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, KHAKIPALE) + '<rect x="%d" y="%d" width="200" height="80" fill="%s"/>' % (cx - 100, g, GREEN2) +
             stroke('M%d,%d C%d,%d %d,%d %d,%d' % (cx - 100, g + 40, cx - 40, g + 30, cx + 20, g + 56, cx + 100, g + 44), LIGHTBLUE, 14) +
