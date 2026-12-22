@@ -71,6 +71,11 @@ def stand_on(c, f, fn, *a, lift=0, **k):              # a figure whose feet sit 
     r = ang(t); r = r - 180 if r > 90 else r + 180 if r < -90 else r
     return '<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (p[0], p[1], r, fn(0, lift, *a, **k))
 
+def _sq_img(env):                                                # an owner's square picture (22 Dec) filling a zoom circle; not in the repo
+    if not os.environ.get(env): return None
+    import base64
+    p = os.environ[env]; mime = 'jpeg' if p.lower().endswith(('.jpg', '.jpeg')) else 'png'
+    return 'data:image/%s;base64,%s' % (mime, base64.b64encode(open(p, 'rb').read()).decode())
 LT = CREAM if DARK else RED                                    # what is red on the light version
 s = ['<rect width="%d" height="%d" fill="%s"/>' % (W, H, BG)]
 
@@ -158,16 +163,25 @@ for k, f in enumerate(np.linspace(.3, .92, 6)):
 FEN = HILL.off(24, .02, .98)                                     # the base fence: a thin line along the hill, on the base side (owner, 22 Dec)
 FCL = CREAM if DARK else INK
 s.append(stroke(pd(FEN), FCL, 2.2) + ''.join('<circle cx="%.1f" cy="%.1f" r="3" fill="%s"/>' % (*q, FCL) for q in FEN[::28]))
-FENCE_LAB = on_path(pd(HILL.off(40, .70, .80)), 'FENCE', FCL, 11, '50%', 4, 3)   # drawn after the base
+FENCE_LAB = on_path(pd(HILL.off(38, .14, .26)), 'FENCE', FCL, 11, '50%', 4, 3)   # drawn after the base
 s.append(on_path(pd(HILL.off(-74, .5, .98)), 'HILL', KHAKIPALE if DARK else OLIVE, 20, '50%', 0, 6))
 
 # the air base and its runway, a plane coming in to land
-s.append('<ellipse cx="%.1f" cy="%.1f" rx="%d" ry="%d" fill="%s" stroke="%s" stroke-width="2.4" stroke-dasharray="6 6"/>' % (*BASE, BRX, BRY, OXBLOOD if DARK else KHAKIPALE, LT))
-s.append('<g transform="rotate(-12 %.1f %.1f)"><rect x="%.1f" y="%.1f" width="220" height="26" fill="%s"/>' % (*BASE, BASE[0] - 110, BASE[1] - 4, '#8A8478') +
-         '<path d="M%.1f,%.1f h204" stroke="%s" stroke-width="2.4" stroke-dasharray="12 9"/></g>' % (BASE[0] - 102, BASE[1] + 9, PAPER))
-s.append('<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>' % (BASE[0] + 150, BASE[1] - 110, BASE[0] + 10, BASE[1] - 2, LT))
-s.append('<g transform="translate(%.1f %.1f) rotate(-20)">%s</g>' % (BASE[0] + 62, BASE[1] - 36, plane(0, 0, .62, True, PAPER, BLUEDEEP, False)))
-s.append(T(BASE[0] - 30, BASE[1] + 64, 'AIR BASE', 16, LT, 'middle', 700, 3) + T(BASE[0] - 30, BASE[1] + 82, 'stays · runway', 13, LT, 'middle', 600, .3))
+BASE_SRC = _sq_img('BASE_IMG')                                 # the owner's air-base picture (22 Dec), not in the repo
+if BASE_SRC:                                                    # the picture fills the base ellipse; the name sits under it
+    BR = 108; BC = BASE + (26, 14)                              # a circle, like the other zooms (owner, 22 Dec)
+    s.append('<clipPath id="baseclip"><circle cx="%.1f" cy="%.1f" r="%d"/></clipPath>' % (*BC, BR))
+    s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (*BC, BR + 5, PAPER))
+    s.append('<image href="%s" x="%.1f" y="%.1f" width="%d" height="%d" preserveAspectRatio="xMidYMid slice" clip-path="url(#baseclip)"/>' % (BASE_SRC, BC[0] - BR, BC[1] - BR, 2 * BR, 2 * BR))
+    s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="3.5"/>' % (*BC, BR, LT))
+    s.append(on_path('M%.1f,%.1f A%.1f,%.1f 0 0 0 %.1f,%.1f' % (BC[0] - BR - 16, BC[1], BR + 16, BR + 16, BC[0] + BR + 16, BC[1]), 'AIR BASE · STAYS', LT, 15, '50%', 5, 3))
+else:
+    s.append('<ellipse cx="%.1f" cy="%.1f" rx="%d" ry="%d" fill="%s" stroke="%s" stroke-width="2.4" stroke-dasharray="6 6"/>' % (*BASE, BRX, BRY, OXBLOOD if DARK else KHAKIPALE, LT))
+    s.append('<g transform="rotate(-12 %.1f %.1f)"><rect x="%.1f" y="%.1f" width="220" height="26" fill="%s"/>' % (*BASE, BASE[0] - 110, BASE[1] - 4, '#8A8478') +
+             '<path d="M%.1f,%.1f h204" stroke="%s" stroke-width="2.4" stroke-dasharray="12 9"/></g>' % (BASE[0] - 102, BASE[1] + 9, PAPER))
+    s.append('<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>' % (BASE[0] + 150, BASE[1] - 110, BASE[0] + 10, BASE[1] - 2, LT))
+    s.append('<g transform="translate(%.1f %.1f) rotate(-20)">%s</g>' % (BASE[0] + 62, BASE[1] - 36, plane(0, 0, .62, True, PAPER, BLUEDEEP, False)))
+    s.append(T(BASE[0] - 30, BASE[1] + 64, 'AIR BASE', 16, LT, 'middle', 700, 3) + T(BASE[0] - 30, BASE[1] + 82, 'stays · runway', 13, LT, 'middle', 600, .3))
 for q, a in (((1330, 470), -128), ((1236, 676), -150)):        # noise from the base, stopped by the hill
     s.append('<g transform="rotate(%.1f %.1f %.1f)">' % (a, *q) + ''.join('<path d="M%.1f,%.1f a%.1f,%.1f 0 0 1 0,%.1f" fill="none" stroke="%s" stroke-width="3.5" stroke-linecap="round" opacity="%.2f"/>' % (
         q[0] + r * .2, q[1] - r, r * .7, r, 2 * r, LT, 1 - i * .25) for i, r in enumerate((10, 20, 30))) + '</g>')
@@ -243,11 +257,6 @@ def z_stop(cx, cy):
     return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, BLUEPALE) + '<rect x="%d" y="%d" width="200" height="80" fill="%s"/>' % (cx - 100, g, '#B9B2A6') +
             tram(cx - 90, g, .5) + '<rect x="%d" y="%d" width="80" height="6" fill="%s"/>' % (cx - 5, g - 1, INK3) +
             person(cx + 20, g, .55, True, 'stand', RED, INK, 1, 2, 'long', phone=True) + person(cx + 42, g, .55, False, 'stand', CHART, BLUEDEEP, 3, 0) + child(cx + 56, g, .55, top=BLUEDEEP, bottom=INK, skin=3))
-def _sq_img(env):                                                # an owner's square picture (22 Dec) filling a zoom circle; not in the repo
-    if not os.environ.get(env): return None
-    import base64
-    p = os.environ[env]; mime = 'jpeg' if p.lower().endswith(('.jpg', '.jpeg')) else 'png'
-    return 'data:image/%s;base64,%s' % (mime, base64.b64encode(open(p, 'rb').read()).decode())
 SHOPS_SRC, PARK_SRC = _sq_img('SHOPS_IMG'), _sq_img('PARK_IMG')
 def _circle_img(src, cx, cy): return '<image href="%s" x="%d" y="%d" width="106" height="106"/>' % (src, cx - 53, cy - 53)
 def z_shops(cx, cy):
