@@ -57,7 +57,7 @@ CORES = {f['properties']['nm']: to25830(shape(f['geometry'])) for f in json.load
 METRO = [to25830(shape(f['geometry'])) for f in json.load(open(os.path.join(ROOT, 'data/vec/south_metro.json')))['features'] if f['properties'].get('k') == 'track']
 EAS = json.load(open(os.path.join(ROOT, 'data/ex21/easements.json')))
 # classes as in the data: index 0 = ground above the limit, 1 = 0–15 m, 2 = 15–30 m, 3 = 30–60 m, 4 = over 60 m / no surface
-BANDS = [('0–15 m', '≈ 1–4 floors', 'edge: park, sport, low homes'),
+BANDS = [('0–15 m', '≈ 1–4 floors', 'THE BELT: public · shops · parks'),
          ('15–30 m', '≈ 5–9 floors', 'low and mid-rise homes'),
          ('30–60 m', '≈ 10–19 floors', 'mid-rise homes, offices'),
          ('over 60 m', '≈ 20+ floors', 'towers by the metro stops')]
@@ -70,31 +70,84 @@ s = ['<rect width="%d" height="%d" fill="%s"/>' % (W, H, BG)]
 TOPH = 830
 
 if MODE == 'circle':
-    # ------------------------------------------------------------------ schematic rings (not to scale)
-    C = np.array([1060.0, 432.0]); RB = 88; RR = [RB + 72, RB + 146, RB + 222, RB + 300]   # base, then each band's outer edge
+    # ------------------------------------------------------------------ half rings (owner, 22 Dec: "cut half the circle")
+    # the base sits on the cut line; the first ring is THE BELT (public, shops, parks); the metro runs over the base and on
+    # its right; the river and its park come in from the north-west; a bike loop runs around everything. Schematic.
+    C = np.array([1000.0, 846.0]); RB = 115; RR = [RB + 100, RB + 190, RB + 285, RB + 400]
+    half = lambda r: 'M%.1f,%.1f A%.1f,%.1f 0 0 1 %.1f,%.1f Z' % (C[0] - r, C[1], r, r, C[0] + r, C[1])
+    arc = lambda r, a0, a1, n=80: [C + r * np.array([math.cos(math.radians(t)), -math.sin(math.radians(t))]) for t in np.linspace(a0, a1, n)]
+    pl = lambda pts: 'M' + ' L'.join('%.1f,%.1f' % tuple(q) for q in pts)
+    def stroke(d, col, w, dash=None, op=1):
+        return '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round" opacity="%s"%s/>' % (
+            d, col, w, op, ' stroke-dasharray="%s"' % dash if dash else '')
+    def on_line(pts, text, col, size=13, off='50%', dy=5, ls=2.5):
+        i = 'p%d' % next(PID)
+        return ('<path id="%s" d="%s" fill="none"/><text font-size="%s" font-weight="700" fill="%s" letter-spacing="%s" dy="%s">'
+                '<textPath href="#%s" startOffset="%s" text-anchor="middle">%s</textPath></text>') % (i, pl(pts), size, col, ls, dy, i, off, e(text))
+    s.append('<clipPath id="top"><rect x="0" y="0" width="%d" height="%.1f"/></clipPath><g clip-path="url(#top)">' % (W, C[1]))
     for i in range(3, -1, -1):
-        s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s" fill-opacity="%.2f" stroke="%s" stroke-width="2" stroke-dasharray="6 7"/>' % (
-            *C, RR[i], FILL[i], FILL_OP[i], LT))
-    for i, (h, fl, use) in enumerate(BANDS):                    # the band's name on its ring, top
-        r = (RR[i - 1] if i else RB) + (RR[i] - (RR[i - 1] if i else RB)) / 2
-        s.append(on_arc(*C, r - 12, '%s · %s' % (h, fl), PAPER if (i < 2 or DARK) else OXBLOOD, 14, False, 2, '73%'))
-    # the five towns at their real bearing from the base; distance on the rings is schematic
+        s.append('<path d="%s" fill="%s" fill-opacity="%.2f" stroke="%s" stroke-width="2" stroke-dasharray="6 7"/>' % (half(RR[i]), FILL[i], FILL_OP[i], LT))
+    # THE BELT: everything close to the base is public, shops or parks — a stronger edge and its uses
+    s.append(stroke(half(RR[0])[:-2], CHART, 4))
+    for t, kind in ((160, 'garden'), (134, 'shops'), (110, 'market'), (62, 'cafe'), (36, 'play')):
+        q = C + (RB + 52) * np.array([math.cos(math.radians(t)), -math.sin(math.radians(t))])
+        s.append(icon(q[0], q[1], kind, 14, PAPER, OXBLOOD))
+    for t in (165, 140, 108, 76, 50, 25):
+        q = C + (RB + 80) * np.array([math.cos(math.radians(t)), -math.sin(math.radians(t))])
+        s.append(tree(q[0], q[1] + 4, .42, 'round', int(t) % 4))
+    s.append(on_line(arc(RB + 24, 178, 2), 'THE BELT · PUBLIC · SHOPS · PARKS', PAPER, 14, '50%', 5, 3))
+    # the river and its park, from the north-west down to the cut line
+    RIV = [(560, 96), (600, 250), (628, 420), (660, 600), (712, 760), (735, 846)]
+    from scipy.interpolate import make_interp_spline
+    t_ = np.linspace(0, 1, len(RIV)); sp = make_interp_spline(t_, np.array(RIV, float), k=3); rv = sp(np.linspace(0, 1, 140))
+    nrm = np.gradient(rv, axis=0); nrm = np.c_[nrm[:, 1], -nrm[:, 0]]; nrm /= np.linalg.norm(nrm, axis=1)[:, None]
+    park = rv - nrm * 34                                             # the park on the base side of the river
+    s.append(stroke(pl(park), GREEN, 46))
+    for k in range(8, 140, 14):
+        s.append(tree(*(rv[k] - nrm[k] * 38 + [0, 8]), .5, ('round', 'tall')[k % 2], k % 4))
+    s.append(stroke(pl(rv), LIGHTBLUE, 16) + stroke(pl(rv), BLUEDEEP, 2, None, .5))
+    s.append(on_line(rv[10:70], 'RÍO DÍLAR', BLUEDEEP if not DARK else LIGHTBLUE, 13, '50%', -14, 2.5))
+    s.append(on_line(park[60:125], 'RIVER PARK', PAPER, 13, '50%', 5, 2.5))
+    # the bike loop around everything (owner's black line)
+    bk = arc(RR[3] - 22, 180, 0, 160)
+    s.append(stroke(pl(bk), INK, 9) + stroke(pl(bk), CHART, 3, '10 8'))
+    s.append(on_line(arc(RR[3] - 46, 118, 62), 'BIKE LOOP AROUND THE BASE', PAPER if DARK else OXBLOOD, 13, '50%', 5, 2.5))
+    for t in (132, 48):
+        q = C + (RR[3] - 22) * np.array([math.cos(math.radians(t)), -math.sin(math.radians(t))])
+        s.append('<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (q[0], q[1], 90 - t, cyclist(0, -3, .42, False, RED, CHART, BLUEDEEP, t % 5, 1)))
+    # the metro: over the base and down its right side, on the belt's outer edge
+    mt = arc(RR[0], 172, 0, 140)
+    s.append(stroke(pl(mt), BLUEDEEP, 12) + stroke(pl(mt), PAPER, 7, '3 5') + stroke(pl(mt), BLUEDEEP, 2))
+    for t in (95, 30):
+        q = C + RR[0] * np.array([math.cos(math.radians(t)), -math.sin(math.radians(t))])
+        s.append(icon(q[0], q[1], 'stop', 15, BLUEDEEP, PAPER))
+    s.append(on_line(arc(RR[0] + 22, 160, 120), 'METRO', PAPER, 13, '50%', 5, 3))
+    # the towns north of the base at their real bearing (distance schematic)
     c0 = BASE.centroid
     for nm, p in TOWNS.items():
-        a = math.atan2(p.y - c0.y, p.x - c0.x); dist = p.distance(BASE)
-        r = RB + 40 + min(dist, 2300) / 2300 * 300
+        a = math.atan2(p.y - c0.y, p.x - c0.x)
+        if not 0 < a < math.pi:
+            continue
+        r = RR[1] + 30 + min(p.distance(BASE), 2300) / 2300 * 60
         q = C + r * np.array([math.cos(a), -math.sin(a)])
-        s.append('<circle cx="%.1f" cy="%.1f" r="9" fill="%s" stroke="%s" stroke-width="3"/>' % (*q, PAPER, OXBLOOD))
-        s.append(T(q[0], q[1] - 16, nm.upper(), 13, PAPER if DARK else INK, 'middle', 700, 1.6))
-    # the base in the middle, with the owner's picture when given
+        s.append('<circle cx="%.1f" cy="%.1f" r="8" fill="%s" stroke="%s" stroke-width="3"/>' % (*q, PAPER, OXBLOOD))
+        s.append(T(q[0], q[1] - 15, nm.upper(), 13, PAPER if DARK else INK, 'middle', 700, 1.6))
+    # the base: half a disc on the cut line, with the owner's picture
     src = os.environ.get('BASE_IMG')
-    s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (*C, RB + 5, PAPER))
+    s.append('<path d="%s" fill="%s"/>' % (half(RB + 5), PAPER))
     if src:
-        s.append('<clipPath id="bclip"><circle cx="%.1f" cy="%.1f" r="%d"/></clipPath>' % (*C, RB))
+        s.append('<clipPath id="bclip"><path d="%s"/></clipPath>' % half(RB))
         s.append('<image href="%s" x="%.1f" y="%.1f" width="%d" height="%d" preserveAspectRatio="xMidYMid slice" clip-path="url(#bclip)"/>' % (
-            img_uri(Image.open(src).convert('RGB'), 'JPEG'), C[0] - RB, C[1] - RB, 2 * RB, 2 * RB))
-    s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="3.5"/>' % (*C, RB, LT))
-    s.append(on_arc(*C, RB + 12, 'AIR BASE · STAYS', PAPER, 14, True, 3))
+            img_uri(Image.open(src).convert('RGB'), 'JPEG'), C[0] - RB, C[1] - RB, 2 * RB, RB))
+    s.append('<path d="%s" fill="none" stroke="%s" stroke-width="3.5"/>' % (half(RB), LT))
+    s.append('</g>')
+    s.append('<path d="M0,%.1f H%d" stroke="%s" stroke-width="3"/>' % (C[1], W, LT))
+    s.append(T(C[0], C[1] - 12, 'AIR BASE · STAYS', 14, INK, 'middle', 700, 3).replace('<text ', '<text stroke="%s" stroke-width="5" paint-order="stroke" ' % PAPER, 1))
+    # each ring's height, along the cut line on the right
+    for i, (h, fl, use) in enumerate(BANDS):
+        r0 = RR[i - 1] if i else RB; xm = C[0] + (r0 + RR[i]) / 2
+        col = PAPER if (i < 2 or DARK) else OXBLOOD
+        s.append(T(xm, C[1] - 34, h, 13, col, 'middle', 700, .5) + T(xm, C[1] - 17, fl, 11, col, 'middle', 500, 0))
 else:
     # ------------------------------------------------------------------ the ceiling as it really runs (map, north up)
     cx, cy = BASE.centroid.x + 150, BASE.centroid.y - 420
@@ -151,7 +204,7 @@ else:
 # ------------------------------------------------------------------ title and the band key (left)
 s.append(T(64, 70, 'NEW ALTERNATIVE · THE BASE STAYS, BUILDINGS GROW WITH DISTANCE', 14, TX, 'start', 700, 2.4))
 s.append(T(60, 140, 'PLANNING', 64, TX, 'start', 700, -1) + T(60, 204, 'PRINCIPLES', 64, TX, 'start', 700, -1))
-s.append(T(64, 244, 'RINGS · SCHEMATIC' if MODE == 'circle' else 'RINGS · AS THE CEILING REALLY RUNS', 16, LT, 'start', 700, 2.6))
+s.append(T(64, 244, 'RINGS · THE BELT AROUND THE BASE' if MODE == 'circle' else 'RINGS · AS THE CEILING REALLY RUNS', 16, LT, 'start', 700, 2.6))
 ky = 300
 for i, (h, fl, use) in enumerate(BANDS):
     y = ky + i * 92
@@ -181,9 +234,9 @@ def bld(x, w, h, col=CREAM, roof=RED):
 lab_fl = {}
 for x0_, x1_, b in ZONES:
     if b == 0:
-        s.append(tree(x0_ + 40, G, 1.0, 'round', 1) + tree(x0_ + 95, G, 1.1, 'tall', 2) + bench(x0_ + 130, G, .8) +
-                 person(x0_ + 128, G, .8, False, 'sit', CHART, BLUEDEEP, 1, 2, 'long') + person(x0_ + 175, G, .8, True, 'walk', BLUEDEEP, INK, 2, 0))
-        h_, fl = bld(x0_ + 190, 48, ceil_at(x0_ + 238) - 1); s.append(h_); lab_fl[b] = fl
+        s.append(tree(x0_ + 40, G, 1.0, 'round', 1) + tree(x0_ + 95, G, 1.1, 'tall', 2) + bench(x0_ + 112, G, .8) +
+                 person(x0_ + 110, G, .8, False, 'sit', CHART, BLUEDEEP, 1, 2, 'long') + cyclist(x0_ + 168, G, .6, True, RED, CHART, BLUEDEEP, 3, 1))
+        s.append(awning_shop(x0_ + 192, G, 52, int((ceil_at(x0_ + 244) - 2) * M)))
         continue
     xs = np.linspace(x0_ + 18, x1_ - 150, 2)
     for k, x in enumerate(xs):                                 # each block 1 m under the ceiling at its base-side edge
@@ -205,7 +258,7 @@ s.append('<path d="M20,%d H1580" stroke="%s" stroke-width="2"/>' % (G, INK))
 for (x0_, x1_, b) in ZONES:
     xm = (x0_ + x1_) / 2; h_, fl_, use = BANDS[b]
     s.append('<rect x="%.1f" y="%d" width="28" height="4" fill="%s"/>' % (xm - 14, G + 12, FILL[b]))
-    s.append(T(xm, G + 38, h_.upper(), 17, INK, 'middle', 700, 1.6) + T(xm, G + 58, fl_, 13, INK3, 'middle', 500, .2))
+    s.append(T(xm, G + 38, h_.upper(), 17, INK, 'middle', 700, 1.6) + T(xm, G + 58, 'the belt: public · shops · parks' if b == 0 else fl_, 13, INK3, 'middle', 500, .2))
     s.append('<path d="M%.1f,%d V%d" stroke="%s" stroke-width="1" stroke-dasharray="3 4"/>' % (x1_, G + 12, G + 66, INK3))
 s.append(T(1290, G + 38, 'HILL · FENCE', 17, INK, 'middle', 700, 1.6) + T(1480, G + 38, 'AIR BASE', 17, INK, 'middle', 700, 1.6) + T(1480, G + 58, 'stays', 13, INK3, 'middle', 500, .2))
 
