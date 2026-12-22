@@ -119,8 +119,8 @@ s.append(T(S[0] - 130, S[1] - 118, '10 MIN WALK', 14, BLUEDEEP, 'middle', 700, 2
 s.append(T(S[0], S[1] + 88, '5 MIN WALK', 14, BLUEDEEP, 'middle', 700, 2.5))
 
 # the river and its park line
-s.append(stroke(RIVER.d, LIGHTBLUE, 6))
-s.append(on_path(pd(RIVER.off(16, .52, .9)), 'RÍO DÍLAR', LIGHTBLUE, 13, '50%', 4, 2.5))
+s.append(stroke(pd(PARK.off(36, 0, 1)), LIGHTBLUE, 6))              # the river runs with the park (owner, 22 Dec)
+s.append(on_path(pd(PARK.off(52, .10, .30)), 'RÍO DÍLAR', LIGHTBLUE, 13, '50%', 4, 2.5))
 s.append(stroke(PARK.d, KHAKI, LW) + ends(PARK, KHAKI))
 for k, f in enumerate(np.linspace(.04, .96, 16)):               # trees along the park line, seen from the side
     p, _ = PARK.at(f)
@@ -160,9 +160,8 @@ s.append(T(S[0] + 26, S[1] + 34, 'METRO STOP', 14, BLUEPALE if DARK else BLUEDEE
 # the shopping front: a straight line, arrows both ways
 s.append(stroke(FRONT.d, LT, LW) + ends(FRONT, LT, 30))
 s.append(on_path(pd(FRONT.off(22, .3, .9)), 'SHOPPING FRONT · SHOPS ONLY', LT, 16, '50%', 6, 3))
-for k, f in enumerate(np.linspace(.12, .88, 6)):                # little shop awnings standing on the front
-    p, _ = FRONT.at(f)
-    if k % 2 == 0: s.append('<g transform="translate(%.1f %.1f) scale(.42)">%s</g>' % (p[0] - 26, p[1] - LW / 2, awning_shop(0, 0, 62, 72, CREAM, RED)))
+p, _ = FRONT.at(FRONT.nearest((580, 353)))                    # one big shop on the front (owner, 22 Dec)
+s.append('<g transform="translate(%.1f %.1f) scale(1.35)">%s</g>' % (p[0] - 42, p[1] - LW / 2, awning_shop(0, 0, 62, 72, CREAM, RED)))
 for c in ARRIVE:                                                 # Churriana's streets carried into the quarter
     s.append(stroke(c.d, PAPER, 6, 1, 'butt', '12 8'))
     p, u = c.at(1); s.append(head_arrow(p, ang(u), PAPER, 20))
@@ -213,6 +212,13 @@ def z_park(cx, cy):
             tree(cx - 70, g, .7, 'round', 0) + tree(cx + 70, g, .75, 'tall', 1) + tree(cx + 40, g - 2, .55, 'cone', 2) +
             bench(cx - 22, g, .55) + person(cx - 26, g, .55, False, 'sit', RED, BLUEDEEP, 2, 0) + cyclist(cx + 10, g + 20, .48, False, BLUEDEEP, CHART, INK, 0, 2, 'long') +
             person(cx - 62, g + 22, .5, False, 'walk', OXBLOOD, INK, 3, 1) + dog(cx - 38, g + 22, .45))
+# zoom circles, each over the principle it shows (owner, 22 Dec: raise them onto the programme)
+def leader(a, b, col): return '<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>' % (*a, *b, col)
+ZP, ZS, ZF = (120, 440), (680, 395), (236, 515)
+s.append(leader(ZP, PARK.at(.2)[0], LT) + leader(ZS, S, LT) + leader(ZF, FRONT.at(.42)[0], LT))
+s.append(zoom(*ZP, 50, z_park(*ZP), 'PARK LIFE', OLIVE))
+s.append(zoom(*ZS, 50, z_stop(*ZS), 'THE STOP', BLUEDEEP))
+s.append(zoom(*ZF, 50, z_shops(*ZF), 'SHOPS ON THE FRONT', RED))
 # title
 s.append(T(64, 70, 'NEW ALTERNATIVE · THE BASE STAYS, WE TAKE HALF THE LAND', 14, OXBLOOD, 'start', 700, 2.4))
 s.append(T(60, 140, 'PLANNING', 64, OXBLOOD, 'start', 700, -1) + T(60, 204, 'PRINCIPLES', 64, OXBLOOD, 'start', 700, -1))
@@ -247,17 +253,21 @@ s.append(stroller(530, G, .8, False, INK3, top=BLUEDEEP, bottom=KHAKI, skin=4, h
 s.append('<rect x="700" y="%d" width="170" height="6" fill="%s"/>' % (G - 4, INK3))
 s.append(tree(720, G, 1.0, 'tall', 2) + cyclist(785, G - 2, .8, False, BLUEDEEP, CHART, INK, 2, 3, 'long') + person(850, G, .8, True, 'walk', OXBLOOD, BLUEDEEP, 3, 1, 'bun'))
 # metro stop (880–1080)
-s.append('<rect x="880" y="%d" width="210" height="12" fill="%s"/>' % (G - 12, '#A79F90'))
-s.append('<path d="M900,%d V%d M1070,%d V%d M886,%d H1084" stroke="%s" stroke-width="3"/>' % (G - 12, G - 120, G - 12, G - 120, G - 120, INK3))
-s.append('<rect x="886" y="%d" width="198" height="8" fill="%s"/>' % (G - 126, BLUEDEEP))
-s.append(tram(905, G - 2, .64, False, PAPER, BLUEDEEP))
-s.append(person(1078, G - 12, .8, True, 'stand', CHART, INK, 2, 0, phone=True))
+if os.environ.get('TRAM_IMG'):                                  # the owner's own tram-stop picture (22 Dec), cut out; not in the repo
+    import base64
+    _b = base64.b64encode(open(os.environ['TRAM_IMG'], 'rb').read()).decode()
+    s.append('<image href="data:image/png;base64,%s" x="866" y="%d" width="232" height="%d" preserveAspectRatio="xMidYMax meet"/>' % (_b, G - 96, 96))
+else:
+    s.append('<rect x="880" y="%d" width="210" height="12" fill="%s"/>' % (G - 12, '#A79F90'))
+    s.append('<path d="M900,%d V%d M1070,%d V%d M886,%d H1084" stroke="%s" stroke-width="3"/>' % (G - 12, G - 120, G - 12, G - 120, G - 120, INK3))
+    s.append('<rect x="886" y="%d" width="198" height="8" fill="%s"/>' % (G - 126, BLUEDEEP))
+    s.append(tram(905, G - 2, .64, False, PAPER, BLUEDEEP))
+    s.append(person(1078, G - 12, .8, True, 'stand', CHART, INK, 2, 0, phone=True))
 # green hill (1090–1340), path on top
 s.append('<path d="M1090,%d C1140,%d 1180,%d 1220,%d C1260,%d 1300,%d 1345,%d Z" fill="%s"/>' % (G, G - 120, G - 150, G - 150, G - 150, G - 110, G, OLIVE))
 s.append('<path d="M1185,%d h70" stroke="%s" stroke-width="5" stroke-linecap="round"/>' % (G - 148, CHART))
 for x, y, k in ((1130, G - 66, 'round'), (1165, G - 116, 'cone'), (1275, G - 128, 'round'), (1310, G - 70, 'tall'), (1150, G - 92, 'bush')):
     s.append(tree(x, y + 4, .85, k, x % 4))
-s.append(person(1220, G - 150, .7, False, 'run', RED, INK, 1, 0) + person(1250, G - 150, .7, True, 'walk', BLUEDEEP, KHAKI, 4, 2, 'long'))
 # fence and base
 FC = CREAM if DARK else INK                                     # fence: two posts, a mesh panel, a top wire
 s.append(''.join('<path d="M%d,%d V%d" stroke="%s" stroke-width="3"/>' % (x, G, G - 72, FC) for x in (1346, 1374)) +
@@ -272,9 +282,6 @@ for i, r in enumerate((16, 30, 44)):
 s.append('<path d="M1375,%d C1330,%d 1250,%d 1160,%d" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>' % (G - 110, G - 190, G - 230, G - 225, RED))
 s.append(head_arrow((1160, G - 225), 182, LT, 20))
 s.append(T(1172, G - 246, 'noise passes over the homes', 13, LT, 'start', 700, .3))
-s.append(zoom(820, 952, 50, z_park(820, 952), 'PARK LIFE', OLIVE))
-s.append(zoom(950, 952, 50, z_stop(950, 952), 'THE STOP', BLUEDEEP))
-s.append(zoom(1080, 952, 50, z_shops(1080, 952), 'SHOPS ON THE FRONT', RED))
 # labels under the ground
 N_GROUND = len(s)
 for x, lab, sub, col in ((160, 'RIVER PARK', 'Río Dílar', OLIVE), (520, 'HOMES', 'quiet side · heights not set', INK), (785, 'STREET', 'trees · bikes', INK3),
