@@ -226,7 +226,14 @@ def z_shops(cx, cy):
             awning_shop(cx + 33, g, 62, 72, CREAM, BLUEDEEP) + '<rect x="%d" y="%d" width="200" height="60" fill="%s"/>' % (cx - 100, g, '#D8D2C4') +
             person(cx - 50, g + 14, .55, False, 'walk', BLUEDEEP, INK, 0, 1, 'long', bag=RED) + stroller(cx - 10, g + 16, .5, False, INK3, top=CHART, bottom=INK, skin=2, hs='bun', hair=3) +
             person(cx + 60, g + 12, .55, True, 'stand', OXBLOOD, KHAKI, 4, 0, cup=True))
+PARK_B64 = None
+if os.environ.get('PARK_IMG'):                                  # the owner's river-park picture (22 Dec), cut out; not in the repo
+    import base64
+    PARK_B64 = base64.b64encode(open(os.environ['PARK_IMG'], 'rb').read()).decode()
 def z_park(cx, cy):
+    if PARK_B64:
+        return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, PAPER) +
+                '<image href="data:image/png;base64,%s" x="%d" y="%d" width="104" height="99"/>' % (PARK_B64, cx - 54, cy - 52))
     g = cy + 34
     return ('<rect x="%d" y="%d" width="200" height="200" fill="%s"/>' % (cx - 100, cy - 100, KHAKIPALE) + '<rect x="%d" y="%d" width="200" height="80" fill="%s"/>' % (cx - 100, g, GREEN2) +
             stroke('M%d,%d C%d,%d %d,%d %d,%d' % (cx - 100, g + 40, cx - 40, g + 30, cx + 20, g + 56, cx + 100, g + 44), LIGHTBLUE, 14) +
