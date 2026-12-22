@@ -19,27 +19,68 @@ on = lambda q: tr_.interpolate(tr_.project(q.intersection(tr_.buffer(3)).centroi
 ST = [on(B.LK[3][2]), on(B.LK[0][2]), on(B.LK[5][2])]; d_ = sorted([NEW.project(p) for p in ST] + [0, NEW.length]); print('between stops', [round(b - a) for a, b in zip(d_, d_[1:])], 'San Cayetano', round(SC_.distance(ST[0])))
 
 # ================================================================ the plan
+# public places on whole blocks (owner, 23 Dec: homes white, add hospitals and services). Each spot has a reason: hospital at the west station,
+# health centres at the two daily places (today's ones are in Churriana and Armilla, north and east), fire station on the Armilla road.
+HOMEW, GRD, GOLD, GOLDL = '#FFFFFF', '#E3DDD3', '#CFA548', '#F0DFB4'
+used = set(); PL = []; OBI = [min(polys(B.OLDB), key=lambda q: q.centroid.distance(Point(c))).centroid for c in ((443846, 4110485), (443810, 4110294), (443961, 4110458))]
+free = lambda q: all(q.centroid.distance(z.centroid) > 125 for _, z in PL) and all(q.centroid.distance(z) > 125 for z in OBI + [B.C24, B.C12, B.C34])
+def place(kind, c, n=1, amin=3600):
+    z = sorted([i for i, r in enumerate(B.R) if r[1] in (2, 3, 4) and i not in used and r[0].area > amin and free(r[0])], key=lambda i: B.R[i][0].centroid.distance(Point(c)))[:1]
+    while len(z) < n: z.append(min((i for i, r in enumerate(B.R) if r[1] in (2, 3, 4) and i not in used and i not in z and r[0].area > 1500 and r[0].distance(B.R[z[0]][0]) < 16), key=lambda i: B.R[i][0].centroid.distance(B.R[z[0]][0].centroid)))
+    used.update(z); lot = unary_union([B.R[i][0].buffer(6.5, join_style=2) for i in z]).buffer(-6.5, join_style=2); PL.append((kind, lot))
+for q in B.PUB: PL.append(('school', q))
+place('hospital', (442040, 4110385), 3); place('health', (443660, 4109330)); place('health', (442520, 4110290)); place('health', (443730, 4110050))
+for c in ((441990, 4109960), (443860, 4109640), (443230, 4108860), (443790, 4110620)): place('school', c, 1, 4200)
+for c in ((442860, 4109800), (443780, 4108960), (442330, 4110480)): place('nursery', c)
+place('sport', (443010, 4109200), 2); place('elderly', (442440, 4110130)); place('community', (443790, 4109130)); place('community', (442790, 4110060)); place('fire', (443960, 4110640))
+for i in used: B.R[i][1] = 9
+OB = lambda x, y: min(polys(B.OLDB), key=lambda q: q.centroid.distance(Point(x, y)))
+ICON = [(k_, lot.centroid) for k_, lot in PL]
+ICON += [('museum', OB(443846, 4110485).centroid), ('library', OB(443810, 4110294).centroid), ('town', OB(443961, 4110458).centroid), ('market', Point(B.SQ[0].centroid))]
+near = sorted((round(a[1].distance(b[1])), a[0], b[0]) for i, a in enumerate(ICON) for b in ICON[:i])[:3]; print('closest icons', near)
+_pp = B.PP; hm = [r for r in B.R if r[1] in (2, 3, 4, 5, 6)]
+def reach(kinds, extra=()):
+    src = unary_union([l.buffer(14) for k_, l in PL if k_ in kinds]); w = B.wk(src); d = np.array([min([w[i] for i in B.tp.query_ball_point((r[0].centroid.x, r[0].centroid.y), 95)] or [9e9]) for r in hm]); a = np.array([r[0].area for r in hm]); return round(100 * a[d <= 800].sum() / a.sum())
+print('homes within 10 min walk: health %s %%, school %s %%, nursery or school %s %%' % (reach(('health', 'hospital')), reach(('school',)), reach(('school', 'nursery'))))
+assert near[0][0] > 95, near
 G5 = unary_union([B.PARK0.intersection(box(441000, 4107800, 444600, 4111000))] + [v.buffer(36) for v in B.VAL] + [B.CH.buffer(26)])
 def blocks(q, f_):
     if q.area < 2300: return q, Polygon()
     return ring_block(q, {6: 13, 5: 13, 4: 13, 3: 12, 2: 11}[f_])
 RB = {k_: [blocks(r[0], k_) for r in B.R if r[1] == k_] for k_ in (6, 5, 4, 3, 2)}
-BU = {k_: U([a for a, _ in v]) for k_, v in RB.items()}; YD = U([b for v in RB.values() for _, b in v if not b.is_empty]); PUBS = U(B.PUB)
+BU = {k_: U([a for a, _ in v]) for k_, v in RB.items()}; YD = U([b for v in RB.values() for _, b in v if not b.is_empty]); PUBS = U([q for _, q in PL])
 s = [rect(0, 0, W, H, GROUND), '<image href="data:image/jpeg;base64,%s" x="0" y="0" width="%d" height="%d"/>' % (raster(), MW, BAND_Y)]
 s.append('<defs><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stop-color="%s"/><stop offset="1" stop-color="%s" stop-opacity="0"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="%s" stop-opacity="0"/><stop offset="1" stop-color="%s"/></linearGradient></defs>' % ((GROUND,) * 4))
 s.append(pen.line(K.DIL, GROUND, 40) + pen.line(K.DIL, LIGHTBLUE, 24) + rect(0, 0, MW, 300, 'url(#gt)') + rect(MW - 130, 0, 132, BAND_Y, 'url(#gr)'))
-s.append(F(B.BASE, '#FFFFFF') + F(G5, LAWNC) + F(B.OPENL, FLD) + plan_trees(B.PARK0.intersection(B.BXG).difference(K.RIV.buffer(20)), 40, 4))
+s.append(F(B.BASE, GRD) + F(G5, LAWNC) + F(B.OPENL, FLD) + plan_trees(B.PARK0.intersection(B.BXG).difference(K.RIV.buffer(20)), 40, 4))
 s.append(pen.line(K.RIV, PAPER, 38) + pen.line(K.RIV, LIGHTBLUE, 25))
 s += [pen.line(v, LIGHTBLUE, 11) for v in B.VAL] + [pen.line(B.CH, LIGHTBLUE, 17)]
 for l, step, o_ in [(B.CH, 30, 17)] + [(v, 32, 23) for v in B.VAL]:
     for i, d in enumerate(np.arange(14, l.length, step)):
         a, b = np.array(l.interpolate(d).coords[0]), np.array(l.interpolate(min(d + 5, l.length)).coords[0]); u = (b - a) / (np.linalg.norm(b - a) + 1e-9); x, y = pt(a + np.array([-u[1], u[0]]) * o_ * (-1) ** i); s.append('<circle cx="%.1f" cy="%.1f" r="4.6" fill="%s"/>' % (x, y, TREEC))
-s.append(F(YD, '#C5CA98') + F(BU[2], C2) + F(BU[3], C3) + F(BU[4], C4) + F(PUBS, SCH) + F(B.OLDB, OLDC) + shadow(BU[5], 7) + F(BU[5], DK5) + shadow(BU[6], 7) + F(BU[6], SHOPC))
+HB_ = unary_union([BU[2], BU[3], BU[4]]); PB_ = U([blocks(q, 6)[0] if q.area > 2300 else q.buffer(-5) for _, q in PL])
+s.append(F(YD, '#DADFBE') + F(translate(HB_, 4, -4), INK, .16) + F(HB_, HOMEW) + F(PUBS, GOLDL) + shadow(PB_, 6) + F(PB_, GOLD) + shadow(B.OLDB, 5) + F(B.OLDB, GOLD) + shadow(BU[5], 7) + F(BU[5], DK5) + shadow(BU[6], 7) + F(BU[6], SHOPC))
 s += [pen.line(z, GROUND, 34) + pen.line(z, '#E3A58E', 16) for *_, q, k_ in B.LK if k_ == 'c' for z in lin(q.difference(B.BASE.union(B.PARK0)))]
 s += [line([pt(c) for c in q.coords], '#E3A58E', 5) for *_, q, k_ in B.LK if k_ == 'c'] + [line([pt(c) for c in q.coords], RED, 2.6, '9 7', 'butt') for *_, q, k_ in B.LK if k_ == 'w']
 s += [F(q, PAPER) + pen.line(LineString(q.exterior.coords), RED, 10) for q in B.SQ]
+def icon(k_, x, y, R_=16):
+    f = R_ / 17; w_ = PAPER; P_ = lambda pts: poly([(x + a * f, y + b * f) for a, b in pts], w_); Q = lambda a, b, c, d, col=w_: rect(x + a * f, y + b * f, c * f, d * f, col); D = lambda a, b, r_, col=w_: '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>' % (x + a * f, y + b * f, r_ * f, col); Ln = lambda pts, w=2.2: line([(x + a * f, y + b * f) for a, b in pts], w_, w * f)
+    bg = {'hospital': RED, 'health': RED}.get(k_, DK5); o = ['<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" stroke="%s" stroke-width="%.1f"/>' % (x, y, R_, bg, PAPER, 2.6 * f)]
+    o.append({'hospital': lambda: Q(-8, -9, 4, 18) + Q(4, -9, 4, 18) + Q(-5, -2, 10, 4), 'health': lambda: Q(-2.8, -9, 5.6, 18) + Q(-9, -2.8, 18, 5.6),
+              'school': lambda: P_([(0, -8), (12, -2.5), (0, 3), (-12, -2.5)]) + P_([(-6.5, 1.5), (0, 4.7), (6.5, 1.5), (6.5, 6), (0, 8.6), (-6.5, 6)]) + Ln([(10, -2), (10, 5)], 1.6),
+              'nursery': lambda: Q(-9, 0, 8, 8) + Q(1, 0, 8, 8) + Q(-4, -9.5, 8, 8), 'sport': lambda: Q(-6, -1.4, 12, 2.8) + Q(-8.6, -6, 3.2, 12) + Q(5.4, -6, 3.2, 12) + Q(-11.4, -3.4, 2, 6.8) + Q(9.4, -3.4, 2, 6.8),
+              'elderly': lambda: D(-2, -8, 3) + P_([(-5.5, -4), (.5, -4), (2, 2), (1, 9.5), (-1.5, 9.5), (-1.8, 4), (-4, 9.5), (-6.6, 9.5), (-4.6, 2)]) + Ln([(1, -2), (6, 1)], 2) + Ln([(6.4, .6), (6.4, 9.4)], 1.7),
+              'community': lambda: ''.join(D(a, b, q) for a, b, q in ((-7, -4, 2.7), (7, -4, 2.7), (0, -6.5, 3.4))) + P_([(-11, 7), (-10, -.4), (-4.4, -.4), (-5, 7)]) + P_([(11, 7), (10, -.4), (4.4, -.4), (5, 7)]) + P_([(-3.8, 8.5), (-3.8, -2), (3.8, -2), (3.8, 8.5)]),
+              'fire': lambda: '<path d="M%.1f,%.1f c%.1f,%.1f %.1f,%.1f %.1f,%.1f c%.1f,%.1f %.1f,%.1f %.1f,%.1f c%.1f,%.1f %.1f,%.1f %.1f,%.1f c%.1f,%.1f %.1f,%.1f %.1f,%.1f Z" fill="%s"/>' % (x + 1 * f, y - 11 * f, 1 * f, 6 * f, 7 * f, 7 * f, 7 * f, 13 * f, 0, 5 * f, -3.5 * f, 8 * f, -8 * f, 8 * f, -4.6 * f, 0, -8 * f, -3 * f, -8 * f, -7.6 * f, 0, -5 * f, 7 * f, -6 * f, 9 * f, -13.4 * f, w_),
+              'museum': lambda: P_([(0, -10), (10, -4.5), (-10, -4.5)]) + ''.join(Q(a, -3, 2.6, 8.5) for a in (-8, -3.6, 1, 5.4)) + Q(-10, 6.4, 20, 2.6),
+              'library': lambda: P_([(-10, -6.5), (-1, -4), (-1, 8), (-10, 5.5)]) + P_([(10, -6.5), (1, -4), (1, 8), (10, 5.5)]),
+              'town': lambda: Q(-9.5, -1.5, 19, 10) + Q(-3, -7, 6, 6) + Ln([(0, -7), (0, -12)], 1.5) + P_([(0, -12.4), (6, -10.6), (0, -8.8)]) + ''.join(Q(a, 1, 2.4, 3.4, bg) for a in (-7.2, -1.2, 4.8)),
+              'market': lambda: P_([(-9, -8), (9, -8), (11, -1.5), (-11, -1.5)]) + Q(-8.6, 0, 2, 8.5) + Q(6.6, 0, 2, 8.5) + Q(-8.6, 3, 17, 5.5)}[k_]()); return ''.join(o)
+NAMES = {'hospital': 'Hospital', 'health': 'Health centre', 'school': 'School', 'nursery': 'Nursery', 'elderly': 'Elderly centre', 'community': 'Community centre', 'sport': 'Sports centre', 'fire': 'Fire station', 'museum': 'Museum', 'library': 'Library', 'town': 'Town hall', 'market': 'Market'}
 s.append(line([pt(c) for c in B.BASE.exterior.coords], INK3, 2, '9 7', 'butt') + rail(K.L1) + rail(NEW, new=True))
 s += [stop((q.x, q.y)) for q in K.STOPS] + [stop(K.ARM)] + [stop((q.x, q.y), 13) for q in ST]
+s += [icon(k_, *pt((q.x, q.y))) for k_, q in ICON]
+s.append('<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>' + rect(-40, 1085, 570, 330, GROUND, 'opacity=".95" filter="url(#soft)"') + T(60, 1122, 'PUBLIC PLACES', 19, OXBLOOD, 'start', 700, 3) + ''.join(icon(k_, 78 + (i // 6) * 228, 1160 + (i % 6) * 43, 16) + T(106 + (i // 6) * 228, 1166 + (i % 6) * 43, n, 18, INK, 'start', 500, 0) for i, (k_, n) in enumerate(NAMES.items())))
 s.append(on_line([pt(c) for c in K.S((441900, 4109600), (442250, 4109330), (442560, 4108960), (442950, 4108640)).coords], 'RIVER PARK', OLIVE, 21, 8, 5, '46%', (GROUND, 6)))
 for n, c in (('CHURRIANA', (442650, 4111560)), ('ARMILLA', (444250, 4111330)), ('LAS GABIAS', (440920, 4109990))): s.append(T(*pt(c), n, 19, OXBLOOD, 'middle', 700, 3, (GROUND, 7)))
 for n, c, an in (('SAN CAYETANO', (443745, 4110930), 'start'), ('LOS CHOPOS', (441120, 4110590), 'end')): s.append(T(*pt(c), n, 14, MET, an, 700, 1.4, (GROUND, 6)))
@@ -51,8 +92,8 @@ for i, (t_, new_) in enumerate((('Metro, south extension', False), ('New metro f
 def mark(p, u, L_, t, both=True):                                                  # where a section is cut
     p, u = np.array(p, float), np.array(u, float) / np.linalg.norm(u); a, b = pt(p - u * L_), pt(p + u * L_); r = 15
     return line([a, b], INK, 3) + ''.join('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (*q, r, INK) + T(q[0], q[1] + 7, t, 19, PAPER, 'middle', 700, 0) for q in ((a, b) if both else (b,)))
-e0 = B.EDGE.interpolate(1000); e1 = B.EDGE.interpolate(1010); nv = (e1.y - e0.y, -(e1.x - e0.x)); m0 = (e0.x + nv[0] * 2, e0.y + nv[1] * 2)
-s.append(mark(m0, nv, 170, '1') + mark(B.M4.interpolate(.72, normalized=True).coords[0], (1, -.05), 125, 'A', False) + mark((442950, 4109760), (1, 0), 95, 'B', False) + mark(B.LK[5][2].interpolate(620).coords[0], (.55, .83), 95, 'C', False))
+e0 = B.EDGE.interpolate(1270); e1 = B.EDGE.interpolate(1280); nv = (e1.y - e0.y, -(e1.x - e0.x)); m0 = (e0.x + nv[0] * 2, e0.y + nv[1] * 2)
+s.append(mark(m0, nv, 150, '1') + mark(B.M4.interpolate(.72, normalized=True).coords[0], (1, -.05), 125, 'A', False) + mark((443340, 4109700), (1, 0), 95, 'B', False) + mark(B.LK[5][2].interpolate(620).coords[0], (.55, .83), 95, 'C', False))
 
 # ================================================================ layers
 LX = 1418; s.append(T(LX, 84, 'LAYERS', 27, OXBLOOD, 'start', 700, 6))
@@ -64,13 +105,13 @@ BS = B.BASE; clip = lambda g_: g_.intersection(BS.buffer(60))
 LAY = [('METRO', 'three new stations', MET, lambda o: o.line(NEW, MET, 34, '60 26') + ''.join('<circle cx="%.1f" cy="%.1f" r="6" fill="%s" stroke="%s" stroke-width="3.5"/>' % (*o.p((q.x, q.y)), PAPER, MET) for q in ST)),
        ('SHOPPING FRONT', '4 floors, shops below', SHOPC, lambda o: o.fill(BU[6], SHOPC)),
        ('MAIN STREET', '5 floors, shops below', DK5, lambda o: o.fill(BU[5], DK5)),
-       ('HOMES', '4, 3 and 2 floors', None, lambda o: o.fill(BU[2], '#EBCDBB') + o.fill(BU[3], C3) + o.fill(BU[4], C4)),
+       ('HOMES', '4, 3 and 2 floors', None, lambda o: o.fill(BU[2], '#D9D3CA') + o.fill(BU[3], '#B5ADA3') + o.fill(BU[4], '#8A8178')),
        ('GREEN AND WATER', 'river park, valleys, channel', LAWNC, lambda o: o.fill(clip(G5), '#A9B277') + o.fill(B.OPENL, FLD) + ''.join(o.line(v, MET, 12) for v in B.VAL + [B.CH, clip(K.RIV)])),
-       ('PUBLIC', 'old base, schools, squares', OLDC, lambda o: o.fill(B.OLDB, '#5F8699') + o.fill(PUBS, SCH) + o.fill(U(B.SQ), RED))]
+       ('PUBLIC PLACES', 'health, schools, culture', GOLD, lambda o: o.fill(B.OLDB, GOLD) + o.fill(PUBS, GOLD) + o.fill(U(B.SQ), RED))]
 for i, (n, sub, c, f) in enumerate(LAY):
     y = 116 + i * 232; o = Ob(LX + 4, y); s.append(o.fill(translate(BS, 20, -50), INK, .13) + o.fill(BS, '#FFFFFF') + f(o) + o.fill(BS, 'none', 1, OXBLOOD, 12))
     if i: s.append(line([(LX + 380, y - 20), (LX + 640, y - 20)], '#CFC8BE', 1.6, '2 7'))
-    x = LX + 392; s.append((rect(x, y + 52, 30, 30, c) if c else ''.join(rect(x + j * 10, y + 52, 10, 30, q) for j, q in enumerate((C4, C3, C2)))) + T(x + 44, y + 75, n, 20, INK, 'start', 700, 1.4) + T(x + 44, y + 100, sub, 17, INK3, 'start', 500, 0))
+    x = LX + 392; s.append((rect(x, y + 52, 30, 30, c) if c else ''.join(rect(x + j * 10, y + 52, 10, 30, q) for j, q in enumerate(('#8A8178', '#B5ADA3', '#D9D3CA')))) + T(x + 44, y + 75, n, 20, INK, 'start', 700, 1.4) + T(x + 44, y + 100, sub, 17, INK3, 'start', 500, 0))
 
 # ================================================================ the front, seen from above
 RX = 2130; s.append(rect(RX - 40, 0, W - RX + 40, H, PAPER) + rect(0, BAND_Y, W, H - BAND_Y, PAPER) + T(RX, 84, 'THE SHOPPING FRONT', 27, OXBLOOD, 'start', 700, 6))
@@ -123,7 +164,7 @@ s.append(person(g(.9), GA, pp, top=RED, hs='long', dress=True) + person(g(1.9), 
 s.append(line([(RX, GA), (RX + 830, GA)], INK, 3, cap='butt') + strip_(xa, GA + 6, M, [(4, 'walk'), (2.5, 'green'), (3.5, 'road'), (3.5, 'road'), (2.5, 'green'), (4, 'walk')], 19) + dim(xa, xa + 20 * M, GA + 62, '20.0 m') + letter(RX + 290, GA + 102, 'A') + T(RX + 430, GA + 102, 'MAIN STREET', 20, INK, 'middle', 700, 1.6))
 GB = 1398; bw = (398 - 12 * M) / 2
 for j, (nm, x) in enumerate((('HOMES STREET', RX), ('WALK AND BIKE', RX + 432))):
-    xa = x + bw; g = lambda m: xa + m * M; s.append(cutc(x, bw, 6.6 * M, False, C3, GB, False) + cutc(xa + 12 * M, bw, 6.6 * M, True, C3, GB, False))
+    xa = x + bw; g = lambda m: xa + m * M; s.append(cutc(x, bw, 6.6 * M, False, '#B5ADA3', GB, False) + cutc(xa + 12 * M, bw, 6.6 * M, True, '#B5ADA3', GB, False))
     if j == 0: s.append(vtree(g(2.1), GB, 6 * M, 2) + vtree(g(9.9), GB, 6 * M, 0) + car_f(g(4.5), GB, M, BLUEDEEP) + car_f(g(7.5), GB, M, CHART) + person(g(.8), GB, pp, top=BLUEDEEP, skin=1) + person(g(11.2), GB, pp, top=RED, hs='long', skin=3, flip=True) + dog(g(10.5), GB, pp * 1.1, True))
     else: s.append(vtree(g(2.7), GB, 6 * M, 1) + vtree(g(9.3), GB, 6 * M, 2) + cyclist(g(5.1), GB, pp) + child(g(7.2), GB, pp, top=RED, skin=2) + person(g(7.9), GB, pp, top=CHART, hs='long', dress=True, skin=2) + person(g(.9), GB, pp, top=OXBLOOD, cup=True) + person(g(11), GB, pp, top=BLUEDEEP, skin=4, flip=True))
     s.append(line([(x, GB), (x + 398, GB)], INK, 3, cap='butt') + strip_(xa, GB + 6, M, [(3, 'walk'), (3, 'road'), (3, 'road'), (3, 'walk')] if j == 0 else [(3, 'walk'), (6, 'green'), (3, 'walk')], 19) + dim(xa, xa + 12 * M, GB + 62, '12.0 m') + letter(x + 92, GB + 102, 'BC'[j]) + T(x + 214, GB + 102, nm, 20, INK, 'middle', 700, 1.6))
