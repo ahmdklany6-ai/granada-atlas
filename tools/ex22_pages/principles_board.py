@@ -284,13 +284,11 @@ s.append(zoom(*ZF, 50, z_shops(*ZF), 'SHOPS ON THE FRONT', RED))
 # title
 s.append(T(64, 70, 'NEW ALTERNATIVE · THE BASE STAYS, WE TAKE HALF THE LAND', 14, OXBLOOD, 'start', 700, 2.4))
 s.append(T(60, 140, 'PLANNING', 64, OXBLOOD, 'start', 700, -1) + T(60, 204, 'PRINCIPLES', 64, OXBLOOD, 'start', 700, -1))
-s.append(T(64, 240, 'The principles over each other — schematic, not to scale.', 15, OXBLOOD, 'start', 400, .3))
 
 # =========================================================== the section (bottom, 860–1300)
 Y0, G = 860, 1215                                                 # band top, ground line
 s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (Y0, W, H - Y0, OXBLOOD if DARK else PAPER))
 s.append(T(60, Y0 + 40, 'SECTION · FROM THE RIVER TO THE AIR BASE', 15, OXBLOOD, 'start', 700, 2.4))
-s.append(T(60, Y0 + 60, 'Schematic: no heights are set yet — homes, hill and fence are drawn to explain the order, not their size.', 13, INK3, 'start', 400, .3))
 s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (G, W, H - G, '#C9BFA9'))
 _sec0 = len(s)                                                  # our drawn section starts here
 # river and park (0–330)
@@ -358,7 +356,7 @@ LABS = ((160, 'RIVER PARK', 'Río Dílar', OLIVE), (520, 'HOMES', 'quiet side ·
         (985, 'METRO STOP', 'line 1', BLUEDEEP), (1220, 'GREEN HILL', 'height to be set', OLIVE), (1362, 'FENCE', '', INK), (1500, 'AIR BASE', 'stays', OXBLOOD))
 if SEC_B64:                                                     # under each of the owner's pictures
     LABS = tuple(zip(SEC_X, ('RIVER PARK', 'HOMES', 'STREET', 'METRO STOP', 'METRO', 'GREEN HILL', 'FENCE', 'AIR BASE'),
-                     ('Río Dílar', 'quiet side · heights not set', 'trees · bikes', 'line 1', 'line 1', 'height to be set', 'base edge', 'stays'),
+                     ('Río Dílar', 'quiet side', 'trees · bikes', 'line 1', 'line 1', '', 'base edge', 'stays'),
                      (OLIVE, BURG, INK3, BLUEDEEP, BLUEDEEP, OLIVE, INK, RED)))
     s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (G, W, H - G, PAPER))          # a clean, light label band
     s.append('<path d="M20,%d H1580" stroke="%s" stroke-width="2"/>' % (G, INK))                     # one shared ground line
@@ -372,7 +370,7 @@ for x, lab, sub, col in LABS:
         continue
     s.append(T(x, G + 34, lab, 14, col, 'middle', 700, 2.2))
     if sub: s.append(T(x, G + 52, sub, 12, INK3, 'middle', 400, .3))
-s.append(T(1540, (Y0 + 40) if SEC_B64 else (H - 14), ('Section pictures supplied by the owner; diagram figures our own. Planning hypothesis — not a design.' if SEC_B64 else 'Figures and drawings: our own, in a flat style. Planning hypothesis — not a design.'), 11, (REDTINT if DARK and SEC_B64 else INK3), 'end', 400, .3))
+# no credit / disclaimer lines on the board (owner, 22 Dec: no filler text)
 
 if DARK:                                                        # texts on the dark reds: light versions of the same hues
     TXT = {OLIVE: KHAKIPALE, BLUEDEEP: BLUEPALE, INK3: REDTINT, '#6F6430': KHAKIPALE, OXBLOOD: PAPER, INK: PAPER, RED: CREAM}
