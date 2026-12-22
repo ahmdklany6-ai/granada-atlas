@@ -66,8 +66,10 @@ def head_arrow(p, a, col, s=46):
     return '<path d="M%s Z" fill="%s"/>' % (' L'.join('%.1f,%.1f' % tuple(x) for x in q), col)
 def rail(d, col, w):
     return stroke(d, col, w) + stroke(d, PAPER, w * .62, 1, 'butt', '3 %.1f' % (w * .42)) + stroke(d, col, w * .16, 1, 'butt')
-def stand_on(c, f, fn, *a, lift=0, **k):              # a figure whose feet sit exactly on a ribbon's centre line
-    p, _ = c.at(f); return fn(p[0], p[1] + lift, *a, **k)
+def stand_on(c, f, fn, *a, lift=0, **k):              # a figure whose feet sit on a ribbon's centre line, turned with the line
+    p, t = c.at(f)                                      # (owner, 22 Dec: "people walking on each line, true to the line")
+    r = ang(t); r = r - 180 if r > 90 else r + 180 if r < -90 else r
+    return '<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (p[0], p[1], r, fn(0, lift, *a, **k))
 
 LT = CREAM if DARK else RED                                    # what is red on the light version
 s = ['<rect width="%d" height="%d" fill="%s"/>' % (W, H, BG)]
@@ -194,11 +196,11 @@ F.append(stand_on(WALK, .22, person, .5, False, 'walk', BLUEDEEP, KHAKI, 2, 0, '
 F.append(stand_on(WALK, .34, stroller, .5, False, KHAKI, top=RED, bottom=INK, skin=1, hair=2, hs='long'))
 F.append(stand_on(WALK, .74, cyclist, .5, False, BLUEDEEP, RED, INK, 2, 1, 'cap', backpack=OLIVE))
 F.append(stand_on(FRONT, .32, person, .48, False, 'walk', CHART, INK, 1, 1, 'long', bag=OXBLOOD, lift=-LW / 2))
-F.append(stand_on(FRONT, .66, person, .48, True, 'stand', BLUEDEEP, KHAKI, 3, 0, 'short', cup=True, lift=-LW / 2))
+F.append(stand_on(FRONT, .735, person, .48, True, 'walk', BLUEDEEP, KHAKI, 3, 0, 'short', cup=True, lift=-LW / 2))
 F.append(person(S[0] - 40, S[1] - 8, .5, False, 'stand', RED, INK, 2, 1, 'long', phone=True) + child(S[0] - 24, S[1] - 6, .5, False, top=CHART, bottom=BLUEDEEP, skin=2))
 F.append(stand_on(HILL, .44, person, .48, False, 'run', RED, INK, 0, 0, lift=-LW / 2))
 F.append(stand_on(PARK, .52, person, .5, False, 'walk', CHART, OLIVE, 3, 4, 'long', lift=-LW / 2))
-p, _ = PARK.at(.52); F.append(dog(p[0] + 24, p[1] - LW / 2, .5))
+F.append(stand_on(PARK, .535, dog, .5, lift=-LW / 2))
 F.append(stand_on(PARK, .2, cyclist, .45, False, OLIVE, PAPER, INK, 1, 3, 'long', lift=-LW / 2))
 s.append(''.join(F))
 
