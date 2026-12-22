@@ -143,11 +143,28 @@ if MODE == 'circle':
     s.append('</g>')
     s.append('<path d="M0,%.1f H%d" stroke="%s" stroke-width="3"/>' % (C[1], W, LT))
     s.append(T(C[0], C[1] - 12, 'AIR BASE · STAYS', 14, INK, 'middle', 700, 3).replace('<text ', '<text stroke="%s" stroke-width="5" paint-order="stroke" ' % PAPER, 1))
-    # each ring's height, along the cut line on the right
-    for i, (h, fl, use) in enumerate(BANDS):
+    # the buildings growing outward on the cut line, right of the base (owner, 22 Dec: "add this back"); floors ≈ schematic
+    g0 = C[1]
+    def block(x, w, fl, col=CREAM, roof=RED):
+        h = fl * 4.4; out = ['<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (x, g0 - h, w, h, col),
+                             '<rect x="%.1f" y="%.1f" width="%.1f" height="3" fill="%s"/>' % (x - 1, g0 - h - 3, w + 2, roof)]
+        for k in range(fl):
+            for j in range(max(1, int((w - 2) // 8))):
+                out.append('<rect x="%.1f" y="%.1f" width="3.6" height="2.4" fill="%s"/>' % (x + 3 + j * 8, g0 - h + 3 + k * 4.4, LIGHTBLUE))
+        return ''.join(out), g0 - h - 3
+    tops = []
+    x0b = C[0] + RB
+    s.append(tree(x0b + 18, g0, .5, 'round', 1) + awning_shop(x0b + 34, g0, 30, 18) + tree(x0b + 80, g0, .45, 'tall', 2))
+    tops.append(g0 - 40)
+    for i, fls in enumerate(((5, 7), (11, 14), (18, 22)), 1):
+        r0, r1 = RR[i - 1], RR[i]; xa = C[0] + r0 + 10; span = r1 - r0 - 20; bw = span / 2 - 4
+        h1, t1 = block(xa, bw, fls[0] if isinstance(fls, tuple) else fls)
+        h2, t2 = block(xa + bw + 8, bw, fls[1] if isinstance(fls, tuple) else fls, CREAM, OXBLOOD)
+        s.append(h1 + h2); tops.append(min(t1, t2))
+    for i, (h, fl, use) in enumerate(BANDS):                    # each ring's height above its buildings
         r0 = RR[i - 1] if i else RB; xm = C[0] + (r0 + RR[i]) / 2
         col = PAPER if (i < 2 or DARK) else OXBLOOD
-        s.append(T(xm, C[1] - 34, h, 13, col, 'middle', 700, .5) + T(xm, C[1] - 17, fl, 11, col, 'middle', 500, 0))
+        s.append(T(xm, tops[i] - 24, h, 13, col, 'middle', 700, .5) + T(xm, tops[i] - 8, fl, 11, col, 'middle', 500, 0))
 else:
     # ------------------------------------------------------------------ the ceiling as it really runs (map, north up)
     cx, cy = BASE.centroid.x + 150, BASE.centroid.y - 420
