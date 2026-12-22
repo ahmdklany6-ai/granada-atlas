@@ -116,10 +116,6 @@ if MODE == 'circle':
     for t in (140, 40):
         q = C + RBK * np.array([math.cos(math.radians(t)), -math.sin(math.radians(t))])
         s.append('<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (q[0], q[1], 90 - t, cyclist(0, -3, .42, False, RED, CHART, BLUEDEEP, t % 5, 1)))
-    # the run & bike path along the river park, as the owner drew it (olive line), down to the bike ring and the belt
-    RUN = [(474, 202), (475, 215), (475, 228), (475, 240), (482, 252), (493, 262), (504, 274), (514, 283), (526, 290), (538, 297), (550, 303), (563, 309), (575, 318), (588, 325), (600, 331), (612, 339), (623, 349), (633, 359), (643, 370), (649, 382), (653, 395), (657, 407), (661, 419), (664, 432), (664, 445), (660, 460), (659, 472), (659, 484), (659, 497), (659, 509), (659, 522), (659, 539), (662, 556), (666, 570), (667, 584), (670, 596), (672, 609), (676, 623), (681, 641), (686, 658), (689, 674), (690, 688), (693, 700), (697, 714), (703, 726), (710, 739), (717, 752), (726, 762), (734, 773), (743, 787), (754, 800), (765, 813), (774, 825), (780, 836), (782, 846)]   # traced on the owner's sheet (sheet px / 2)
-    s.append(stroke(pl(RUN), INK, 7) + stroke(pl(RUN), CHART, 2.4, '8 7'))
-    s.append(on_line(RUN[len(RUN) // 2 - 6:len(RUN) // 2 + 6], 'RUN & BIKE PATH', PAPER if DARK else OXBLOOD, 12, '50%', -9, 2))
     # the metro: over the base and down its right side, on the belt's outer edge
     mt = arc(RR[0], 172, 0, 140)
     s.append(stroke(pl(mt), BLUEDEEP, 12) + stroke(pl(mt), PAPER, 7, '3 5') + stroke(pl(mt), BLUEDEEP, 2))
