@@ -132,6 +132,10 @@ s.append(on_path(pd(PARK.off(22, .06, .3)), 'PARK · ALONG THE RIVER', KHAKIPALE
 s.append(stroke(HILL.d, OLIVE if not DARK else '#3E3415', LW + 2) + ends(HILL, OLIVE if not DARK else '#3E3415', 32))
 for k, f in enumerate(np.linspace(.3, .92, 6)):
     p, _ = HILL.at(f); s.append(tree(p[0], p[1] - LW / 2, 1.0 + .15 * (k % 2), ('round', 'tall')[k % 2], k))
+FEN = HILL.off(24, .02, .98)                                     # the base fence: a thin line along the hill, on the base side (owner, 22 Dec)
+FCL = CREAM if DARK else INK
+s.append(stroke(pd(FEN), FCL, 2.2) + ''.join('<circle cx="%.1f" cy="%.1f" r="3" fill="%s"/>' % (*q, FCL) for q in FEN[::28]))
+FENCE_LAB = on_path(pd(HILL.off(40, .70, .80)), 'FENCE', FCL, 11, '50%', 4, 3)   # drawn after the base
 s.append(on_path(pd(HILL.off(-74, .5, .98)), 'HILL', KHAKIPALE if DARK else OLIVE, 20, '50%', 0, 6))
 
 # the air base and its runway, a plane coming in to land
@@ -146,6 +150,7 @@ for q, a in (((1330, 470), -128), ((1236, 676), -150)):        # noise from the 
         q[0] + r * .2, q[1] - r, r * .7, r, 2 * r, LT, 1 - i * .25) for i, r in enumerate((10, 20, 30))) + '</g>')
 s.append(T(1530, 430, 'NOISE FROM', 13, LT, 'middle', 700, 2.5) + T(1530, 447, 'THE AIR BASE', 13, LT, 'middle', 700, 2.5) + T(1530, 464, 'stopped by the hill', 12, LT, 'middle', 600, .3))
 
+s.append(FENCE_LAB)
 # two metro lines, the tram drawn on line 1, the stop where the walking path crosses
 for c, lab, off in ((METRO1, 'METRO · LINE 1', (.02, .3)), (METRO2, 'METRO · LINE 2', (.0, .3))):
     s.append(stroke(c.d, BLUEDEEP, LW) + stroke(c.d, PAPER, 2, 1, 'butt', '2 10') + ends(c, BLUEDEEP, 30))
@@ -246,6 +251,7 @@ s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (Y0, W, H - Y
 s.append(T(60, Y0 + 40, 'SECTION · FROM THE RIVER TO THE AIR BASE', 15, OXBLOOD, 'start', 700, 2.4))
 s.append(T(60, Y0 + 60, 'Schematic: no heights are set yet — homes, hill and fence are drawn to explain the order, not their size.', 13, INK3, 'start', 400, .3))
 s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (G, W, H - G, '#C9BFA9'))
+_sec0 = len(s)                                                  # our drawn section starts here
 # river and park (0–330)
 s.append('<path d="M60,%d Q90,%d 130,%d Q170,%d 200,%d Z" fill="%s"/>' % (G, G + 34, G + 34, G + 34, G, LIGHTBLUE))
 for x, k in ((28, 'round'), (232, 'tall'), (300, 'round')): s.append(tree(x, G, 1.05, k, x % 4))
@@ -294,16 +300,26 @@ s.append('<rect x="1372" y="%d" width="228" height="8" fill="%s"/>' % (G - 6, '#
 s.append(plane(1480, G - 2, .95, True, PAPER if DARK else LIGHTBLUE, BLUEDEEP))
 for i, r in enumerate((16, 30, 44)):
     s.append('<path d="M1405,%d a%d,%d 0 0 0 0,%d" fill="none" stroke="%s" stroke-width="4" stroke-linecap="round" opacity="%.2f"/>' % (G - 60 - r, r * .7, r, 2 * r, LT, 1 - i * .25))
+SEC_B64 = None
+if os.environ.get('SECTION_IMG'):                               # the owner's own section pictures (22 Dec), cut out; not in the repo
+    import base64
+    SEC_B64 = base64.b64encode(open(os.environ['SECTION_IMG'], 'rb').read()).decode()
+    del s[_sec0:]
+    s.append('<image href="data:image/png;base64,%s" x="0" y="%d" width="1600" height="220"/>' % (SEC_B64, G - 216))
 s.append('<path d="M1375,%d C1330,%d 1250,%d 1160,%d" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>' % (G - 110, G - 190, G - 230, G - 225, RED))
 s.append(head_arrow((1160, G - 225), 182, LT, 20))
 s.append(T(1172, G - 246, 'noise passes over the homes', 13, LT, 'start', 700, .3))
 # labels under the ground
 N_GROUND = len(s)
-for x, lab, sub, col in ((160, 'RIVER PARK', 'Río Dílar', OLIVE), (520, 'HOMES', 'quiet side · heights not set', INK), (785, 'STREET', 'trees · bikes', INK3),
-                         (985, 'METRO STOP', 'line 1', BLUEDEEP), (1220, 'GREEN HILL', 'height to be set', OLIVE), (1362, 'FENCE', '', INK), (1500, 'AIR BASE', 'stays', OXBLOOD)):
+LABS = ((160, 'RIVER PARK', 'Río Dílar', OLIVE), (520, 'HOMES', 'quiet side · heights not set', INK), (785, 'STREET', 'trees · bikes', INK3),
+        (985, 'METRO STOP', 'line 1', BLUEDEEP), (1220, 'GREEN HILL', 'height to be set', OLIVE), (1362, 'FENCE', '', INK), (1500, 'AIR BASE', 'stays', OXBLOOD))
+if SEC_B64:                                                     # under each of the owner's pictures
+    LABS = ((111, 'RIVER PARK', 'Río Dílar', OLIVE), (333, 'HOMES', 'quiet side · heights not set', INK), (535, 'STREET', 'trees · bikes', INK3),
+            (722, 'METRO STOP', 'line 1', BLUEDEEP), (913, 'METRO', 'line 1', BLUEDEEP), (1110, 'GREEN HILL', 'height to be set', OLIVE), (1289, 'FENCE', '', INK), (1482, 'AIR BASE', 'stays', OXBLOOD))
+for x, lab, sub, col in LABS:
     s.append(T(x, G + 34, lab, 14, col, 'middle', 700, 2.2))
     if sub: s.append(T(x, G + 52, sub, 12, INK3, 'middle', 400, .3))
-s.append(T(1540, H - 14, 'Figures and drawings: our own, in a flat style. Planning hypothesis — not a design.', 11, INK3, 'end', 400, .3))
+s.append(T(1540, H - 14, ('Section pictures supplied by the owner; diagram figures our own. Planning hypothesis — not a design.' if SEC_B64 else 'Figures and drawings: our own, in a flat style. Planning hypothesis — not a design.'), 11, INK3, 'end', 400, .3))
 
 if DARK:                                                        # texts on the dark reds: light versions of the same hues
     TXT = {OLIVE: KHAKIPALE, BLUEDEEP: BLUEPALE, INK3: REDTINT, '#6F6430': KHAKIPALE, OXBLOOD: PAPER, INK: PAPER, RED: CREAM}
