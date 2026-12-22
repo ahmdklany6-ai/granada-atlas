@@ -10,7 +10,7 @@ Bottom: a schematic section from the river to the base. Not to scale; heights ar
 usage: python3 tools/ex22_pages/principles_board.py <out dir> <font dir with IBMPlexSans-*.ttf>
 render: node tools/ex22_pages/group_icons_render.js <out dir> bs_board
 Not part of the site or of the tests."""
-import os, re, sys, html, math
+import json, os, re, sys, html, math
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from flat_people import *
@@ -305,7 +305,9 @@ if os.environ.get('SECTION_IMG'):                               # the owner's ow
     import base64
     SEC_B64 = base64.b64encode(open(os.environ['SECTION_IMG'], 'rb').read()).decode()
     del s[_sec0:]
-    s.append('<image href="data:image/png;base64,%s" x="0" y="%d" width="1600" height="220"/>' % (SEC_B64, G - 216))
+    _sj = json.load(open(os.path.splitext(os.environ['SECTION_IMG'])[0] + '.json'))   # written by section_strip.py
+    SEC_X, _sh = _sj['centres'], _sj['height']
+    s.append('<image href="data:image/png;base64,%s" x="0" y="%.1f" width="1600" height="%.1f"/>' % (SEC_B64, G - _sh + 2, _sh))
 s.append('<path d="M1375,%d C1330,%d 1250,%d 1160,%d" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>' % (G - 110, G - 190, G - 230, G - 225, RED))
 s.append(head_arrow((1160, G - 225), 182, LT, 20))
 s.append(T(1172, G - 246, 'noise passes over the homes', 13, LT, 'start', 700, .3))
@@ -314,12 +316,22 @@ N_GROUND = len(s)
 LABS = ((160, 'RIVER PARK', 'Río Dílar', OLIVE), (520, 'HOMES', 'quiet side · heights not set', INK), (785, 'STREET', 'trees · bikes', INK3),
         (985, 'METRO STOP', 'line 1', BLUEDEEP), (1220, 'GREEN HILL', 'height to be set', OLIVE), (1362, 'FENCE', '', INK), (1500, 'AIR BASE', 'stays', OXBLOOD))
 if SEC_B64:                                                     # under each of the owner's pictures
-    LABS = ((111, 'RIVER PARK', 'Río Dílar', OLIVE), (333, 'HOMES', 'quiet side · heights not set', INK), (535, 'STREET', 'trees · bikes', INK3),
-            (722, 'METRO STOP', 'line 1', BLUEDEEP), (913, 'METRO', 'line 1', BLUEDEEP), (1110, 'GREEN HILL', 'height to be set', OLIVE), (1289, 'FENCE', '', INK), (1482, 'AIR BASE', 'stays', OXBLOOD))
+    LABS = tuple(zip(SEC_X, ('RIVER PARK', 'HOMES', 'STREET', 'METRO STOP', 'METRO', 'GREEN HILL', 'FENCE', 'AIR BASE'),
+                     ('Río Dílar', 'quiet side · heights not set', 'trees · bikes', 'line 1', 'line 1', 'height to be set', 'base edge', 'stays'),
+                     (OLIVE, BURG, INK3, BLUEDEEP, BLUEDEEP, OLIVE, INK, RED)))
+    s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (G, W, H - G, PAPER))          # a clean, light label band
+    s.append('<path d="M20,%d H1580" stroke="%s" stroke-width="2"/>' % (G, INK))                     # one shared ground line
+    for a, b in zip(SEC_X, SEC_X[1:]):                                                               # thin dividers between columns
+        s.append('<path d="M%.1f,%d V%d" stroke="%s" stroke-width="1" stroke-dasharray="3 4"/>' % ((a + b) / 2, G + 12, G + 66, INK3))
 for x, lab, sub, col in LABS:
+    if SEC_B64:
+        s.append('<rect x="%.1f" y="%d" width="28" height="4" fill="%s"/>' % (x - 14, G + 12, col))
+        s.append(T(x, G + 38, lab, 17, INK, 'middle', 700, 1.6))
+        if sub: s.append(T(x, G + 58, sub, 13, INK3, 'middle', 500, .2))
+        continue
     s.append(T(x, G + 34, lab, 14, col, 'middle', 700, 2.2))
     if sub: s.append(T(x, G + 52, sub, 12, INK3, 'middle', 400, .3))
-s.append(T(1540, H - 14, ('Section pictures supplied by the owner; diagram figures our own. Planning hypothesis — not a design.' if SEC_B64 else 'Figures and drawings: our own, in a flat style. Planning hypothesis — not a design.'), 11, INK3, 'end', 400, .3))
+s.append(T(1540, (Y0 + 40) if SEC_B64 else (H - 14), ('Section pictures supplied by the owner; diagram figures our own. Planning hypothesis — not a design.' if SEC_B64 else 'Figures and drawings: our own, in a flat style. Planning hypothesis — not a design.'), 11, (REDTINT if DARK and SEC_B64 else INK3), 'end', 400, .3))
 
 if DARK:                                                        # texts on the dark reds: light versions of the same hues
     TXT = {OLIVE: KHAKIPALE, BLUEDEEP: BLUEPALE, INK3: REDTINT, '#6F6430': KHAKIPALE, OXBLOOD: PAPER, INK: PAPER, RED: CREAM}
