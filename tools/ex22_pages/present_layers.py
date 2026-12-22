@@ -4,8 +4,8 @@ stations"). A1 landscape at 1:10,000, EPSG:25830, north up. No words, no proposa
 
 Writes armilla_present.ai (Illustrator 8 text format: real layers, every line live; it carries a small PostScript prolog so
 Ghostscript can draw it as a check), .svg (same layers), .psd (300 dpi, same layers) and a flat .png.
-Streets, water, buildings, metro: OpenStreetMap; the runway: zones_alt1.json. The metro extension is mapped in OSM while under
-construction: only its terminus is mapped, so no stops are drawn between Armilla and Las Gabias.
+Streets, water, buildings, metro track: OpenStreetMap; the runway: zones_alt1.json. The metro is the southern extension only, from
+Armilla to Las Gabias, with its seven stops (metro_south_stops.json says where each position comes from).
 
 usage: python3 tools/ex22_pages/present_layers.py <zones_alt1.json> <out dir>        (needs psd_tools, cairosvg)
 Not part of the site or of the tests."""
@@ -59,13 +59,10 @@ RIVER_NM = ('Río Dílar', 'Río Genil', 'Río. Genil', 'Río Monachil')
 isriver = lambda p: p.get('ww') == 'river' or (p.get('nm') in RIVER_NM and p.get('ww') != 'weir')
 BASE = [g for p, g in load(os.path.join(VEC, 'base_edge.json')) if p['k'] == 'base'][0]
 RWY = shape(json.load(open(ZONES))['runway'])
-L1 = json.load(open(os.path.join(ROOT, 'data/ex21/metro_l1.json')))
 SM = load(os.path.join(VEC, 'south_metro.json'))
-NOW = [transform(T, LineString(r)) for r in L1['lines']]
 EXT = [g for p, g in SM if p['k'] == 'track']
-STOPS = [transform(T, Point(s['lonlat'])) for s in L1['stops']]
-STOPS = [q for q in STOPS if FR.contains(q)]
-TERM = [g for p, g in SM if p['k'] == 'terminus']
+STOPS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'metro_south_stops.json')))['stops']
+STOPS = [EXT[0].interpolate(EXT[0].project(Point(s['xy']))) for s in STOPS]      # on the track
 
 GREY, RED, WBLUE, INK = (.74, .76, .77), (.6, .169, .165), (.45, .64, .72), (.16, .16, .16)
 MAINW = {'motorway': 2.8, 'trunk': 2.4, 'primary': 1.9, 'secondary': 1.5, 'tertiary': 1.1}
@@ -80,9 +77,8 @@ LAYERS = [
                         [(lines(hw(*[k + '_link' for k in MAINW])), None, GREY, 1, ())]),
     ('Runway', 1, [(polys(RWY if RWY.geom_type == 'Polygon' else RWY.buffer(24, cap_style=2)), (.87, .87, .86), None, 0, ())]),
     ('Base boundary', 1, [(polys(BASE), None, INK, 1.8, (9, 5))]),
-    ('Metro - under construction', 1, [(lines(EXT), None, RED, 3, (8, 6))]),
-    ('Metro - today', 1, [(lines(NOW), None, RED, 3, ())]),
-    ('Stations', 1, [([q.buffer(6.2 / K, 32) for q in STOPS], (1, 1, 1), RED, 3, ()), ([q.buffer(5 / K, 32) for q in TERM], (1, 1, 1), RED, 1.6, ())]),
+    ('Metro', 1, [(lines(EXT), None, RED, 3, ())]),
+    ('Stations', 1, [([q.buffer(6.2 / K, 32) for q in STOPS], (1, 1, 1), RED, 3, ())]),
 ]
 xy = lambda c: ((c[0] - X0) * K, (c[1] - Y0) * K)
 

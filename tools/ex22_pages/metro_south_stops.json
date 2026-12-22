@@ -1,0 +1,13 @@
+{
+ "crs": "EPSG:25830",
+ "source": "Read off Wikimedia Commons, 'Ampliación sur línea 1 metro de Granada (2021).svg' (version of 29 Jan 2026, final names), a map on Web Mercator tiles (zoom 16, tile grid recovered exactly). A contributor's map, not a survey: 4 of the 7 dots fall within 5 m of the OSM track, La Paz, La Gloria and Las Gabias 48-71 m off it. Points are snapped to the track when drawn. Check: La Gloria falls at 2,709 m from Armilla, the Junta gives 2,706 m for the first section.",
+ "stops": [
+  {"name": "San Cayetano", "xy": [443718, 4110864], "m_from_armilla": 580},
+  {"name": "La Paz", "xy": [443253, 4110880], "m_from_armilla": 1053},
+  {"name": "Churriana de la Vega", "xy": [442924, 4111157], "m_from_armilla": 1474},
+  {"name": "Arabuleila", "xy": [442296, 4111340], "m_from_armilla": 2135},
+  {"name": "La Gloria", "xy": [441725, 4111439], "m_from_armilla": 2709},
+  {"name": "Los Chopos", "xy": [441142, 4110727], "m_from_armilla": 3972},
+  {"name": "Las Gabias", "xy": [440882, 4110238], "m_from_armilla": 4727}
+ ]
+}
