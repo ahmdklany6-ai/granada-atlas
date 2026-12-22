@@ -139,6 +139,6 @@ xx = lambda l: [q.project(Point(c)) for g in [q.intersection(l)] if not g.is_emp
 s.append(tx(cx + 440, by - 14, 'falls %d m in %.1f km, heights ×14' % (round(hh[0] - hh[-1]), q.length / 1000), 23, GREY, 400, 'middle'))
 # legend
 lx, ly = 60, 2056
-for t, col, w_, da in (('Main street', RED, 10, ''), ('Walk and bike', RED, 6, '14 8'), ('Opened dead end', None, 0, ''), ('Water', BLUE, 8, ''), ('Metro today', INK, 5, ''), ('Height line, every 5 m', SAND, 3, '')):
+for t, col, w_, da in (('Main street', RED, 10, ''), ('Walk and bike', RED, 6, '14 8'), ('Opened dead end', None, 0, ''), ('Water', BLUE, 8, ''), ('Metro, south extension', INK, 5, ''), ('Height line, every 5 m', SAND, 3, '')):
     s.append('<path d="M%d,%dh56" stroke="%s" stroke-width="%d" stroke-dasharray="%s"/>' % (lx, ly - 9, col, w_, da) if col else '<path d="M%d,%dh56" stroke="%s" stroke-width="5"/><circle cx="%d" cy="%d" r="10" fill="%s"/>' % (lx, ly - 9, CAR, lx + 8, ly - 9, INK)); s.append(tx(lx + 70, ly, t, 25, '#4D3D37', 400)); lx += 70 + len(t) * 13.6 + 56
 open(os.path.join(OUTD, 'bone.html'), 'w').write(page(W_, H0, ''.join(s)))
