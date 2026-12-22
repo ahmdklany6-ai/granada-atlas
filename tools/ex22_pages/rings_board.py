@@ -148,6 +148,14 @@ if MODE == 'circle':
     s.append('</g>')
     s.append('<path d="M0,%.1f H%d" stroke="%s" stroke-width="3"/>' % (C[1], W, LT))
     s.append(T(C[0], C[1] - 12, 'AIR BASE · STAYS', 14, INK, 'middle', 700, 3).replace('<text ', '<text stroke="%s" stroke-width="5" paint-order="stroke" ' % PAPER, 1))
+    # the flight path out of the base with a plane over it (owner, 22 Dec: "draw the flight line and a plane above it")
+    fa, fb = np.array([C[0] + RB * .96, C[1] - RB * .28]), np.array([1600.0, 548.0])
+    s.append('<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="3" stroke-dasharray="12 8"/>' % (*fa, *fb, LT))
+    fp = fa + (fb - fa) * .5; fang = math.degrees(math.atan2(fb[1] - fa[1], fb[0] - fa[0]))
+    s.append('<g transform="translate(%.1f %.1f) rotate(%.1f)">%s</g>' % (fp[0], fp[1] - 4, fang, plane(0, 0, .55, False, PAPER, BLUEDEEP, False)))
+    lp = fa + (fb - fa) * .8
+    s.append('<text x="%.1f" y="%.1f" font-size="13" font-weight="700" fill="%s" letter-spacing="2" text-anchor="middle" transform="rotate(%.1f %.1f %.1f)">FLIGHT PATH</text>' % (
+        lp[0], lp[1] - 10, PAPER if DARK else OXBLOOD, fang, lp[0], lp[1]))
     # zoom circles with the owner's renders, each tied by a leader to its place (owner, 22 Dec: "use the renders from before")
     def zoom_img(cx, cy, r, src, label, anchor):
         if not src or not os.path.exists(src):
@@ -163,8 +171,8 @@ if MODE == 'circle':
     J = lambda f: os.path.join(IMG, f)
     s.append(zoom_img(300, 330, 74, J('park_sq.jpg'), 'RIVER PARK', (580, 425)))
     s.append(zoom_img(720, 170, 56, J('shops_sq.jpg'), 'SHOPS ON THE BELT', (905, 660)))
-    s.append(zoom_img(1152, 104, 60, J('tram_stop.png'), 'THE STOP', (985, 632)))
-    s.append(zoom_img(1405, 207, 56, J('kept_sq.jpg'), 'PUBLIC BUILDINGS', (1148, 725)))
+    s.append(zoom_img(1152, 104, 60, J('tram_stop_bg.jpg'), 'THE STOP', (985, 632)))
+    s.append(zoom_img(1405, 207, 56, J('front_sq.jpg'), 'SHOPS ON THE FRONT', (1148, 725)))
     s.append(zoom_img(1515, 335, 50, J('homes_sq.jpg'), 'HOMES, HIGHER OUT', (1490, 715)))
     # the buildings growing outward on the cut line, right of the base (owner, 22 Dec: "add this back"); floors ≈ schematic
     g0 = C[1]
@@ -262,26 +270,40 @@ ZONES = [(60, 380, 3), (380, 690, 2), (690, 990, 1), (990, 1240, 0)]   # x from,
 CEILM = [(60, 76), (380, 60), (690, 30), (990, 15), (1240, 13), (1330, 10)]
 CEIL = [(x, G - m * M) for x, m in CEILM]
 ceil_at = lambda x: float(np.interp(x, [q[0] for q in CEILM], [q[1] for q in CEILM]))
-# buildings (flat, ours): each as high as its band allows, 1 m under the ceiling (estimate)
-def bld(x, w, h, col=CREAM, roof=RED):
+# buildings (flat, ours): each as high as its band allows, 1 m under the ceiling (estimate); the programme on the ground floors
+def bld(x, w, h, col=CREAM, roof=RED, shops=False, ic=None):
     fl = max(1, int((h - 1) // 3)); hh = fl * 3 * M
     out = ['<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (x, G - hh, w, hh, col),
            '<rect x="%.1f" y="%.1f" width="%.1f" height="4" fill="%s"/>' % (x - 2, G - hh - 4, w + 4, roof)]
-    for k in range(fl):
+    for k in range(fl - (1 if shops else 0)):
         for j in range(int((w - 8) // 14)):
             out.append('<rect x="%.1f" y="%.1f" width="7" height="%.1f" fill="%s"/>' % (x + 7 + j * 14, G - hh + 5 + k * 3 * M, 3 * M - 4, LIGHTBLUE))
+    if shops:                                                   # shops on the ground floor: glass and a striped awning
+        out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (x + 4, G - 3 * M + 3, w - 8, 3 * M - 3, LIGHTBLUE))
+        n = max(3, int(w // 12))
+        for k in range(n):
+            out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="6" fill="%s"/>' % (x + k * w / n, G - 3 * M - 1, w / n, RED if k % 2 == 0 else PAPER))
+    if ic:
+        out.append(icon(x + w / 2, G - hh / 2 - (4 if shops else 0), ic, 13, BLUEDEEP, PAPER))
     return ''.join(out), fl
-lab_fl = {}
-for x0_, x1_, b in ZONES:
-    if b == 0:
-        s.append(tree(x0_ + 40, G, 1.0, 'round', 1) + tree(x0_ + 95, G, 1.1, 'tall', 2) + bench(x0_ + 112, G, .8) +
-                 person(x0_ + 110, G, .8, False, 'sit', CHART, BLUEDEEP, 1, 2, 'long') + cyclist(x0_ + 168, G, .6, True, RED, CHART, BLUEDEEP, 3, 1))
-        s.append(awning_shop(x0_ + 192, G, 52, int((ceil_at(x0_ + 244) - 2) * M)))
-        continue
-    xs = np.linspace(x0_ + 18, x1_ - 150, 2)
-    for k, x in enumerate(xs):                                 # each block 1 m under the ceiling at its base-side edge
-        h_, fl = bld(x, 80, ceil_at(x + 80) - 1, CREAM, RED if k == 0 else OXBLOOD); s.append(h_); lab_fl[b] = max(lab_fl.get(b, 0), fl)
-    s.append(person(x1_ - 30, G, .8, k % 2 == 0, 'walk', RED, INK, 0, 1, 'long') + tree(x1_ - 8, G, .9, 'round', b))
+ink = INK if not DARK else CREAM
+# OVER 60 m: towers of homes and offices, shops and a café below
+s.append(bld(75, 82, ceil_at(157) - 1, CREAM, RED, True, 'homes')[0] + bld(175, 82, ceil_at(257) - 1, CREAM, OXBLOOD, True, 'cafe')[0])
+s.append(person(285, G, .8, False, 'walk', RED, INK, 0, 1, 'long') + tree(320, G, .9, 'round', 1) + person(350, G, .75, True, 'walk', BLUEDEEP, INK, 2, 0))
+# 30–60 m: homes with shops below, a school
+s.append(bld(395, 82, ceil_at(477) - 1, CREAM, RED, True, 'shops')[0] + bld(495, 110, 10, PAPER if not DARK else CREAM, BLUEDEEP, False, 'school')[0])
+s.append(tree(625, G, .8, 'round', 2) + child(650, G, .75, False, 'walk') + person(668, G, .8, True, 'walk', CHART, INK, 1, 3, 'long'))
+# 15–30 m: homes with shops below, a health centre, the bike ring
+s.append(bld(705, 82, ceil_at(787) - 1, CREAM, OXBLOOD, True, 'market')[0] + bld(805, 84, 7, PAPER if not DARK else CREAM, RED, False, 'health')[0])
+s.append('<rect x="900" y="%d" width="86" height="7" fill="%s"/>' % (G - 6, RED) + cyclist(940, G - 4, .6, False, RED, CHART, BLUEDEEP, 2, 1))
+# THE BELT 0–15 m: the metro stop, shops, a public building, the park
+s.append('<rect x="994" y="%d" width="86" height="4" fill="%s"/>' % (G - 4, INK3) +
+         '<rect x="996" y="%d" width="82" height="5" fill="%s"/><rect x="1000" y="%d" width="3" height="%d" fill="%s"/><rect x="1071" y="%d" width="3" height="%d" fill="%s"/>' % (
+             G - 42, RED, G - 38, 34, RED, G - 38, 34, RED))
+s.append(tram(1000, G - 4, .3, False, PAPER, BLUEDEEP, LIGHTBLUE, 240) + icon(1037, G - 62, 'stop', 12, BLUEDEEP, PAPER))
+s.append(person(1062, G, .62, True, 'walk', CHART, INK, 1, 0))
+s.append(awning_shop(1092, G, 54, int((ceil_at(1146) - 3) * M)) + bld(1156, 56, ceil_at(1212) - 2, PAPER if not DARK else CREAM, OXBLOOD, False, 'community')[0])
+s.append(tree(1222, G, .62, 'round', 1))
 # hill, fence and base on the right
 s.append('<path d="M1240,%d Q1290,%d 1330,%d Z" fill="%s"/>' % (G, G - 70, G, GREEN))
 s.append(tree(1270, G - 40, .8, 'round', 3) + tree(1300, G - 34, .7, 'tall', 1))
@@ -298,7 +320,10 @@ s.append('<path d="M20,%d H1580" stroke="%s" stroke-width="2"/>' % (G, INK))
 for (x0_, x1_, b) in ZONES:
     xm = (x0_ + x1_) / 2; h_, fl_, use = BANDS[b]
     s.append('<rect x="%.1f" y="%d" width="28" height="4" fill="%s"/>' % (xm - 14, G + 12, FILL[b]))
-    s.append(T(xm, G + 38, h_.upper(), 17, INK, 'middle', 700, 1.6) + T(xm, G + 58, 'the belt: public · shops · parks' if b == 0 else fl_, 13, INK3, 'middle', 500, .2))
+    prog = {3: 'homes · offices · shops & café below', 2: 'homes · shops below · school', 1: 'homes · market · health · bike ring',
+            0: 'metro stop · shops · public · park'}[b]
+    s.append(T(xm, G + 36, ('THE BELT · ' if b == 0 else '') + h_.upper(), 16, INK, 'middle', 700, 1.6) + T(xm, G + 55, fl_, 12, INK3, 'middle', 500, .2) +
+             T(xm, G + 73, prog, 12, INK, 'middle', 600, .2))
     s.append('<path d="M%.1f,%d V%d" stroke="%s" stroke-width="1" stroke-dasharray="3 4"/>' % (x1_, G + 12, G + 66, INK3))
 s.append(T(1290, G + 38, 'HILL · FENCE', 17, INK, 'middle', 700, 1.6) + T(1480, G + 38, 'AIR BASE', 17, INK, 'middle', 700, 1.6) + T(1480, G + 58, 'stays', 13, INK3, 'middle', 500, .2))
 
