@@ -17,6 +17,7 @@ from flat_people import *
 OUT, FONTS = sys.argv[1:3]
 os.makedirs(OUT, exist_ok=True)
 W, H = 1600, 1300
+ALL = bool(os.environ.get('ALLBASE'))                            # ALLBASE=1: the alternative where we take ALL the base land (owner, 22 Dec)
 DARK = bool(os.environ.get('DARK'))                             # DARK=1: our dark red as the background
 BG = RED if DARK else REDTINT
 e = html.escape
@@ -93,6 +94,7 @@ def smooth(*P, k=.18):                                           # a smooth curv
 METRO1 = smooth((515, 800), (528, 745), (575, 690), (790, 620), (982, 555), (1090, 470), (1190, 330), (1321, 262), (1445, 229), (1500, 196))
 METRO2 = smooth((520, 92), (591, 111), (796, 188), (1123, 198), (1208, 180), (1372, 188), (1500, 232), (1560, 280))
 HILL = smooth((815, 790), (1000, 762), (1122, 717), (1210, 580), (1260, 536), (1572, 344))
+SPINE = smooth((1185, 790), (1320, 700), (1460, 648), (1590, 612))   # ALL: the old runway becomes a green spine
 PARK = smooth((72, 266), (186, 308), (259, 352), (481, 547), (775, 641), (992, 780), (1080, 812), (1150, 815))
 FRONT = smooth((196, 660), (480, 442), (866, 100))
 RIVER = Curve(((-40, 300), (150, 300), (250, 430), (300, 560)), ((300, 560), (345, 680), (440, 790), (600, 860)))
@@ -119,13 +121,13 @@ for a, k in zip(np.linspace(120, 200, 4), ('homes', 'play', 'garden', 'community
     q = NB + 150 * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))]); s.append(icon(*q, k, 16, OXBLOOD))
 RING = (('shops', 200), ('cafe', 300), ('health', 132), ('school', 110), ('market', 64), ('stop', 232))
 LAB = {'shops': 'shops', 'cafe': 'café', 'health': 'health', 'school': 'school', 'market': 'market', 'stop': 'bus'}
-_LINES = np.vstack([c.pts for c in (PARK, WALK, METRO1, METRO2, HILL, FRONT)] + [PARK.off(36), HILL.off(24)])
+_LINES = np.vstack([c.pts for c in (PARK, WALK, METRO1, METRO2, SPINE if ALL else HILL, FRONT)] + [PARK.off(36)] + ([] if ALL else [HILL.off(24)]))
 def _clear(a, r=R10):                                           # how far a ring point (icon + its label) is from every line
     u = np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
     return min(min(np.min(np.linalg.norm(_LINES - (S + rr * u), axis=1)), np.linalg.norm(NB - (S + rr * u)) - 150) for rr in (r - 18, r, r + 18, r + 36))
 _ring = dict(RING); PLACE = {}
 _busy = [S + R10 * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))]) for k, a in RING if k not in ('health', 'school', 'market')]
-_busy += [HILL.at(f)[0] - (0, h) for f in np.linspace(.3, .92, 6) for h in (20, 45, 70)]   # the trees standing on the hill
+_busy += [(SPINE if ALL else HILL).at(f)[0] - (0, h) for f in np.linspace(.3, .92, 6) for h in (20, 45, 70)]   # the trees standing on the hill / spine
 _busy += [S + (40, 25), S + (120, 25), S + (80, 25), S + (0, 85), S + (-130, -120), S]           # METRO STOP · 5 MIN WALK · 10 MIN WALK labels, the stop
 def _free(p):                                                    # clearance of an icon (and its label below) from lines, labels, other icons
     q = [p, p + (0, 22), p + (-22, 30), p + (22, 30)]
@@ -157,35 +159,63 @@ for k, f in enumerate(np.linspace(.04, .96, 16)):               # trees along th
 s.append(on_path(pd(PARK.off(22, .06, .3)), 'PARK · ALONG THE RIVER', KHAKIPALE if DARK else OLIVE, 16, '50%', 6, 3))
 
 # the hill: a line between the metro and the base, trees standing on it, HILL written above it
-s.append(stroke(HILL.d, OLIVE if not DARK else '#3E3415', LW + 2) + ends(HILL, OLIVE if not DARK else '#3E3415', 32))
-for k, f in enumerate(np.linspace(.3, .92, 6)):
-    p, _ = HILL.at(f); s.append(tree(p[0], p[1] - LW / 2, 1.0 + .15 * (k % 2), ('round', 'tall')[k % 2], k))
-FEN = HILL.off(24, .02, .98)                                     # the base fence: a thin line along the hill, on the base side (owner, 22 Dec)
-FCL = CREAM if DARK else INK
-s.append(stroke(pd(FEN), FCL, 2.2) + ''.join('<circle cx="%.1f" cy="%.1f" r="3" fill="%s"/>' % (*q, FCL) for q in FEN[::28]))
-FENCE_LAB = on_path(pd(HILL.off(38, .14, .26)), 'FENCE', FCL, 11, '50%', 4, 3)   # drawn after the base
-s.append(on_path(pd(HILL.off(-74, .5, .98)), 'HILL', KHAKIPALE if DARK else OLIVE, 20, '50%', 0, 6))
-
-# the air base and its runway, a plane coming in to land
-BASE_SRC = _sq_img('BASE_IMG')                                 # the owner's air-base picture (22 Dec), not in the repo
-if BASE_SRC:                                                    # the picture fills the base ellipse; the name sits under it
-    BR = 108; BC = BASE + (26, 14)                              # a circle, like the other zooms (owner, 22 Dec)
-    s.append('<clipPath id="baseclip"><circle cx="%.1f" cy="%.1f" r="%d"/></clipPath>' % (*BC, BR))
-    s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (*BC, BR + 5, PAPER))
-    s.append('<image href="%s" x="%.1f" y="%.1f" width="%d" height="%d" preserveAspectRatio="xMidYMid slice" clip-path="url(#baseclip)"/>' % (BASE_SRC, BC[0] - BR, BC[1] - BR, 2 * BR, 2 * BR))
-    s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="3.5"/>' % (*BC, BR, LT))
-    s.append(on_path('M%.1f,%.1f A%.1f,%.1f 0 0 0 %.1f,%.1f' % (BC[0] - BR - 16, BC[1], BR + 16, BR + 16, BC[0] + BR + 16, BC[1]), 'AIR BASE · STAYS', LT, 15, '50%', 5, 3))
+if ALL:                                                         # no hill, no fence: the runway becomes a green spine through the new neighbourhood
+    s.append(stroke(SPINE.d, GREEN, LW + 4) + ends(SPINE, GREEN, 32))
+    for k, f in enumerate(np.linspace(.12, .9, 6)):
+        p, _ = SPINE.at(f); s.append(tree(p[0], p[1] - LW / 2 - 1, .8 + .15 * (k % 2), ('round', 'tall')[k % 2], k))
+    s.append(on_path(pd(SPINE.off(24, .0, .8)), 'GREEN SPINE · ON THE OLD RUNWAY', KHAKIPALE if DARK else OLIVE, 13, '50%', 5, 2))
+    FENCE_LAB = ''
 else:
-    s.append('<ellipse cx="%.1f" cy="%.1f" rx="%d" ry="%d" fill="%s" stroke="%s" stroke-width="2.4" stroke-dasharray="6 6"/>' % (*BASE, BRX, BRY, OXBLOOD if DARK else KHAKIPALE, LT))
-    s.append('<g transform="rotate(-12 %.1f %.1f)"><rect x="%.1f" y="%.1f" width="220" height="26" fill="%s"/>' % (*BASE, BASE[0] - 110, BASE[1] - 4, '#8A8478') +
-             '<path d="M%.1f,%.1f h204" stroke="%s" stroke-width="2.4" stroke-dasharray="12 9"/></g>' % (BASE[0] - 102, BASE[1] + 9, PAPER))
-    s.append('<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>' % (BASE[0] + 150, BASE[1] - 110, BASE[0] + 10, BASE[1] - 2, LT))
-    s.append('<g transform="translate(%.1f %.1f) rotate(-20)">%s</g>' % (BASE[0] + 62, BASE[1] - 36, plane(0, 0, .62, True, PAPER, BLUEDEEP, False)))
-    s.append(T(BASE[0] - 30, BASE[1] + 64, 'AIR BASE', 16, LT, 'middle', 700, 3) + T(BASE[0] - 30, BASE[1] + 82, 'stays · runway', 13, LT, 'middle', 600, .3))
-for q, a in (((1330, 470), -128), ((1236, 676), -150)):        # noise from the base, stopped by the hill
-    s.append('<g transform="rotate(%.1f %.1f %.1f)">' % (a, *q) + ''.join('<path d="M%.1f,%.1f a%.1f,%.1f 0 0 1 0,%.1f" fill="none" stroke="%s" stroke-width="3.5" stroke-linecap="round" opacity="%.2f"/>' % (
-        q[0] + r * .2, q[1] - r, r * .7, r, 2 * r, LT, 1 - i * .25) for i, r in enumerate((10, 20, 30))) + '</g>')
-s.append(T(1530, 430, 'NOISE FROM', 13, LT, 'middle', 700, 2.5) + T(1530, 447, 'THE AIR BASE', 13, LT, 'middle', 700, 2.5) + T(1530, 464, 'stopped by the hill', 12, LT, 'middle', 600, .3))
+    s.append(stroke(HILL.d, OLIVE if not DARK else '#3E3415', LW + 2) + ends(HILL, OLIVE if not DARK else '#3E3415', 32))
+    for k, f in enumerate(np.linspace(.3, .92, 6)):
+        p, _ = HILL.at(f); s.append(tree(p[0], p[1] - LW / 2, 1.0 + .15 * (k % 2), ('round', 'tall')[k % 2], k))
+    FEN = HILL.off(24, .02, .98)                                     # the base fence: a thin line along the hill, on the base side (owner, 22 Dec)
+    FCL = CREAM if DARK else INK
+    s.append(stroke(pd(FEN), FCL, 2.2) + ''.join('<circle cx="%.1f" cy="%.1f" r="3" fill="%s"/>' % (*q, FCL) for q in FEN[::28]))
+    FENCE_LAB = on_path(pd(HILL.off(38, .14, .26)), 'FENCE', FCL, 11, '50%', 4, 3)   # drawn after the base
+    s.append(on_path(pd(HILL.off(-74, .5, .98)), 'HILL', KHAKIPALE if DARK else OLIVE, 20, '50%', 0, 6))
+
+# ALL: the base land becomes a new neighbourhood; its old buildings are kept and reused (owner, 22 Dec)
+if ALL:
+    NB2 = np.array([1392.0, 468.0])
+    s.append('<circle cx="%.1f" cy="%.1f" r="108" fill="%s" fill-opacity=".45" stroke="%s" stroke-width="2.4" stroke-dasharray="3 7"/>' % (*NB2, PAPER, OXBLOOD))
+    s.append(T(NB2[0] + 10, NB2[1] - 6, 'NEW', 16, OXBLOOD, 'middle', 700, 2.5) + T(NB2[0] + 10, NB2[1] + 14, 'NEIGHBOURHOOD', 16, OXBLOOD, 'middle', 700, 2.5) +
+             T(NB2[0] + 10, NB2[1] + 34, 'on the base land', 12, OXBLOOD, 'middle', 600, .3))
+    for a, k in zip(np.linspace(150, 240, 4), ('homes', 'play', 'garden', 'community')):
+        q = NB2 + 108 * np.array([math.cos(math.radians(a)), math.sin(math.radians(a))]); s.append(icon(*q, k, 16, OXBLOOD))
+    KEPT_SRC = _sq_img('KEPT_IMG')                               # the owner's historic-building picture (22 Dec), not in the repo
+    KC, KR = np.array([1505.0, 768.0]), 56
+    s.append('<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>' % (*(KC + (0, -KR)), *SPINE.at(.74)[0], LT))
+    s.append('<circle cx="%.1f" cy="%.1f" r="7" fill="%s" stroke="%s" stroke-width="3"/>' % (*SPINE.at(.74)[0], PAPER, OXBLOOD))
+    if KEPT_SRC:
+        s.append('<clipPath id="keptclip"><circle cx="%.1f" cy="%.1f" r="%d"/></clipPath>' % (*KC, KR))
+        s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (*KC, KR + 5, PAPER))
+        s.append('<image href="%s" x="%.1f" y="%.1f" width="%d" height="%d" preserveAspectRatio="xMidYMid slice" clip-path="url(#keptclip)"/>' % (KEPT_SRC, KC[0] - KR, KC[1] - KR, 2 * KR, 2 * KR))
+    else:
+        s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (*KC, KR, CREAM))
+    s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="3.5"/>' % (*KC, KR, OXBLOOD if not DARK else CREAM))
+    s.append(on_path('M%.1f,%.1f A%.1f,%.1f 0 0 0 %.1f,%.1f' % (KC[0] - KR - 13, KC[1], KR + 13, KR + 13, KC[0] + KR + 13, KC[1]), 'KEPT & REUSED', LT, 12, '50%', 4, 2.2))
+else:
+    # the air base and its runway, a plane coming in to land
+    BASE_SRC = _sq_img('BASE_IMG')                                 # the owner's air-base picture (22 Dec), not in the repo
+    if BASE_SRC:                                                    # the picture fills the base ellipse; the name sits under it
+        BR = 108; BC = BASE + (26, 14)                              # a circle, like the other zooms (owner, 22 Dec)
+        s.append('<clipPath id="baseclip"><circle cx="%.1f" cy="%.1f" r="%d"/></clipPath>' % (*BC, BR))
+        s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (*BC, BR + 5, PAPER))
+        s.append('<image href="%s" x="%.1f" y="%.1f" width="%d" height="%d" preserveAspectRatio="xMidYMid slice" clip-path="url(#baseclip)"/>' % (BASE_SRC, BC[0] - BR, BC[1] - BR, 2 * BR, 2 * BR))
+        s.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="3.5"/>' % (*BC, BR, LT))
+        s.append(on_path('M%.1f,%.1f A%.1f,%.1f 0 0 0 %.1f,%.1f' % (BC[0] - BR - 16, BC[1], BR + 16, BR + 16, BC[0] + BR + 16, BC[1]), 'AIR BASE · STAYS', LT, 15, '50%', 5, 3))
+    else:
+        s.append('<ellipse cx="%.1f" cy="%.1f" rx="%d" ry="%d" fill="%s" stroke="%s" stroke-width="2.4" stroke-dasharray="6 6"/>' % (*BASE, BRX, BRY, OXBLOOD if DARK else KHAKIPALE, LT))
+        s.append('<g transform="rotate(-12 %.1f %.1f)"><rect x="%.1f" y="%.1f" width="220" height="26" fill="%s"/>' % (*BASE, BASE[0] - 110, BASE[1] - 4, '#8A8478') +
+                 '<path d="M%.1f,%.1f h204" stroke="%s" stroke-width="2.4" stroke-dasharray="12 9"/></g>' % (BASE[0] - 102, BASE[1] + 9, PAPER))
+        s.append('<path d="M%.1f,%.1f L%.1f,%.1f" stroke="%s" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>' % (BASE[0] + 150, BASE[1] - 110, BASE[0] + 10, BASE[1] - 2, LT))
+        s.append('<g transform="translate(%.1f %.1f) rotate(-20)">%s</g>' % (BASE[0] + 62, BASE[1] - 36, plane(0, 0, .62, True, PAPER, BLUEDEEP, False)))
+        s.append(T(BASE[0] - 30, BASE[1] + 64, 'AIR BASE', 16, LT, 'middle', 700, 3) + T(BASE[0] - 30, BASE[1] + 82, 'stays · runway', 13, LT, 'middle', 600, .3))
+    for q, a in (((1330, 470), -128), ((1236, 676), -150)):        # noise from the base, stopped by the hill
+        s.append('<g transform="rotate(%.1f %.1f %.1f)">' % (a, *q) + ''.join('<path d="M%.1f,%.1f a%.1f,%.1f 0 0 1 0,%.1f" fill="none" stroke="%s" stroke-width="3.5" stroke-linecap="round" opacity="%.2f"/>' % (
+            q[0] + r * .2, q[1] - r, r * .7, r, 2 * r, LT, 1 - i * .25) for i, r in enumerate((10, 20, 30))) + '</g>')
+    s.append(T(1530, 430, 'NOISE FROM', 13, LT, 'middle', 700, 2.5) + T(1530, 447, 'THE AIR BASE', 13, LT, 'middle', 700, 2.5) + T(1530, 464, 'stopped by the hill', 12, LT, 'middle', 600, .3))
 
 s.append(FENCE_LAB)
 # two metro lines, the tram drawn on line 1, the stop where the walking path crosses
@@ -233,7 +263,7 @@ F.append(stand_on(WALK, .74, cyclist, .5, False, BLUEDEEP, RED, INK, 2, 1, 'cap'
 F.append(stand_on(FRONT, .32, person, .48, False, 'walk', CHART, INK, 1, 1, 'long', bag=OXBLOOD, lift=-LW / 2))
 F.append(stand_on(FRONT, .735, person, .48, True, 'walk', BLUEDEEP, KHAKI, 3, 0, 'short', cup=True, lift=-LW / 2))
 F.append(person(S[0] - 40, S[1] - 8, .5, False, 'stand', RED, INK, 2, 1, 'long', phone=True) + child(S[0] - 24, S[1] - 6, .5, False, top=CHART, bottom=BLUEDEEP, skin=2))
-F.append(stand_on(HILL, .44, person, .48, False, 'run', RED, INK, 0, 0, lift=-LW / 2))
+F.append(stand_on(SPINE, .35, person, .48, False, 'run', RED, INK, 0, 0, lift=-LW / 2 - 2) if ALL else stand_on(HILL, .44, person, .48, False, 'run', RED, INK, 0, 0, lift=-LW / 2))
 F.append(stand_on(PARK, .52, person, .5, False, 'walk', CHART, OLIVE, 3, 4, 'long', lift=-LW / 2))
 F.append(stand_on(PARK, .535, dog, .5, lift=-LW / 2))
 F.append(stand_on(PARK, .2, cyclist, .45, False, OLIVE, PAPER, INK, 1, 3, 'long', lift=-LW / 2))
@@ -282,13 +312,13 @@ s.append(zoom(*ZP, 50, z_park(*ZP), 'PARK LIFE', OLIVE))
 s.append(zoom(*ZS, 50, z_stop(*ZS), 'THE STOP', BLUEDEEP))
 s.append(zoom(*ZF, 50, z_shops(*ZF), 'SHOPS ON THE FRONT', RED))
 # title
-s.append(T(64, 70, 'NEW ALTERNATIVE · THE BASE STAYS, WE TAKE HALF THE LAND', 14, OXBLOOD, 'start', 700, 2.4))
+s.append(T(64, 70, 'NEW ALTERNATIVE · THE BASE GOES, WE TAKE ALL THE LAND' if ALL else 'NEW ALTERNATIVE · THE BASE STAYS, WE TAKE HALF THE LAND', 14, OXBLOOD, 'start', 700, 2.4))
 s.append(T(60, 140, 'PLANNING', 64, OXBLOOD, 'start', 700, -1) + T(60, 204, 'PRINCIPLES', 64, OXBLOOD, 'start', 700, -1))
 
 # =========================================================== the section (bottom, 860–1300)
 Y0, G = 860, 1215                                                 # band top, ground line
 s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (Y0, W, H - Y0, OXBLOOD if DARK else PAPER))
-s.append(T(60, Y0 + 40, 'SECTION · FROM THE RIVER TO THE AIR BASE', 15, OXBLOOD, 'start', 700, 2.4))
+s.append(T(60, Y0 + 40, 'SECTION · FROM THE RIVER ACROSS THE BASE LAND' if ALL else 'SECTION · FROM THE RIVER TO THE AIR BASE', 15, OXBLOOD, 'start', 700, 2.4))
 s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (G, W, H - G, '#C9BFA9'))
 _sec0 = len(s)                                                  # our drawn section starts here
 # river and park (0–330)
@@ -347,9 +377,10 @@ if os.environ.get('SECTION_IMG'):                               # the owner's ow
     _sj = json.load(open(os.path.splitext(os.environ['SECTION_IMG'])[0] + '.json'))   # written by section_strip.py
     SEC_X, _sh = _sj['centres'], _sj['height']
     s.append('<image href="data:image/png;base64,%s" x="0" y="%.1f" width="1600" height="%.1f"/>' % (SEC_B64, G - _sh + 2, _sh))
-s.append('<path d="M1375,%d C1330,%d 1250,%d 1160,%d" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>' % (G - 110, G - 190, G - 230, G - 225, RED))
-s.append(head_arrow((1160, G - 225), 182, LT, 20))
-s.append(T(1172, G - 246, 'noise passes over the homes', 13, LT, 'start', 700, .3))
+if not ALL:                                                     # no base, no noise
+    s.append('<path d="M1375,%d C1330,%d 1250,%d 1160,%d" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>' % (G - 110, G - 190, G - 230, G - 225, RED))
+    s.append(head_arrow((1160, G - 225), 182, LT, 20))
+    s.append(T(1172, G - 246, 'noise passes over the homes', 13, LT, 'start', 700, .3))
 # labels under the ground
 N_GROUND = len(s)
 LABS = ((160, 'RIVER PARK', 'Río Dílar', OLIVE), (520, 'HOMES', 'quiet side · heights not set', INK), (785, 'STREET', 'trees · bikes', INK3),
@@ -358,6 +389,10 @@ if SEC_B64:                                                     # under each of 
     LABS = tuple(zip(SEC_X, ('RIVER PARK', 'HOMES', 'STREET', 'METRO STOP', 'METRO', 'GREEN HILL', 'FENCE', 'AIR BASE'),
                      ('Río Dílar', 'quiet side', 'trees · bikes', 'line 1', 'line 1', '', 'base edge', 'stays'),
                      (OLIVE, BURG, INK3, BLUEDEEP, BLUEDEEP, OLIVE, INK, RED)))
+    if ALL:
+        LABS = tuple(zip(SEC_X, ('RIVER PARK', 'HOMES', 'STREET', 'METRO STOP', 'METRO', 'NEW HOMES', 'KEPT BUILDING', 'GREEN SPINE'),
+                         ('Río Dílar', 'quiet side', 'trees · bikes', 'line 1', 'line 1', 'on the base land', 'museum · municipal', 'on the old runway'),
+                         (OLIVE, BURG, INK3, BLUEDEEP, BLUEDEEP, BURG, OXBLOOD, OLIVE)))
     s.append('<rect x="0" y="%d" width="%d" height="%d" fill="%s"/>' % (G, W, H - G, PAPER))          # a clean, light label band
     s.append('<path d="M20,%d H1580" stroke="%s" stroke-width="2"/>' % (G, INK))                     # one shared ground line
     for a, b in zip(SEC_X, SEC_X[1:]):                                                               # thin dividers between columns
@@ -379,7 +414,7 @@ if DARK:                                                        # texts on the d
 FONT_CSS = ''.join("@font-face{font-family:Plex;src:url('file://%s') format('truetype');font-weight:%d}" % (os.path.join(FONTS, f), w)
                    for f, w in (('IBMPlexSans-Regular.ttf', 400), ('IBMPlexSans-Medium.ttf', 500), ('IBMPlexSans-SemiBold.ttf', 600), ('IBMPlexSans-SemiBold.ttf', 700)))
 svg = '<svg width="%d" height="%d" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg" style="font-family:Plex,sans-serif">%s</svg>' % (W, H, W, H, ''.join(s))
-NAME = 'bs_board_dark' if DARK else 'bs_board'
+NAME = ('bs_board_dark' if DARK else 'bs_board') + ('_all' if ALL else '')
 open(os.path.join(OUT, NAME + '.html'), 'w', encoding='utf-8').write(
     '<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}</style></head><body>%s</body></html>' % (FONT_CSS, W, H, svg))
 print(NAME + '.html')
