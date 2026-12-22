@@ -98,7 +98,7 @@ if MODE == 'circle':
     s.append(on_line(arc(RB + 24, 178, 2), 'THE BELT · PUBLIC · SHOPS · PARKS', PAPER, 14, '50%', 5, 3))
     # the river and its park, from the north-west down to the cut line
     # the owner's black line (22 Dec), drawn as a meandering river ("بخط ملولو")
-    RIV = [(480, 245), (478, 305), (498, 358), (557, 411), (613, 464), (644, 531), (657, 597), (670, 690), (690, 770), (736, 846)]
+    RIV = [(482, 243), (480, 318), (506, 385), (570, 433), (622, 492), (650, 557), (664, 637), (678, 716), (704, 796), (736, 846)]
     from scipy.interpolate import make_interp_spline
     def _nrm(a):
         n = np.gradient(a, axis=0); n = np.c_[n[:, 1], -n[:, 0]]; return n / np.linalg.norm(n, axis=1)[:, None]
@@ -171,7 +171,7 @@ if MODE == 'circle':
                 on_arc(cx, cy, r + 10, label, PAPER if DARK else OXBLOOD, 13, False, 2.5))
     IMG = os.environ.get('IMG_DIR', '')
     J = lambda f: os.path.join(IMG, f)
-    s.append(zoom_img(300, 330, 74, J('park_sq.jpg'), 'RIVER PARK', (580, 425)))
+    s.append(zoom_img(300, 330, 74, J('park_sq.jpg'), 'RIVER PARK', (548, 440)))
     s.append(zoom_img(720, 170, 56, J('shops_sq.jpg'), 'SHOPS ON THE BELT', (905, 660)))
     s.append(zoom_img(1152, 104, 60, J('tram_stop_bg.jpg'), 'THE STOP', (985, 632)))
     s.append(zoom_img(1405, 207, 56, J('front_sq.jpg'), 'SHOPS ON THE FRONT', (1148, 725)))
