@@ -6,12 +6,18 @@ from bone_centres import *
 from shapely.ops import polygonize, nearest_points
 from shapely.strtree import STRtree
 from shapely.prepared import prep
+FRONT = os.environ.get('FRONT') == '1'                                             # owner, 23 Dec: the Churriana edge becomes a shopping front with a metro in it
+_x = list(BASE.exterior.coords); _r = LineString(_x); _a, _b = sorted((_r.project(Point(441482, 4110345)), _r.project(Point(443560, 4110812))))
+EDGE = min((substring(_r, _a, _b), LineString(list(substring(_r, _b, _r.length).coords) + list(substring(_r, 0, _a).coords)[1:])), key=lambda l: l.length)
+EDGE = EDGE if EDGE.coords[0][0] < EDGE.coords[-1][0] else LineString(list(EDGE.coords)[::-1])
+MW_, FD = 24, 42                                                                     # metro street and depth of the front, metres
+FLINE = EDGE.simplify(4).parallel_offset(MW_ + FD + 6, 'right'); FLINE = max(lin(FLINE), key=lambda q: q.length).intersection(BASE)
 # ---- land that can take blocks
 CAMPUS = unary_union([q for q in polys(OLDB) if q.area > 150 and q.distance(Point(443930, 4110250)) < 420]).buffer(45).buffer(-28).intersection(BASE)
 WATERG = unary_union([v.buffer(38) for v in VAL] + [CH.buffer(28)]); PARKR = PARK0.buffer(12)
-DEV = BASE.buffer(-4).difference(unary_union([WATERG, PARKR, CAMPUS, RL.buffer(24, cap_style=2)])).buffer(-6).buffer(6); DEV = unary_union([q for q in polys(DEV) if q.area > 6000]); pD = prep(DEV)
+DEV = BASE.buffer(-4).difference(unary_union([WATERG, PARKR, CAMPUS, RL.buffer(24, cap_style=2)])).buffer(-6).buffer(6); DEV = DEV.difference(EDGE.buffer(MW_ - 6)) if FRONT else DEV; DEV = unary_union([q for q in polys(DEV) if q.area > 6000]); pD = prep(DEV)
 FA = [LK[1][2], LK[2][2], LK[5][2]] + [l for l in lin(CH.buffer(28).boundary)]; FB = [LK[0][2], LK[3][2], LK[4][2]] + [l for v in VAL for l in lin(v.buffer(38).boundary)]
-mains = [q for *_, q, _k in LK] + [LineString(BASE.exterior.coords)]
+mains = (lin(FLINE) if FRONT else []) + [q for *_, q, _k in LK] + [LineString(BASE.exterior.coords)]
 SMP = []; ANG = []
 for q in mains:
     for d in np.arange(0, q.length, 25):
@@ -104,13 +110,14 @@ for q, b in BL:
     if min(a, c) > 800: f_ = 0
     if f_ and b.distance(PK) < 95: f_ = min(f_, 2)
     if f_ and b.distance(OLD) < 75 and b.distance(MAINU) > 60: f_ = min(f_, 3 if b.centroid.y > 4109700 else 2)
+    if FRONT and b.centroid.distance(EDGE) < MW_ + FD - 4: f_ = 6
     R.append([b, f_, a, c])
 # public blocks: a school beside each daily place and by the market, on whole blocks
-def pub(c, amin): z = [r for r in R if r[1] and amin < r[0].area < 1.9 * amin and r[1] != 5]; r = min(z, key=lambda r: r[0].distance(c)); r[1] = 9; return r[0]
+def pub(c, amin): z = [r for r in R if r[1] and amin < r[0].area < 1.9 * amin and r[1] not in (5, 6)]; r = min(z, key=lambda r: r[0].distance(c)); r[1] = 9; return r[0]
 PUB = [pub(C12, 5200), pub(C34, 5200), pub(Point(443330, 4110090), 5200)]
-COV = {5: .50, 4: .45, 3: .42, 2: .28}; T_ = {}
-for f_ in (5, 4, 3, 2, 0, 9): z = [r[0].area for r in R if r[1] == f_]; T_[f_] = (len(z), sum(z)); print('floors', f_, 'blocks', len(z), 'area m2', round(sum(z)))
-hom = {f_: T_[f_][1] * COV[f_] * (f_ - (1 if f_ == 5 else 0)) / 120 for f_ in COV}; print('homes', {k: round(v) for k, v in hom.items()}, round(sum(hom.values())))
+COV = {**({6: .50} if FRONT else {}), 5: .50, 4: .45, 3: .42, 2: .28}; T_ = {}
+for f_ in (6, 5, 4, 3, 2, 0, 9): z = [r[0].area for r in R if r[1] == f_]; T_[f_] = (len(z), sum(z)); print('floors', f_, 'blocks', len(z), 'area m2', round(sum(z)))
+hom = {f_: T_[f_][1] * COV[f_] * {6: 3, 5: 4}.get(f_, f_) / 120 for f_ in COV}; print('homes', {k: round(v) for k, v in hom.items()}, round(sum(hom.values())))
 mr = []
 for q, b in BL:
     c = list(q.minimum_rotated_rectangle.exterior.coords); mr.append(sorted([math.dist(c[0], c[1]), math.dist(c[1], c[2])]))
@@ -122,7 +129,7 @@ SN = unary_union([q.boundary for q, _ in BL] + mains[:-1])
 for i, q in enumerate(DE, 1):
     l = min(OPEN + [z for *_, z, _k in LK], key=lambda z: z.distance(Point(q))); assert l.distance(Point(q)) < 7 and l.distance(SN) < 1, i
 # ---------------------------------------------------------------- board
-COL = {5: ('5 floors, shops below', '#5E1A22'), 4: ('4 floors', '#A63A36'), 3: ('3 floors', '#D3938B'), 2: ('2 floors', '#EFD5CB'), 9: ('School or nursery', '#C9A24B'), 0: ('Open fields', '#DDE7C4')}
+COL = {6: ('4 floors, shops below', '#BC4B40'), 5: ('5 floors, shops below', '#5E1A22'), 4: ('4 floors', '#A63A36'), 3: ('3 floors', '#D3938B'), 2: ('2 floors', '#EFD5CB'), 9: ('School or nursery', '#C9A24B'), 0: ('Open fields', '#DDE7C4')}
 PAPER = '#FBFAF6'
 def draw(pen):
     o = [pen.fill(BASE, PAPER, 1), pen.fill(PARK0.intersection(BXG), '#C9DBA6')] + [pen.fill(v.buffer(34), '#C9DBA6') for v in VAL] + [pen.fill(CH.buffer(24), '#C9DBA6'), pen.fill(OPENL, COL[0][1])]
