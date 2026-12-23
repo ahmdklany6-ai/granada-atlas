@@ -123,11 +123,12 @@ def mark(p, u, L_, t, both=True):                                               
     p, u = np.array(p, float), np.array(u, float) / np.linalg.norm(u); a, b = pt(p - u * L_), pt(p + u * L_); r = 15
     return line([a, b], INK, 3) + ''.join('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s"/>' % (*q, r, INK) + T(q[0], q[1] + 7, t, 19, PAPER, 'middle', 700, 0) for q in ((a, b) if both else (b,)))
 e0 = B.EDGE.interpolate(1270); e1 = B.EDGE.interpolate(1280); nv = (e1.y - e0.y, -(e1.x - e0.x)); m0 = (e0.x + nv[0] * 2, e0.y + nv[1] * 2)
+MARK_EL = len(s)
 if HALF: f0 = K.FENCE.interpolate(K.FENCE.project(Point(443380, 4108880))); s.append(mark(m0, nv, 105, '1') + mark((f0.x - 75, f0.y), (1, 0), 130, '2') + mark(B.M4.interpolate(.74, normalized=True).coords[0], (1, -.05), 84, 'A', False) + mark((443010, 4110020), (1, 0), 55, 'B', False) + mark(B.LK[5][2].interpolate(620).coords[0], (.55, .83), 95, 'C', False))
 else: s.append(mark(m0, nv, 150, '1') + mark(B.M4.interpolate(.72, normalized=True).coords[0], (1, -.05), 125, 'A', False) + mark((443340, 4109700), (1, 0), 95, 'B', False) + mark(B.LK[5][2].interpolate(620).coords[0], (.55, .83), 95, 'C', False))
 
 # ================================================================ layers
-LX = 1418; s.append(T(LX, 84, 'BUILDING PRINCIPLES' if HALF else 'LAYERS', 27, OXBLOOD, 'start', 700, 6))
+LAY_EL = len(s); LX = 1418; s.append(T(LX, 84, 'BUILDING PRINCIPLES' if HALF else 'LAYERS', 27, OXBLOOD, 'start', 700, 6))
 class Ob:
     def __init__(o, x, y): o.x, o.y, o.k = x, y, .13
     def p(o, c): u, v = c[0] - 441400, 4110850 - c[1]; return o.x + u * .118 + (2800 - v) * .022, o.y + v * .062 + u * .006
@@ -153,7 +154,7 @@ for i, (n, sub, c, f) in enumerate(LAY):
     x = LX + 392; s.append((rect(x, y + 52, 30, 30, c) if c else ''.join(rect(x + j * 10, y + 52, 10, 30, q) for j, q in enumerate(('#8A8178', '#B5ADA3', '#D9D3CA')))) + T(x + 44, y + 75, n, 20, INK, 'start', 700, 1.4) + T(x + 44, y + 100, sub, 17, INK3, 'start', 500, 0))
 
 # ================================================================ the front, seen from above
-RX = 2130; s.append(rect(RX - 40, 0, W - RX + 40, H, PAPER) + rect(0, BAND_Y, W, H - BAND_Y, PAPER) + T(RX, 84, 'THE SHOPPING FRONT', 27, OXBLOOD, 'start', 700, 6))
+RX_EL = len(s); RX = 2130; s.append(rect(RX - 40, 0, W - RX + 40, H, PAPER) + rect(0, BAND_Y, W, H - BAND_Y, PAPER) + T(RX, 84, 'THE SHOPPING FRONT', 27, OXBLOOD, 'start', 700, 6))
 YT = 35; C.kk = kk = 9.35; C.ox, C.oy = RX + YT * .866 * kk + 6, 236; LEN = 62; o = []; fl = lambda y0, y1, f, x0=0, x1=LEN: flat(y0, y1, f, x0, x1)
 o.append(q4((0, YT, 0), (LEN, YT, 0), (LEN, YT, -1.6), (0, YT, -1.6), '#C9AFA5') + q4((LEN, 0, 0), (LEN, YT, 0), (LEN, YT, -1.6), (LEN, 0, -1.6), '#B2958A'))
 # across, from the shops: walking 5.5, bikes 2.5, platform 3, metro 7, platform 3, green 3
@@ -240,6 +241,7 @@ xe = W - 60; s.append(line([(60, G), (xe, G)], INK, 3.4, cap='butt') + line([(xf
 s.append(strip_(xf, G + 6, m, [(3, 'green', 'Trees'), (3, 'green', 'Platform'), (7, 'rail', 'Metro, two tracks'), (3, 'green', 'Platform'), (2.5, 'bike', 'Bikes'), (5.5, 'walk', 'Walking, cafés')], 23, True) + dim(xf, g(24), G + 104, '24.0 m', 20))
 def lab(xc, t): return rect(xc - 20, G + 18, 40, 5, INK3) + T(xc, G + 54, t, 21, INK, 'middle', 700, 2)
 s.append(lab(x0 + hw * m / 2, 'CHURRIANA') + lab(g(-11), 'STREET TODAY') + rect(g(24), G + 6, fw * m, 5, SHOPC) + T(g(24 + fw / 2), G + 54, 'SHOPS, HOMES ABOVE', 21, INK, 'middle', 700, 2) + lab(g(yx) + (xe - g(yx)) / 2, 'COURTYARD'))
+SEC2_EL = len(s)
 if HALF:                                                                      # section 2: from the homes to the fence, under the flight ceiling measured along the cut
     G2 = 2424; Y2 = 2116; s.append(line([(60, Y2), (W - 60, Y2)], RED, 3) + '<circle cx="75" cy="%d" r="17" fill="%s"/>' % (Y2 + 44, INK) + T(75, Y2 + 52, '2', 21, PAPER, 'middle', 700, 0) + T(108, Y2 + 54, 'HIGHER WHEN FARTHER FROM THE FENCE', 27, OXBLOOD, 'start', 700, 6))
     TOT = 200; n_ = (W - 120) / TOT; X_ = lambda a: 60 + a * n_; pq = pp * n_ / m * 1.12; FX = 180                      # FX: the fence, metres from the left end

@@ -1568,7 +1568,13 @@ metro line along the foot of the hill, over the river, towards Alhendín (the to
 metro line (blue dashes, same rings), one legend entry "New metro and train". From the fence: hill 46 m, two tracks 10 m, street 12 m, work
 buildings (`HLW, TRK, STR` in `front_board.py`, the same numbers in plan and section). 3.1 km on the map, 3 stations (867 and 690 m apart), no house and no new block touched.
 Blocks are drawn closed, without the green court (`blocks()` with HALF); the homes estimate is unchanged and still counts courts, and section 1 still
-shows a courtyard behind the shops. The whole-base board and older maps keep the open blocks.
+shows a courtyard behind the shops. Older maps keep the open blocks.
 Open point: beside the runway the approximate flight ceiling is lower than 7 m on about 780 m of the line (lower than 5.5 m on 440 m, lowest 2.4 m), so while the
-base stays a train with wires cannot run there on the ground, and the 4.6 m hill is too high there too. Proposed: the train under the hill on that stretch. Not decided.
+base stays a train with wires cannot run there on the ground, and the 4.6 m hill is too high there too. Proposed: the train under the hill on that stretch; the owner answered to leave it
+as it is (23 Dec).
+
+**The whole base as one board (23 Dec 2026):** `all_board.py` (run like `steps_board.py`, writes `all.html`) lays step 2 out like the half-base board:
+same map as step 2, six principles, the shopping front, the street sections, section 1, and section 2 measured on the plan at y = 4110200 (work 29 m, street 12,
+train 10, hill 46, homes 4 floors, shops with homes above 5 floors, runway walk 34 m). It replaces the older one-go plan of `front_board.py` without HALF.
+Measured: a school within 640 m of every home, a health centre for 89 % (the south-east corner is farther), so the board speaks of the school only.
 
