@@ -142,3 +142,19 @@ for n, (ids, c, cap) in enumerate(PAN[4:]): panel(80 + n * 646, 1300, 610, 640, 
 lg = ((0, '<path d="M0 0h70" stroke="%s" stroke-width="16"/>' % CAR, 'New street for cars'), (480, '<path d="M0 0h70" stroke="%s" stroke-width="9" stroke-dasharray="6 11"/>' % WALK, 'New walk and bike path'), (1010, '<path d="M0 0h70" stroke="%s" stroke-width="5"/>' % WALK, 'Bike path there today'), (1500, '<path d="M0 0h70" stroke="#8C8884" stroke-width="8"/>', 'The closed street today'), (2030, '<path d="M22 -13l26 26m0 -26l-26 26" stroke="%s" stroke-width="7"/>' % INK, 'Where it stops today'), (2520, '<path d="M0 0h70" stroke="%s" stroke-width="7" stroke-dasharray="26 13"/>' % BLUE, 'New train'), (2860, '<path d="M0 0h70" stroke="%s" stroke-width="4"/>' % INK, 'Base boundary today'))
 o += ['<g transform="translate(%d 2150)">%s%s</g>' % (80 + x, a, text(92, 12, t, 32, halo=0)) for x, a, t in lg]
 open(os.path.join(OUT, 'dead_openzoom.html'), 'w').write('<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0}body{width:%dpx;height:%dpx;overflow:hidden}@page{size:%dpx %dpx;margin:0}</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" style="font-family:Plex,sans-serif;display:block"><rect width="100%%" height="100%%" fill="#fff"/>%s</svg></body></html>' % (font, W, H, W, H, W, H, W, H, ''.join(o)))
+# ---- the short version (owner, 23 Dec): open only what opens now, one street of each group; the rest waits for the whole-base alternative
+NOW, LATER = (1, 2, 4, 13), (5, 7); GREY = '#A5A19C'; g = [S_(z, f, '#fff', 11) + S_(z, f, WALK, 5) for z in USE]
+for k_ in (1, 4, 2, 'stop'):
+    for z in NEW[k_]: g.append(S_(z, f, '#fff', 20 if isc(k_) else 15) + S_(z, f, CAR if isc(k_) else WALK, 12 if isc(k_) else 7, '' if isc(k_) else 'stroke-dasharray="4 9"'))
+m1 = h[:cut] + '<g id="Opened_now">' + ''.join(g) + '</g>' + h[cut:]; k2 = m1.rindex('</svg>'); g = []
+pos[7] = (pt(P[6])[0] + 105, pt(P[6])[1])
+for i, p, *_ in ROW:
+    x, y = pt(p); c = CAR if i in CARS else WALK
+    if i not in NOW + LATER: g.append('<path d="M%.1f %.1fl16 16m0 -16l-16 16" stroke="#fff" stroke-width="11"/><path d="M%.1f %.1fl16 16m0 -16l-16 16" stroke="%s" stroke-width="5"/>' % (x - 8, y - 8, x - 8, y - 8, '#7D7974'))
+for i, p, *_ in ROW:
+    x, y = pt(p); c = CAR if i in CARS else WALK
+    if i in NOW + LATER:
+        u, v = pos[i]; g.append('<path d="M%.1f %.1fL%.1f %.1f" stroke="%s" stroke-width="3.5"/><circle cx="%.1f" cy="%.1f" r="9" fill="#fff" stroke="%s" stroke-width="6"/>' % (x, y, u, v, c, x, y, c))
+        g.append(badge(u, v, i, c) if i in NOW else '<circle cx="%.1f" cy="%.1f" r="25" fill="#fff" stroke="%s" stroke-width="5" stroke-dasharray="9 6"/><text x="%.1f" y="%.1f" font-size="30" fill="%s" text-anchor="middle" font-weight="600">%d</text>' % (u, v, c, u, v + 11, c, i))
+for n, (a, t) in enumerate((('<path d="M0 0h70" stroke="%s" stroke-width="12"/>' % CAR, 'Opens now, cars'), ('<path d="M0 0h70" stroke="%s" stroke-width="7" stroke-dasharray="4 9"/>' % WALK, 'Opens now, walk and bike'), ('<path d="M0 0h70" stroke="%s" stroke-width="5"/>' % WALK, 'Bike path there today'), ('<circle cx="35" r="20" fill="#fff" stroke="%s" stroke-width="5" stroke-dasharray="9 6"/>' % INK, 'Opens with the whole base'), ('<path d="M27 -8l16 16m0 -16l-16 16" stroke="#7D7974" stroke-width="5"/>', 'Stays closed'))): g.append('<g transform="translate(100 %d)">%s%s</g>' % (1860 + n * 62, a, text(100, 12, t, 34)))
+open(os.path.join(OUT, 'dead_short.html'), 'w').write(m1[:k2] + ''.join(g) + m1[k2:])

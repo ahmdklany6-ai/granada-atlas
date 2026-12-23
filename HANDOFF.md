@@ -1593,4 +1593,6 @@ About 12 streets of Churriana already reach the road along the opened part and c
 How they open (owner: cars stay cars, walks stay walks; `dead_openmap`, `dead_openzoom`): cars 2 by Camino Chirivi onto the old base track, 3 by Calle Dalias
 (its own end has buildings, none goes), both to the middle train stop; 7, 8, 9 joined, out at today's roundabout; 10, 11 out by Calle Nicaragua. Walks 4, 5, 6, 12 join the
 bike path of today round the base; 1 and 13 are joined by 3.1 km along the river (2.8 km already has a path of today beside it), which closes the ring.
+**Decided (owner, 23 Dec), `dead_short`:** what cannot open now stays closed until the whole-base alternative, and of a group close together only one opens.
+Now: 2 (cars), 1, 4, 13 (walk). With the whole base: 5 (walk) and 7 (cars, for the group 6 to 11, opposite the base gate). Closed: 3, 6, 8 to 12.
 
