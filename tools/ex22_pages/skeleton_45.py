@@ -46,6 +46,9 @@ from shapely.ops import linemerge
 DIL = linemerge(DIL) if DIL.geom_type != 'LineString' else DIL
 DIL = max(getattr(DIL, 'geoms', [DIL]), key=lambda g: g.length)
 BLD = cached('BLD', lambda: unary_union([g.buffer(0) for _, g in load('buildings_lite.json') if g.intersects(WIN)]))
+# houses the plans in force allow on Churriana's empty plots (projection to 2040); the owner counts them as present state and wants them on every map
+BAU = [q for q in (Polygon(o['r']).buffer(0) for o in json.load(open(os.environ['BAU'])) if len(o['r']) > 3) if not q.is_empty and q.intersection(BASE).area < 1] if os.environ.get('BAU') else []
+if BAU: BLD = unary_union([BLD] + BAU)
 ROADS = cached('ROADS', lambda: unary_union([g for p, g in load('streets_major.json') if g.intersects(WIN)]))
 TOWN = {'ARMILLA': (444620, 4111250), 'CHURRIANA': (442500, 4111500), 'LAS GABIAS': (441060, 4109840), 'ALHENDÍN': (442720, 4107180), 'OGÍJARES': (445440, 4108170)}
 ARM, CHU, GAB, ALH, OGI = (444285, 4110991), (442924, 4111157), (440878, 4110287), (442875, 4106830), (445420, 4108420)

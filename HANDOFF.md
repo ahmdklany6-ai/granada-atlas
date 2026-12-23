@@ -1543,3 +1543,22 @@ all traced from a hand sketch, ±15 m).
   Alt 4 ≈ 14,800. Delivered as JPG (≤ 8000 px) + A1 PDF; outputs, fonts and inputs stay in the scratchpad, not in the repo.
 - **Still open:** a section (no line or heights agreed); the owner's questions — the Las Gabias school out of every alternative or
   only Alt 2? the green link in the common base? the white fade on the four alternative sheets too?
+
+### 42.8 The adopted base design in two steps, and the rings (23 Dec 2026)
+- **Adopted by the owner (23 Dec 2026):** "Half now, all later" — one design in two steps. Step 1: the base stays, the west half is built
+  (metro and shops on the Churriana edge, streets go on, higher when farther from the fence, a green hill with work behind it, river park
+  with one walk and bike loop, school and health within 10 minutes). Step 2: the base leaves, the same streets go on to Armilla, the hill
+  becomes the middle park, the runway a walk, the old buildings museum / library / town offices. No source says the base will leave:
+  step 2 is a scenario.
+- **Always (owner, 23 Dec 2026):** every map shows the houses the plans in force allow on Churriana's empty plots (the projection to 2040,
+  170 footprints, `west_plan.py BASELINE=1 DUMP_BAU=…`) as part of the present state. Run every board script with `BAU=<bau.json>`
+  (`skeleton_45.py`, `skeleton_board.py`, `civic_corridor.py` read it) and give it present layers with the same houses painted in layer_00.
+- Scripts in `tools/ex22_pages/` (usage in each header): `bone_all_base.py` → `bone_centres.py` → `bone_blocks.py` (geometry, `HALF=1|2`,
+  `CEIL`, `DUMP`), `front_board.py` (whole or half base), `steps_board.py` (the two steps), `board_parts.py` (icons),
+  `flight_ceiling.py <kmz dir> <out.npz> [x0,y0,x1,y1]` (RD 118/2019 surfaces; approximate, not the legal value).
+- **The rings** (the base stays whole, the city grows round it): `rings_plan.py` (geometry, about 2 min, pickled by the caller) and
+  `rings_city.py` (board). Belt 190–250 m from the base only shops, public places and gardens (2 floors); ring 1 3 floors, ring 2 4,
+  ring 3 6, always at least 1 m under the ceiling; only on land without buildings and within 640 m of a stop; new metro 7.5 km with 10
+  stops closing a ring with the south extension; bike loop 8.6 km. Checked: 0 m² on houses, about 95 % of homes near school and health
+  (640 m straight line), about 19,000 homes (estimate, 120 m² gross each).
+- Outputs, the KMZ files, `bau.json`, fonts and present layers stay in the scratchpad, not in the repo.

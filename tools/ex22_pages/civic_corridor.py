@@ -115,6 +115,9 @@ def raster():
         al = a.split()[3].point(lambda v: min(255, int(v * (1 if n != 4 else 1.5)))); c = Image.new('RGBA', a.size, col); c.putalpha(al); ims.append(c)
     q = Image.new('RGBA', ims[0].size, GROUND)
     for c in ims: q.alpha_composite(c)
+    from PIL import ImageDraw; dr = ImageDraw.Draw(q)
+    for g in K.BAU:
+        for p in polys(g): dr.polygon([((a - MX0) * k * z, (MY1 - b) * k * z) for a, b in p.exterior.coords], fill='#DDD8D0')
     b = io.BytesIO(); q.convert('RGB').save(b, 'JPEG', quality=92); return base64.b64encode(b.getvalue()).decode()
 F = pen.fill
 def shadow(g, d=7): return F(translate(g, d, -d), INK, .16)
@@ -232,6 +235,20 @@ s += o + [v for _, v in sorted(items, key=lambda q: q[0])]
 def bus_f(x, y, m): w, h = 2.5 * m, 3.1 * m; return rect(x - w / 2, y - h, w, h - .3 * m, '#FFFFFF', 'rx="%.1f" stroke="%s" stroke-width="1.6"' % (m * .25, INK3)) + rect(x - w * .42, y - h * .84, w * .84, h * .4, '#4A5F6B', 'rx="4"') + rect(x - w / 2, y - h * .33, w, h * .13, RED) + rect(x - w * .3, y - h * .95, w * .6, h * .07, INK) + ''.join(rect(x + a * w - m * .14, y - .42 * m, m * .28, m * .42, INK, 'rx="2"') for a in (-.36, .36)) + ''.join('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>' % (x + a * w, y - h * .16, m * .1, CHART) for a in (-.36, .36))
 def car_f(x, y, m, c=RED):
     w = 1.8 * m; return ''.join(rect(x + a * w - m * .12, y - .5 * m, m * .24, m * .5, INK, 'rx="2"') for a in (-.38, .38)) + poly([(x - w * .36, y - .85 * m), (x - w * .28, y - 1.45 * m), (x + w * .28, y - 1.45 * m), (x + w * .36, y - .85 * m)], c) + poly([(x - w * .3, y - .88 * m), (x - w * .23, y - 1.36 * m), (x + w * .23, y - 1.36 * m), (x + w * .3, y - .88 * m)], '#4A5F6B') + rect(x - w / 2, y - .92 * m, w, .62 * m, c, 'rx="%.1f"' % (m * .14)) + ''.join('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>' % (x + a * w, y - .65 * m, m * .1, PAPER) for a in (-.36, .36))
+def house(x, y, w, fl, roof, n, z_, seed=0, face='#EFE3DC', shops=False):
+    """a building seen from the street, n px a metre, people of size z_ in some of the windows"""
+    h_ = (fl * 3 + .9) * n; o = [rect(x, y - h_, w * n, h_, face), rect(x - 4, y - h_ - 3, w * n + 8, 8, roof)]
+    for f_ in range(fl):
+        y0 = y - (f_ * 3 + .3) * n; o.append(rect(x, y0 - 2.95 * n, w * n, 3.2, OXBLOOD) if f_ < fl - 1 else '')
+        if shops and f_ == 0:
+            o.append(rect(x + .5 * n, y0 - 2.3 * n, (w - 1) * n, 2.3 * n, '#7D949F') + ''.join(rect(x + (.2 + i * .9) * n, y0 - 2.75 * n, .9 * n, .62 * n, RED if i % 2 == 0 else PAPER) for i in range(int((w - .4) / .9)))); continue
+        c_ = max(3, round(w / 4)); 
+        for j in range(c_):
+            wx = x + (1.3 + j * (w - 4) / (c_ - 1)) * n; o.append(rect(wx, y0 - 2.35 * n, 1.4 * n, 1.6 * n, LIGHTBLUE) if (j + f_ + seed) % 4 else person(wx + .7 * n, y0, z_, j % 2 == 0, 'stand', top=(RED, BLUEDEEP, CHART)[(j + f_) % 3], skin=(j + 2 * f_ + seed) % 5, hs=('long', 'short', 'bun')[(j + f_) % 3]))
+    return ''.join(o)
+def tram_g(x, y, m):
+    """the metro seen from the front, rails at y"""
+    w, h = 2.5 * m, 3.3 * m; return line([(x, y - h), (x - .5 * m, y - h - .6 * m), (x, y - h - 1.1 * m), (x + .5 * m, y - h - .6 * m), (x, y - h)], INK3, 2) + rect(x - w / 2, y - h, w, h - .2 * m, PAPER, 'rx="%.1f" stroke="%s" stroke-width="1.6"' % (m * .45, INK3)) + rect(x - w / 2, y - h, w, .55 * m, RED, 'rx="%.1f"' % (m * .25)) + rect(x - w * .4, y - h + .75 * m, w * .8, 1.15 * m, BLUEDEEP, 'rx="3"') + rect(x - w / 2, y - 1.15 * m, w, .5 * m, RED) + rect(x - w * .4, y - .2 * m, w * .8, .2 * m, INK)
 def lamp(x, y, m, d=1): return line([(x, y), (x, y - 4.6 * m), (x + d * 1.1 * m, y - 4.6 * m)], RED, 4) + rect(min(x + d * .45 * m, x + d * 1.15 * m), y - 4.6 * m, .7 * m, 5, INK)
 def cut(x, y, w, h, m, right=False, floors=True):
     """a building cut by the section: shop below, homes above, an awning over the pavement"""

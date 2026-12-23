@@ -117,6 +117,7 @@ def loadw(fn, pred=lambda p: True, win=BIG):
         if g.intersects(win): out.append((f['properties'], g))
     return out
 BLD = unary_union([g.buffer(0) for _, g in loadw(os.path.join(VEC, 'buildings_lite.json'))]).simplify(1.5).buffer(0)
+if os.environ.get("BAU"): BLD = BLD.union(unary_union([Polygon(o["r"]).buffer(0) for o in __import__("json").load(open(os.environ["BAU"])) if len(o["r"]) > 3]))      # the 2040 houses count as present state (owner)
 LU = loadw(os.path.join(VEC, 'landuse_overview.json'))
 FARM = unary_union([g.buffer(0) for p, g in LU if p['lu'] in ('farmland', 'orchard', 'meadow', 'greenfield')])
 GREENS = unary_union([g.buffer(0) for p, g in LU if p['lu'] in ('forest', 'grass', 'recreation_ground')] +
