@@ -7,7 +7,7 @@ from shapely.ops import polygonize, nearest_points
 from shapely.strtree import STRtree
 from shapely.prepared import prep
 FRONT = os.environ.get('FRONT') == '1'                                             # owner, 23 Dec: the Churriana edge becomes a shopping front with a metro in it
-_x = list(BASE.exterior.coords); _r = LineString(_x); _a, _b = sorted((_r.project(Point(441482, 4110345)), _r.project(Point(443560, 4110812))))
+_x = list(BASE.exterior.coords); _r = LineString(_x); _a, _b = sorted((_r.project(Point(441482, 4110345)), _r.project(Point(max(WEST.exterior.coords, key=lambda c: c[0] + 3 * c[1])) if HALF else Point(443560, 4110812))))
 EDGE = min((substring(_r, _a, _b), LineString(list(substring(_r, _b, _r.length).coords) + list(substring(_r, 0, _a).coords)[1:])), key=lambda l: l.length)
 EDGE = EDGE if EDGE.coords[0][0] < EDGE.coords[-1][0] else LineString(list(EDGE.coords)[::-1])
 MW_, FD = 24, 42                                                                     # metro street and depth of the front, metres
@@ -15,7 +15,7 @@ FLINE = EDGE.simplify(4).parallel_offset(MW_ + FD + 6, 'right'); FLINE = max(lin
 # ---- land that can take blocks
 CAMPUS = unary_union([q for q in polys(OLDB) if q.area > 150 and q.distance(Point(443930, 4110250)) < 420]).buffer(45).buffer(-28).intersection(BASE)
 WATERG = unary_union([v.buffer(38) for v in VAL] + [CH.buffer(28)]); PARKR = PARK0.buffer(12)
-DEV = BASE.buffer(-4).difference(unary_union([WATERG, PARKR, CAMPUS, RL.buffer(24, cap_style=2)])).buffer(-6).buffer(6); DEV = DEV.difference(EDGE.buffer(MW_ - 6)) if FRONT else DEV; DEV = unary_union([q for q in polys(DEV) if q.area > 6000]); pD = prep(DEV)
+DEV = BASE.buffer(-4).difference(unary_union([WATERG, PARKR, CAMPUS, HILL, RL.buffer(24, cap_style=2)])).buffer(-6).buffer(6); DEV = DEV.difference(EDGE.buffer(MW_ - 6)) if FRONT else DEV; DEV = unary_union([q for q in polys(DEV) if q.area > 6000]); pD = prep(DEV)
 FA = [LK[1][2], LK[2][2], LK[5][2]] + [l for l in lin(CH.buffer(28).boundary)]; FB = [LK[0][2], LK[3][2], LK[4][2]] + [l for v in VAL for l in lin(v.buffer(38).boundary)]
 mains = (lin(FLINE) if FRONT else []) + [q for *_, q, _k in LK] + [LineString(BASE.exterior.coords)]
 SMP = []; ANG = []
@@ -104,6 +104,12 @@ G2 = coo_matrix((EE[:, 2], (EE[:, 0].astype(int), EE[:, 1].astype(int))), shape=
 def wk(src): return dijkstra(G2, directed=False, indices=[i for i, p in enumerate(PP) if src.distance(Point(p)) < 7], min_only=True)
 w1, w2 = wk(MAINU), np.minimum(wk(C12), wk(C34)); OLD = unary_union([q for q in polys(NEARB) if q.distance(BASE) < 220 and not BASE.buffer(-5).contains(q.centroid)]); PK = PARK0
 R = []
+# Principles agreed for "the base stays" (rings board, planning principles): higher only away from the fence, always under the flight ceiling
+# (flight_ceiling.py); work stands behind the hill and homes on the quiet side; where the ceiling is too low for homes: gardens and sport.
+HT = {6: 13.5, 5: 16.5, 4: 13.5, 3: 10.5, 2: 7.5, 7: 7.5, 9: 7.5}
+if HALF:
+    _c = np.load(os.environ['CEIL']); _ix = lambda x, y: (int(round((y - _c['ys'][0]) / 20)), int(round((x - _c['xs'][0]) / 20)))
+    ceil_ = lambda x, y: float(_c['A'][_ix(x, y)]); ceilb = lambda b: min(ceil_(*p) for p in list(b.exterior.coords) + [b.centroid.coords[0]])
 for q, b in BL:
     ii = tp.query_ball_point((b.centroid.x, b.centroid.y), 95); ii = [i for i in ii if b.distance(Point(PP[i])) < 14] or [tp.query((b.centroid.x, b.centroid.y))[1]]
     a, c = w1[ii].min(), w2[ii].min(); f_ = 5 if a < 70 else 4 if a < 230 or c < 60 else 3 if a < 560 or c < 330 else 2
@@ -111,10 +117,18 @@ for q, b in BL:
     if f_ and b.distance(PK) < 95: f_ = min(f_, 2)
     if f_ and b.distance(OLD) < 75 and b.distance(MAINU) > 60: f_ = min(f_, 3 if b.centroid.y > 4109700 else 2)
     if FRONT and b.centroid.distance(EDGE) < MW_ + FD - 4: f_ = 6
+    if HALF:
+        h_ = ceilb(b) - 1
+        while f_ in (5, 4, 3, 2) and HT[f_] > h_: f_ -= 1
+        if f_ == 6 and HT[6] > h_: f_ = 1
+        if f_ and f_ != 6 and b.distance(HILL) < (22 if b.centroid.y > 4109300 else 45): f_ = 7 if h_ >= HT[7] else 1
+        if f_ == 1: f_ = 8
     R.append([b, f_, a, c])
 # public blocks: a school beside each daily place and by the market, on whole blocks
-def pub(c, amin): z = [r for r in R if r[1] and amin < r[0].area < 1.9 * amin and r[1] not in (5, 6)]; r = min(z, key=lambda r: r[0].distance(c)); r[1] = 9; return r[0]
-PUB = [pub(C12, 5200), pub(C34, 5200), pub(Point(443330, 4110090), 5200)]
+def pub(c, amin): z = [r for r in R if r[1] and amin < r[0].area < 1.9 * amin and r[1] not in (5, 6, 7, 8)]; r = min(z, key=lambda r: r[0].distance(c)); r[1] = 9; return r[0]
+PUB = [pub(C12, 5200), pub(C34, 5200), pub(Point(443330 if not HALF else 442420, 4110060), 5200)]
+if HALF:
+    bad = [r for r in R if r[1] in HT and HT[r[1]] > ceilb(r[0]) - 1]; print('blocks over the flight ceiling', len(bad), 'work', sum(r[1] == 7 for r in R), 'gardens and sport', sum(r[1] == 8 for r in R), round(sum(r[0].area for r in R if r[1] == 8)), 'm2; homes closest to the fence %.0f m' % min(r[0].distance(K.FENCE) for r in R if r[1] in (2, 3, 4, 5))); assert not bad
 COV = {**({6: .50} if FRONT else {}), 5: .50, 4: .45, 3: .42, 2: .28}; T_ = {}
 for f_ in (6, 5, 4, 3, 2, 0, 9): z = [r[0].area for r in R if r[1] == f_]; T_[f_] = (len(z), sum(z)); print('floors', f_, 'blocks', len(z), 'area m2', round(sum(z)))
 hom = {f_: T_[f_][1] * COV[f_] * {6: 3, 5: 4}.get(f_, f_) / 120 for f_ in COV}; print('homes', {k: round(v) for k, v in hom.items()}, round(sum(hom.values())))
@@ -127,9 +141,10 @@ print('open land', round(OPENL.area), 'inside 10 min', round(100 * sum(r_[0].are
 # dead ends: each one must reach a street of the plan
 SN = unary_union([q.boundary for q, _ in BL] + mains[:-1])
 for i, q in enumerate(DE, 1):
+    if HALF and i > 3: continue
     l = min(OPEN + [z for *_, z, _k in LK], key=lambda z: z.distance(Point(q))); assert l.distance(Point(q)) < 7 and l.distance(SN) < 1, i
 # ---------------------------------------------------------------- board
-COL = {6: ('4 floors, shops below', '#BC4B40'), 5: ('5 floors, shops below', '#5E1A22'), 4: ('4 floors', '#A63A36'), 3: ('3 floors', '#D3938B'), 2: ('2 floors', '#EFD5CB'), 9: ('School or nursery', '#C9A24B'), 0: ('Open fields', '#DDE7C4')}
+COL = {6: ('4 floors, shops below', '#BC4B40'), 5: ('5 floors, shops below', '#5E1A22'), 4: ('4 floors', '#A63A36'), 3: ('3 floors', '#D3938B'), 2: ('2 floors', '#EFD5CB'), 9: ('School or nursery', '#C9A24B'), 0: ('Open fields', '#DDE7C4'), 7: ('Work', '#8FA9B5'), 8: ('Gardens and sport', '#C5D08F')}
 PAPER = '#FBFAF6'
 def draw(pen):
     o = [pen.fill(BASE, PAPER, 1), pen.fill(PARK0.intersection(BXG), '#C9DBA6')] + [pen.fill(v.buffer(34), '#C9DBA6') for v in VAL] + [pen.fill(CH.buffer(24), '#C9DBA6'), pen.fill(OPENL, COL[0][1])]

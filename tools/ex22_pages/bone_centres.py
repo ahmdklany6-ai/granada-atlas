@@ -9,9 +9,12 @@ from scipy.spatial import cKDTree
 from shapely.ops import substring
 import matplotlib.pyplot as plt
 C24 = LK[1][2].intersection(LK[3][2]).centroid; C12 = LK[1][2].intersection(LK[0][2]).centroid; C34 = LK[2][2].intersection(LK[3][2]).centroid
-s4, s2 = LK[3][2], LK[1][2]; LP, SC = STOPS[1], STOPS[0]
-top = s4.project(LP); a2 = s2.project(C24); b2 = s2.project(Point(443905, 4110370))
-M4 = substring(s4, top, s4.project(C24)); M2 = substring(s2, a2, b2); MAIN = [M4, M2]; LINKP = LineString([LP.coords[0], s4.interpolate(top).coords[0]])
+if HALF: C24, C12 = C12, C24                                                       # the base stays: the centre moves to street 1, far from the fence; the crossing near the fence is a small daily place
+s4, s2 = LK[0 if HALF else 3][2], LK[1][2]; LP, SC = STOPS[1], STOPS[0]
+top = s4.project(LP); a2 = s2.project(C24); b2 = s2.project(C12 if HALF else Point(443905, 4110370))
+M4 = substring(s4, top, s4.project(C24)); M2 = substring(s2, min(a2, b2), max(a2, b2))
+if HALF: top = s4.project(Point(442640, 4110600)); M4 = substring(s4, top, s4.project(C24)); M2 = substring(s2, a2 - 300, a2 + 330)
+MAIN = [M4, M2]; LINKP = LineString([LP.coords[0], s4.interpolate(top).coords[0]])
 # ---- walk along the lines
 net = unary_union([q for *_, q, _k in LK] + OPEN + VAL + [CH] + MAIN); P_, E_ = [], []
 for l in lin(net):
