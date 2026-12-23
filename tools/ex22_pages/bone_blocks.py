@@ -126,7 +126,7 @@ for q, b in BL:
     R.append([b, f_, a, c])
 # public blocks: a school beside each daily place and by the market, on whole blocks
 def pub(c, amin): z = [r for r in R if r[1] and amin < r[0].area < 1.9 * amin and r[1] not in (5, 6, 7, 8)]; r = min(z, key=lambda r: r[0].distance(c)); r[1] = 9; return r[0]
-PUB = [pub(C12, 5200), pub(C34, 5200), pub(Point(443330 if not HALF else 442420, 4110060), 5200)]
+PUB = [pub(C12, 5200), pub(C34, 5200), pub(Point(442420 if HALF else 443900 if EAST else 443330, 4109800 if EAST else 4110060), 5200)]
 if HALF:
     bad = [r for r in R if r[1] in HT and HT[r[1]] > ceilb(r[0]) - 1]; print('blocks over the flight ceiling', len(bad), 'work', sum(r[1] == 7 for r in R), 'gardens and sport', sum(r[1] == 8 for r in R), round(sum(r[0].area for r in R if r[1] == 8)), 'm2; homes closest to the fence %.0f m' % min(r[0].distance(K.FENCE) for r in R if r[1] in (2, 3, 4, 5))); assert not bad
 COV = {**({6: .50} if FRONT else {}), 5: .50, 4: .45, 3: .42, 2: .28}; T_ = {}
@@ -141,7 +141,7 @@ print('open land', round(OPENL.area), 'inside 10 min', round(100 * sum(r_[0].are
 # dead ends: each one must reach a street of the plan
 SN = unary_union([q.boundary for q, _ in BL] + mains[:-1])
 for i, q in enumerate(DE, 1):
-    if HALF and i > 3: continue
+    if HALF and i > 3 or EAST and i < 4: continue
     l = min(OPEN + [z for *_, z, _k in LK], key=lambda z: z.distance(Point(q))); assert l.distance(Point(q)) < 7 and l.distance(SN) < 1, i
 # ---------------------------------------------------------------- board
 COL = {6: ('4 floors, shops below', '#BC4B40'), 5: ('5 floors, shops below', '#5E1A22'), 4: ('4 floors', '#A63A36'), 3: ('3 floors', '#D3938B'), 2: ('2 floors', '#EFD5CB'), 9: ('School or nursery', '#C9A24B'), 0: ('Open fields', '#DDE7C4'), 7: ('Work', '#8FA9B5'), 8: ('Gardens and sport', '#C5D08F')}
@@ -204,3 +204,6 @@ for k in (5, 4, 3, 2, 9, 0): s.append('<rect x="%d" y="%d" width="40" height="26
 s.append('<rect x="%d" y="%d" width="40" height="26" rx="4" fill="#4A4340"/>' % (lx, ly - 22) + tx(lx + 54, ly, 'Old base building, kept', 25, '#4D3D37', 400)); lx += 390
 s.append('<path d="M%d,%dh50" stroke="%s" stroke-width="5" stroke-dasharray="14 9"/>' % (lx, ly - 9, RED) + tx(lx + 64, ly, 'Walk and bike', 25, '#4D3D37', 400))
 open(os.path.join(OUTD, 'blocks.html'), 'w').write(page(3000, 2090, ''.join(s)))
+
+if os.environ.get('DUMP'):                                                          # the geometry of this run, for steps_board.py
+    import pickle; pickle.dump(dict(R=R, LK=LK, CH=CH, OPEN=OPEN, SQ=SQ, OLDB=OLDB, C24=C24, C12=C12, C34=C34, PUB=PUB, BASE=BASE, OPENL=OPENL, homes=sum(hom.values()), PP=PP), open(os.environ['DUMP'], 'wb'))

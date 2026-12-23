@@ -12,6 +12,7 @@ from shapely.ops import linemerge
 from scipy.ndimage import gaussian_filter, map_coordinates
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 HALF = os.environ.get('HALF') == '1'                                              # owner, 23 Dec: the same method for half the base (the air base stays east of the fence line)
+EAST = os.environ.get('HALF') == '2'                                               # step 2 (owner, 23 Dec: half the base is the beginning, later the whole base goes): the land east of the fence
 if HALF: BASE = WEST
 HILL = K.strip(0, 62).intersection(WEST) if HALF else Polygon()                     # green hill along the fence
 OUTD = K.OUT; ROOT = K.ROOT
@@ -51,6 +52,7 @@ VAL = [v for v in keep[:4] if v.coords[-1][1] > 4110400 and not (HALF and v.coor
 def on(v, *p): return smooth(LineString(list(v.coords)[:-14] + list(p)), 1.6)          # the same flow line, on to the town (flow_paths.json)
 VAL = [on(v, (443480, 4110640), (443440, 4110790), (443375, 4110900)) if v.coords[-1][0] > 443300 else on(v, (442868, 4110668)) if v.coords[-1][0] > 442700 else on(v, (442190, 4110512)) for v in VAL]
 
+if EAST: BASE = K.KEEP; VAL = []; CH = max(lin(CH.intersection(K.KEEP.buffer(75))), key=lambda q: q.length)
 # links: real place → real place
 S_ = lambda *p: smooth(S(*p), 1.2)
 LK = [('Ermita square', 'the river', S_((442522, 4110850), (442590, 4110619), (442655, 4110420), (442645, 4110190), (442690, 4109800), (442717, 4109535), (442790, 4109260), (442770, 4108985)), 'c'),
@@ -59,15 +61,22 @@ LK = [('Ermita square', 'the river', S_((442522, 4110850), (442590, 4110619), (4
       ('Churriana health centre and schools', 'Buganvillas park', S_((443166, 4110924), (443234, 4110755), (443240, 4110225), (443275, 4109800), (443430, 4109400), (443700, 4109030), (443962, 4108876)), 'c'),
       ('Metro line', 'the river tip', LineString([(443604, 4110825), W(-60, 0), W(1250, 0), (443520, 4108900), (443640, 4108369), (443800, 4108104)]), 'w'),
       ('Camino Chirivi', 'the runway', S_((441804, 4110560), (441800, 4110428), (441955, 4110261), (442137, 4110107), (442365, 4109924), (442649, 4109926), (443000, 4109900), (443540, 4109990)), 'w')]
+if HALF or EAST:                                                                    # streets 2, 3 and 6 are drawn once for both steps and cut at the foot of the hill: step 1 keeps their place free, step 2 goes on
+    W2 = S_((441410, 4110375), (441640, 4110265), (442137, 4110200), (442640, 4110190), (443190, 4110215), (443420, 4110262), (443560, 4110330), (443720, 4110366), (443935, 4110370), (444150, 4110374), (444300, 4110348))
+    W3 = S_((442575, 4109262), (442790, 4109262), (443080, 4109240), (443300, 4109222), (443540, 4109215), (443998, 4109205), (444188, 4109139))
+    W6 = S_((441804, 4110560), (441800, 4110428), (441955, 4110261), (442137, 4110107), (442365, 4109924), (442649, 4109926), (443170, 4109915), (443540, 4109930), (443747, 4109918))
+    def cut_(q): d = q.project(q.intersection(max(lin(K.FENCE.buffer(62, cap_style=2).exterior.intersection(WEST.buffer(5))), key=lambda z: z.length)).centroid); from shapely.ops import substring as ss; return ss(q, 0, d), ss(q, d, q.length)
 if HALF:                                                                            # nothing crosses the fence: street 2 ends on street 4, street 4 runs down to the river, the fence hill has the long walk
     fx = lambda y, d: K.FENCE.interpolate(K.FENCE.project(Point(443400, y))).x - d
     s4 = S_((443166, 4110924), (443226, 4110755), (443215, 4110480), (443190, 4110215), (443165, 4109800), (443105, 4109420), (443060, 4109130), (443010, 4108880))
-    q24 = s4.interpolate(s4.project(Point(443190, 4110215))); q34 = s4.interpolate(s4.project(Point(443080, 4109240))); q64 = s4.interpolate(s4.project(Point(443170, 4109915)))
-    LK = [LK[0], ('Las Gabias', 'market square', S_((441410, 4110375), (441640, 4110265), (442137, 4110200), (442640, 4110190), (q24.x, q24.y)), 'c'),
-          ('the river', 'the south square', S_((442575, 4109262), (442790, 4109262), (q34.x, q34.y)), 'c'), ('La Paz station', 'the river', s4, 'c'),
-          ('Metro', 'the river, along the fence hill', S_(*[(fx(y, 30), y) for y in (4110745, 4110400, 4110000, 4109600, 4109200, 4108900, 4108640)]), 'w'),
-          ('Camino Chirivi', 'street 4', S_((441804, 4110560), (441800, 4110428), (441955, 4110261), (442137, 4110107), (442365, 4109924), (442649, 4109926), (q64.x, q64.y)), 'w')]
-    LK = [(a, b, LineString(list(q.coords) + ([(p.x, p.y), (p.x + 3, p.y)] if p is not None else [])), k_) for (a, b, q, k_), p in zip(LK, (None, q24, q34, None, None, q64))]
+    LK = [LK[0], ('Las Gabias', 'market square and the hill', cut_(W2)[0], 'c'), ('the river', 'the south square and the hill', cut_(W3)[0], 'c'), ('La Paz station', 'the river', s4, 'c'),
+          ('Metro', 'the river, along the fence hill', S_(*[(fx(y, 30), y) for y in (4110745, 4110400, 4110000, 4109600, 4109200, 4108900, 4108640)]), 'w'), ('Camino Chirivi', 'the hill', cut_(W6)[0], 'w')]
+if EAST:                                                                            # every street starts where step 1 left it and goes on to a real place in Armilla
+    _rx = lambda y: RL.interpolate(RL.project(Point(443540, y))).x; run = S_((443590, 4110800), (_rx(4110400), 4110400), (_rx(4110000), 4110000), (_rx(4109600), 4109600), (_rx(4109200), 4109200), (443500, 4108900), (443560, 4108560))
+    LK = [('Metro', 'the river, on the old runway', run, 'w'), ('Market square', 'Las Corrías square, Armilla', cut_(W2)[1], 'c'),
+          ('the south square', 'Santa María school', cut_(W3)[1], 'c'),
+          ('San Cayetano station', 'Buganvillas park', S_((443720, 4110860), (443702, 4110700), (443690, 4110366), (443745, 4109900), (443820, 4109400), (443962, 4108876)), 'c'), ('Metro', 'the river, on the old runway', run, 'w'),
+          ('Camino Chirivi', 'the street of San Cayetano', cut_(W6)[1], 'w')]
 OLDB = unary_union([q for q in polys(BLD.intersection(BASE)) if q.area > 60])
 for a_, b_, q_, k_ in LK: print(a_, 'clear of the old buildings by %.1f m' % q_.distance(OLDB)); assert OLDB.is_empty or q_.distance(OLDB) > 5
 NETW = unary_union([q for *_, q, _k in LK])
@@ -75,13 +84,14 @@ from shapely.ops import nearest_points
 OPEN = []
 for i, q in enumerate(DE, 1):
     if HALF and Point(q).distance(WEST) > 150 or HALF and i not in (1, 2, 3): continue
+    if EAST and i in (1, 2, 3): continue
     if NETW.distance(Point(q)) < 6: continue
     if i == 3: OPEN.append(L(q, (442520, 4110420), (442560, 4110196)))
     elif i == 2: OPEN.append(L(q, nearest_points(Point(q), LK[5][2])[1].coords[0]))
     elif i in (5, 10): OPEN.append(L(q, (443900, 4108735), nearest_points(Point(443800, 4108790), LK[3][2])[1].coords[0]))
     elif i == 13: OPEN.append(L(q, nearest_points(Point(q[0] - 60, q[1] + 60), LK[1][2])[1].coords[0]))
     else: OPEN.append(L(q, nearest_points(Point(q), NETW)[1].coords[0]))
-for i, q in enumerate(DE, 1): assert HALF and i > 3 or unary_union(OPEN + [NETW]).distance(Point(q)) < 7, i
+for i, q in enumerate(DE, 1): assert HALF and i > 3 or EAST and i < 4 or unary_union(OPEN + [NETW]).distance(Point(q)) < 7, i
 print('channel %.0f m, %.1f → %.1f' % (CH.length, h(*CH.coords[0]), h(*CH.coords[-1])), 'valleys', [(round(v.length), round(h(*v.coords[0]), 1), round(h(*v.coords[-1]), 1), [round(z) for z in v.coords[-1]]) for v in VAL])
 for a, b, q, _ in LK: hh = [h(*c) for c in q.coords]; print(a, '→', b, round(q.length), 'm', round(hh[0], 1), round(hh[-1], 1), 'mean %.1f %%' % (100 * abs(hh[-1] - hh[0]) / q.length))
 zz = [h(px_, py_) for px_ in np.arange(441400, 444200, 25) for py_ in np.arange(4108050, 4110850, 25) if BASE.contains(Point(px_, py_))]; print('base', round(min(zz)), round(max(zz)))

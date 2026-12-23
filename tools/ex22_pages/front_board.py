@@ -66,7 +66,7 @@ WORKC = '#8FA9B5'
 s = [rect(0, 0, W, H, GROUND), '<image href="data:image/jpeg;base64,%s" x="0" y="0" width="%d" height="%d"/>' % (raster(), MW, BAND_Y)]
 s.append('<defs><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stop-color="%s"/><stop offset="1" stop-color="%s" stop-opacity="0"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="%s" stop-opacity="0"/><stop offset="1" stop-color="%s"/></linearGradient></defs>' % ((GROUND,) * 4))
 s.append(pen.line(K.DIL, GROUND, 40) + pen.line(K.DIL, LIGHTBLUE, 24) + rect(0, 0, MW, 300, 'url(#gt)') + rect(MW - 130, 0, 132, BAND_Y, 'url(#gr)'))
-s.append((F(K.KEEP, '#ECE8E0') + F(K.RWY.buffer(22, cap_style=2) if K.RWY.geom_type != 'Polygon' else K.RWY, '#D2CCC3') + F(K.BLD.intersection(K.KEEP), '#C4BCB2')) if HALF else '')
+BASE_EL = len(s); s.append((F(K.KEEP, '#ECE8E0') + F(K.RWY.buffer(22, cap_style=2) if K.RWY.geom_type != 'Polygon' else K.RWY, '#D2CCC3') + F(K.BLD.intersection(K.KEEP), '#C4BCB2')) if HALF else '')
 s.append(F(B.BASE, GRD) + F(G5, LAWNC) + F(B.OPENL, FLD) + plan_trees(B.PARK0.intersection(B.BXG).difference(K.RIV.buffer(20)), 40, 4))
 s.append(F(B.HILL, '#97A15A') + plan_trees(B.HILL, 34, 9) if HALF else '')
 s.append(pen.line(K.RIV, PAPER, 38) + pen.line(K.RIV, LIGHTBLUE, 25))
@@ -83,6 +83,7 @@ if HALF:
     s.append(F(translate(WORK, 4, -4), INK, .16) + F(WORK, WORKC))
 s.append(F(YD, '#DADFBE') + F(translate(HB_, 4, -4), INK, .16) + F(HB_, HOMEW) + F(PUBS, GOLDL) + shadow(PB_, 6) + F(PB_, GOLD) + ('' if HALF else shadow(B.OLDB, 5) + F(B.OLDB, GOLD)) + shadow(BU[5], 7) + F(BU[5], DK5) + shadow(BU[6], 7) + F(BU[6], SHOPC))
 s += [pen.line(z, GROUND, 34) + pen.line(z, '#E3A58E', 16) for *_, q, k_ in B.LK if k_ == 'c' for z in lin(q.difference(B.BASE.union(B.PARK0)))]
+FENCE_EL = len(s)
 if HALF: fp = [pt(c) for c in K.FENCE.intersection(K.BASE).coords]; s.append(line(fp, INK, 2.4) + line(fp, INK, 7, '0.1 17'))
 s += [line([pt(c) for c in q.coords], '#E3A58E', 5) for *_, q, k_ in B.LK if k_ == 'c'] + [line([pt(c) for c in q.coords], RED, 2.6, '9 7', 'butt') for *_, q, k_ in B.LK if k_ == 'w']
 s += [F(q, PAPER) + pen.line(LineString(q.exterior.coords), RED, 10) for q in B.SQ]
@@ -106,12 +107,13 @@ else: s.append(line([pt(c) for c in K.BASE.exterior.coords], INK3, 2, '9 7', 'bu
 s.append(rail(K.L1) + rail(NEW, new=True))
 s += [stop((q.x, q.y)) for q in K.STOPS] + [stop(K.ARM)] + [stop((q.x, q.y), 13) for q in ST]
 s += [icon(k_, *pt((q.x, q.y))) for k_, q in ICON]
-s.append('<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>' + rect(-40, 1085, 570, 330, GROUND, 'opacity=".95" filter="url(#soft)"') + T(60, 1122, 'PUBLIC PLACES', 19, OXBLOOD, 'start', 700, 3) + ''.join(icon(k_, 78 + (i // 6) * 228, 1160 + (i % 6) * 43, 16) + T(106 + (i // 6) * 228, 1166 + (i % 6) * 43, n, 18, INK, 'start', 500, 0) for i, (k_, n) in enumerate(NAMES.items())))
-s.append(on_line([pt(c) for c in K.S((441900, 4109600), (442250, 4109330), (442560, 4108960), (442950, 4108640)).coords], 'RIVER PARK', OLIVE, 21, 8, 5, '46%', (GROUND, 6)))
+LEG0 = len(s); s.append('<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>' + rect(-40, 1085, 570, 330, GROUND, 'opacity=".95" filter="url(#soft)"') + T(60, 1122, 'PUBLIC PLACES', 19, OXBLOOD, 'start', 700, 3) + ''.join(icon(k_, 78 + (i // 6) * 228, 1160 + (i % 6) * 43, 16) + T(106 + (i // 6) * 228, 1166 + (i % 6) * 43, n, 18, INK, 'start', 500, 0) for i, (k_, n) in enumerate(NAMES.items())))
+LEG1 = len(s); s.append(on_line([pt(c) for c in K.S((441900, 4109600), (442250, 4109330), (442560, 4108960), (442950, 4108640)).coords], 'RIVER PARK', OLIVE, 21, 8, 5, '46%', (GROUND, 6)))
 for n, c in (('CHURRIANA', (442650, 4111560)), ('ARMILLA', (444250, 4111330)), ('LAS GABIAS', (440920, 4109990))): s.append(T(*pt(c), n, 19, OXBLOOD, 'middle', 700, 3, (GROUND, 7)))
 for n, c, an in (('SAN CAYETANO', (443745, 4110930), 'start'), ('LOS CHOPOS', (441120, 4110590), 'end')): s.append(T(*pt(c), n, 14, MET, an, 700, 1.4, (GROUND, 6)))
+NAME_EL = len(s)
 if HALF: b_ = pt((443770, 4109350)); s.append('<g transform="translate(%.1f %.1f) rotate(-90)">%s</g>' % (b_[0] + 4, b_[1], T(0, 0, 'AIR BASE STAYS', 19, OXBLOOD, 'middle', 700, 4)))
-s.append(T(60, 84, 'HALF THE BASE' if HALF else 'ALL THE BASE', 27, OXBLOOD, 'start', 700, 6) + T(56, 176, 'THE METRO FRONT', 92, OXBLOOD, 'start', 700, -1.5))
+MAP1 = len(s); s.append(T(60, 84, 'HALF THE BASE' if HALF else 'ALL THE BASE', 27, OXBLOOD, 'start', 700, 6) + T(56, 176, 'THE METRO FRONT', 92, OXBLOOD, 'start', 700, -1.5))
 sb = lambda m: 60 + m * k; y = 1462; s.append(''.join(rect(sb(a), y, (b - a) * k, 9, c, 'stroke="%s" stroke-width="1.6"' % INK) for a, b, c in ((0, 250, INK), (250, 500, PAPER), (500, 1000, INK))) + ''.join(T(sb(m), y - 12, t, 18, INK, 'middle', 600, 0) for m, t in ((0, '0'), (250, '250'), (500, '500'), (1000, '1,000 m'))))
 s.append('<g transform="translate(%.0f %d)"><circle r="21" fill="none" stroke="%s" stroke-width="2.4"/><path d="M0,-32 L8,6 L0,1 L-8,6 Z" fill="%s"/></g>' % (sb(1000) + 90, y - 4, INK, INK) + T(sb(1000) + 90, y - 42, 'N', 17, INK, 'middle', 700, 0))
 if HALF: s += [rect(655, y - 96 + i * 32, 24, 18, c, 'stroke="%s" stroke-width="1.4"' % INK3) + T(704, y - 81 + i * 32, n, 18, INK, 'start', 600, 0, (GROUND, 6)) for i, (n, c) in enumerate((('Work', WORKC), ('Gardens and sport', '#CDD79B')))]
