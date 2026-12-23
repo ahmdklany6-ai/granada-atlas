@@ -63,7 +63,8 @@ print('2040 houses on buildings of today: %.0f m2' % unary_union(bau).intersecti
 def T(x, y, t, s, c=INK, a='middle', w=600, sp=0, r=0, halo=7): return '<text x="%.0f" y="%.0f" font-size="%s" fill="%s" text-anchor="%s" font-weight="%d" letter-spacing="%s" stroke="%s" stroke-width="%s" paint-order="stroke" stroke-linejoin="round"%s>%s</text>' % (x, y, s, c, a, w, sp, PAPER, halo, ' transform="rotate(%s %.0f %.0f)"' % (r, x, y) if r else '', t)
 PL = {'San Cayetano': (0, -26, 'middle'), 'La Paz': (0, -26, 'middle'), 'Churriana de la Vega': (22, -16, 'start'), 'Arabuleila': (0, -26, 'middle'), 'La Gloria': (20, -14, 'start'), 'Los Chopos': (0, -26, 'middle'), 'Las Gabias': (-26, 8, 'end'),
       'Armilla': (28, 10, 'start'), 'Fernando de los Ríos': (-26, 4, 'end'), 'Sierra Nevada': (0, 44, 'middle'), 'Parque Tecnológico': (-24, -12, 'end'), 'Dílar': (0, 44, 'middle'), 'Nuevo Los Cármenes': (26, 14, 'start')}
-def stop(n, p): x, y = pt((p.x, p.y)); dx, dy, a = PL[n]; return '<circle cx="%.1f" cy="%.1f" r="12" fill="#fff" stroke="%s" stroke-width="6"/>' % (x, y, BLUE) + T(x + dx, y + dy, n, 24, BLUE, a, 600)
+NEW, NEWT = '#CDA23F', '#8A6414'                                               # the new line (southern extension), and its words
+def stop(n, p, c=BLUE, ct=BLUE): x, y = pt((p.x, p.y)); dx, dy, a = PL[n]; return '<circle cx="%.1f" cy="%.1f" r="12" fill="#fff" stroke="%s" stroke-width="6"/>' % (x, y, c) + T(x + dx, y + dy, n, 24, ct, a, 600)
 MAJ = {'motorway': 7.5, 'trunk': 7, 'primary': 6, 'secondary': 6, 'tertiary': 4.5}; ST = '#A5A3A0'
 top = max((c for l in getattr(l1, 'geoms', [l1]) for c in l.coords if c[1] <= Y1 - 10 and c[0] > 446900), key=lambda c: c[1]); tx, ty = pt(top)
 px, py = pt(park.representative_point().coords[0]); bx, by = pt((443050, 4109850))
@@ -72,10 +73,10 @@ svg = [G('Tones', '<image href="data:image/jpeg;base64,%s" width="%d" height="%d
        G('Base_inside', fill([base.buffer(-4)], '#FFFFFF')), G('Paths', stroke(hw('footway', 'path', 'track', 'cycleway', 'pedestrian', 'steps'), '#CFCDCA', 1)), G('Small_streets', stroke(hw('residential', 'living_street', 'unclassified', 'service'), '#BDBBB8', 1.8)),
        G('River', stroke(riv, WATER, 11)), G('Main_streets', *[stroke(hw(q, q + '_link'), ST, w) for q, w in reversed(MAJ.items())]),
        G('Buildings', fill(bld, '#D2CFCB')), G('Houses_2040', fill(bau, '#D2CFCB')), G('Park', fill([park], GREEN, 'stroke="%s" stroke-width="2.5"' % OLIVE)),
-       G('Base_boundary', stroke([base], RED, 6)), G('Metro', stroke([l1, ext, join], PAPER, 17), stroke([l1, ext, join], BLUE, 9)),
+       G('Base_boundary', stroke([base], RED, 6)), G('Metro', stroke([l1, ext, join], PAPER, 17), stroke([ext, join], NEW, 9), stroke([l1], BLUE, 9)),
        G('Names', *[T(x, y, n, 38, '#8A8784', sp=3, halo=10) for _, n, x, y in town], T(bx, by, 'ARMILLA AIR BASE', 30, RED, sp=5), T(*[v + e for v, e in zip(pt((442240, 4109230)), (0, 0))], 'RÍO DÍLAR', 26, '#5F8496', sp=4, r=42),
          '<path d="M%.0f %.0fL%.0f %.0f" stroke="%s" stroke-width="2.5"/>' % (px, py, px - 62, py + 8, OLIVE), T(px - 70, py + 16, 'PARK', 26, OLIVE, 'end', sp=2)),
-       G('Stations', *[stop(n, p) for n, p in s1 + s2], T(tx - 22, ty + 34, 'TO GRANADA', 26, BLUE, 'end', sp=2))]
+       G('Stations', *[stop(n, p, NEW, NEWT) for n, p in s2], *[stop(n, p) for n, p in s1], T(2700, 205, 'GRANADA LINE', 28, BLUE, sp=3), T(1880, 205, 'NEW LINE', 28, NEWT, sp=3), T(tx - 22, ty + 34, 'TO GRANADA', 26, BLUE, 'end', sp=2))]
 FONT = ''.join("@font-face{font-family:Plex;font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open(os.path.join(FD, f), 'rb').read()).decode()) for w, f in ((600, 'IBMPlexSans-SemiBold.ttf'),))
 HEAD = 'xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"' % (W, H, W, H); B = '<rect width="%d" height="%d" fill="%s"/>' % (W, H, PAPER) + ''.join(svg)
 open(os.path.join(OUT, 'present_map.html'), 'w').write('<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}@page{size:%dpx %dpx;margin:0}</style></head><body><svg %s style="font-family:Plex,sans-serif;display:block">%s</svg></body></html>' % (FONT, W, H, W, H, HEAD, B))
