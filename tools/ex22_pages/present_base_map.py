@@ -63,7 +63,8 @@ print('2040 houses on buildings of today: %.0f m2' % unary_union(bau).intersecti
 def T(x, y, t, s, c=INK, a='middle', w=600, sp=0, r=0, halo=7): return '<text x="%.0f" y="%.0f" font-size="%s" fill="%s" text-anchor="%s" font-weight="%d" letter-spacing="%s" stroke="%s" stroke-width="%s" paint-order="stroke" stroke-linejoin="round"%s>%s</text>' % (x, y, s, c, a, w, sp, PAPER, halo, ' transform="rotate(%s %.0f %.0f)"' % (r, x, y) if r else '', t)
 PL = {'San Cayetano': (0, -26, 'middle'), 'La Paz': (0, -26, 'middle'), 'Churriana de la Vega': (22, -16, 'start'), 'Arabuleila': (0, -26, 'middle'), 'La Gloria': (20, -14, 'start'), 'Los Chopos': (0, -26, 'middle'), 'Las Gabias': (-26, 8, 'end'),
       'Armilla': (28, 10, 'start'), 'Fernando de los Ríos': (-26, 4, 'end'), 'Sierra Nevada': (0, 44, 'middle'), 'Parque Tecnológico': (-24, -12, 'end'), 'Dílar': (0, 44, 'middle'), 'Nuevo Los Cármenes': (26, 14, 'start')}
-if os.environ.get('TRAIN'):                                                      # the Armilla stop moves to the start of the new train (owner, 23 Dec); the red line goes on to it
+STEP = int(os.environ.get('STEP', 0))                                            # 1 to 6: the maps one after the other (owner, 23 Dec): pale map, base divided, train, river, river and park, the park goes on along the river
+if os.environ.get('TRAIN') and STEP not in (1, 2):                               # the Armilla stop moves to the start of the new train (owner, 23 Dec); the red line goes on to it
     from shapely.ops import substring
     s1 = [(n, q) for n, q in s1 if n != 'Armilla']; ARM = min((Point(q) for q in json.load(open(os.environ['TRAIN']))['stops']), key=l1.distance)
     m_ = max(getattr(l1, 'geoms', [l1]), key=lambda q: q.length); a_ = m_.project(ARM); e_ = m_.project(Point(ext.coords[0])); print('Armilla stop moved %.0f m along the line, stop to line %.0f m' % (abs(a_ - e_), m_.distance(ARM)))
@@ -91,9 +92,23 @@ if os.environ.get('TRAIN'):                                                     
         for a, b, e in zip(c, c[1:], c[2:]):
             u, v = min(m, np.hypot(*(b - a)) / 2) * (a - b) / np.hypot(*(a - b)), min(m, np.hypot(*(e - b)) / 2) * (e - b) / np.hypot(*(e - b)); o += [(1 - t_) ** 2 * (b + u) + 2 * t_ * (1 - t_) * b + t_ ** 2 * (b + v) for t_ in np.linspace(0, 1, 9)]
         return LineString(o + [c[-1]])
+    if STEP in (1, 2): ARM = Point(l1.coords[0])
     NBASE = Polygon(R_['new_base']); LN = [soft(q, 14 if n == 'east' else 45) for n, q in R_['lines'].items()]; NB = '#2F5D7C'
     svg = [G('Present_state', '<g opacity="%s">' % os.environ.get('PALE', '.45'), *svg, '</g>'), G('New_base_boundary', fill([NBASE], '#EDEAE4'), '<g opacity=".6">%s</g>' % fill([b for b in bld if b.intersects(NBASE)], '#C9C6C2'), stroke([NBASE], '#1E1B1A', 7, 'stroke-dasharray="24 13" style="stroke-linecap:butt"')), G('New_train', stroke(LN, '#FFFFFF', 21), *[stroke([q], NB, 12, 'stroke-dasharray="30 15" style="stroke-linecap:butt"') for q in LN]),
            G('New_stations', *['<circle cx="%.1f" cy="%.1f" r="15" fill="#fff" stroke="%s" stroke-width="7.5"/>' % (*pt(q), NB) for q in R_['stops']], T(pt(ARM.coords[0])[0] + 30, pt(ARM.coords[0])[1] + 16, 'Armilla', 26, NB, 'start'), T(1790, 760, 'NEW TRAIN', 34, NB, sp=4), T(2352, 1010, 'AIR BASE', 28, '#1E1B1A', sp=4), T(2352, 1048, 'NEW BOUNDARY', 21, '#1E1B1A', sp=2))]
+if STEP:
+    frm = lambda n, *q: G(*q) if STEP >= n else ''
+    old, div, rail, stn = svg[0], svg[1], svg[2], svg[3]; FREE = base.difference(NBASE.buffer(1)); FREE = max(getattr(FREE, 'geoms', [FREE]), key=lambda q: q.area)
+    dil = [tr(f['geometry']) for f in load('water.json') if f['properties'].get('nm') == 'Río Dílar']; RP = Polygon(R_['river_park']); AQ = '#3FA7D0'
+    if STEP > 3: old = old.replace('RÍO DÍLAR</text>', '</text>')
+    stn = G('New_stations', *['<circle cx="%.1f" cy="%.1f" r="15" fill="#fff" stroke="%s" stroke-width="7.5"/>' % (*pt(q), NB) for q in R_['stops']], T(pt(ARM.coords[0])[0] + 30, pt(ARM.coords[0])[1] + 16, 'Armilla', 26, NB, 'start'), T(2270, 1770, 'NEW TRAIN', 34, NB, 'start', sp=4)) if STEP > 2 else ''
+    print('step', STEP, 'opened %.0f m2, stays %.0f m2, river park %.0f m2' % (FREE.area, NBASE.area, RP.area))
+    svg = [old, T(bx, by, 'ARMILLA AIR BASE', 30, '#2B2725', sp=5) if STEP == 1 else '',
+           frm(2, 'Opened_part', fill([FREE], '#F4E4E0')), div if STEP > 1 else '', frm(2, 'Opened_edge', stroke([FREE], RED if STEP == 2 else '#B98A84', 7 if STEP == 2 else 4)),
+           frm(6, 'River_park', fill([RP], '#C3CD8F', 'stroke="%s" stroke-width="3"' % OLIVE)), frm(5, 'Park', fill([park], '#93A34B', 'stroke="%s" stroke-width="4"' % OLIVE)), frm(4, 'River', stroke(dil, '#FFFFFF', 22 if STEP < 6 else 0), stroke(dil, AQ, 13)),
+           rail if STEP > 2 else '', stn,
+           G('Names_new', *([T(2352, 1010, 'AIR BASE', 28, '#1E1B1A', sp=4), T(2352, 1048, 'NEW BOUNDARY', 21, '#1E1B1A', sp=2)] if STEP > 1 else []), T(1800, 800, 'NEW NEIGHBOURHOOD', 30, RED, sp=4) if STEP > 1 else '', T(1800, 842, '%.2f km²' % (FREE.area / 1e6), 26, RED, sp=1) if STEP == 2 else '', T(2352, 1086, '%.2f km²' % (NBASE.area / 1e6), 24, '#1E1B1A', sp=1) if STEP == 2 else '',
+             T(*pt((442240, 4109230)), 'RÍO DÍLAR', 32, '#2280A8', sp=5, r=42) if STEP in (4, 5) else '', T(px - 70, py + 16, 'PARK', 32, OLIVE, 'end', sp=3) if STEP == 5 else '', T(*[v + e for v, e in zip(pt((442240, 4109230)), (-22, 22))], 'RIVER PARK', 38, OLIVE, sp=5, r=42) if STEP == 6 else '')]
 FONT = ''.join("@font-face{font-family:Plex;font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open(os.path.join(FD, f), 'rb').read()).decode()) for w, f in ((600, 'IBMPlexSans-SemiBold.ttf'),))
 HEAD = 'xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"' % (W, H, W, H); B = '<rect width="%d" height="%d" fill="%s"/>' % (W, H, PAPER) + ''.join(svg)
-open(os.path.join(OUT, 'present_map.html'), 'w').write('<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}@page{size:%dpx %dpx;margin:0}</style></head><body><svg %s style="font-family:Plex,sans-serif;display:block">%s</svg></body></html>' % (FONT, W, H, W, H, HEAD, B))
+open(os.path.join(OUT, 'step%d.html' % STEP if STEP else 'present_map.html'), 'w').write('<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}@page{size:%dpx %dpx;margin:0}</style></head><body><svg %s style="font-family:Plex,sans-serif;display:block">%s</svg></body></html>' % (FONT, W, H, W, H, HEAD, B))
