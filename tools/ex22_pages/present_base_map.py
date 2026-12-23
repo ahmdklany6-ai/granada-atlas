@@ -63,7 +63,11 @@ print('2040 houses on buildings of today: %.0f m2' % unary_union(bau).intersecti
 def T(x, y, t, s, c=INK, a='middle', w=600, sp=0, r=0, halo=7): return '<text x="%.0f" y="%.0f" font-size="%s" fill="%s" text-anchor="%s" font-weight="%d" letter-spacing="%s" stroke="%s" stroke-width="%s" paint-order="stroke" stroke-linejoin="round"%s>%s</text>' % (x, y, s, c, a, w, sp, PAPER, halo, ' transform="rotate(%s %.0f %.0f)"' % (r, x, y) if r else '', t)
 PL = {'San Cayetano': (0, -26, 'middle'), 'La Paz': (0, -26, 'middle'), 'Churriana de la Vega': (22, -16, 'start'), 'Arabuleila': (0, -26, 'middle'), 'La Gloria': (20, -14, 'start'), 'Los Chopos': (0, -26, 'middle'), 'Las Gabias': (-26, 8, 'end'),
       'Armilla': (28, 10, 'start'), 'Fernando de los Ríos': (-26, 4, 'end'), 'Sierra Nevada': (0, 44, 'middle'), 'Parque Tecnológico': (-24, -12, 'end'), 'Dílar': (0, 44, 'middle'), 'Nuevo Los Cármenes': (26, 14, 'start')}
-if os.environ.get('TRAIN'): PL['Armilla'] = (0, -26, 'middle')
+if os.environ.get('TRAIN'):                                                      # the Armilla stop moves to the start of the new train (owner, 23 Dec); the red line goes on to it
+    from shapely.ops import substring
+    s1 = [(n, q) for n, q in s1 if n != 'Armilla']; ARM = min((Point(q) for q in json.load(open(os.environ['TRAIN']))['stops']), key=l1.distance)
+    m_ = max(getattr(l1, 'geoms', [l1]), key=lambda q: q.length); a_ = m_.project(ARM); e_ = m_.project(Point(ext.coords[0])); print('Armilla stop moved %.0f m along the line, stop to line %.0f m' % (abs(a_ - e_), m_.distance(ARM)))
+    ext = LineString([*list(ext.coords)[::-1], *substring(m_, e_, a_).coords]); l1 = substring(m_, a_, m_.length if e_ < a_ else 0)
 NEW, NEWT = RED, RED                                               # the new line (southern extension), and its words
 def stop(n, p, c=BLUE, ct=BLUE): x, y = pt((p.x, p.y)); dx, dy, a = PL[n]; return '<circle cx="%.1f" cy="%.1f" r="12" fill="#fff" stroke="%s" stroke-width="6"/>' % (x, y, c) + T(x + dx, y + dy, n, 24, ct, a, 600)
 MAJ = {'motorway': 7.5, 'trunk': 7, 'primary': 6, 'secondary': 6, 'tertiary': 4.5}; ST = '#A5A3A0'
@@ -89,7 +93,7 @@ if os.environ.get('TRAIN'):                                                     
         return LineString(o + [c[-1]])
     NBASE = Polygon(R_['new_base']); LN = [soft(q) for q in R_['lines'].values()]; NB = '#2F5D7C'
     svg = [G('Present_state', '<g opacity="%s">' % os.environ.get('PALE', '.45'), *svg, '</g>'), G('New_base_boundary', fill([NBASE], '#EDEAE4'), '<g opacity=".6">%s</g>' % fill([b for b in bld if b.intersects(NBASE)], '#C9C6C2'), stroke([NBASE], '#1E1B1A', 7, 'stroke-dasharray="24 13" style="stroke-linecap:butt"')), G('New_train', stroke(LN, '#FFFFFF', 21), *[stroke([q], NB, 12, 'stroke-dasharray="30 15" style="stroke-linecap:butt"') for q in LN]),
-           G('New_stations', *['<circle cx="%.1f" cy="%.1f" r="15" fill="#fff" stroke="%s" stroke-width="7.5"/>' % (*pt(q), NB) for q in R_['stops']], T(1790, 760, 'NEW TRAIN', 34, NB, sp=4), T(2352, 1010, 'AIR BASE', 28, '#1E1B1A', sp=4), T(2352, 1048, 'NEW BOUNDARY', 21, '#1E1B1A', sp=2))]
+           G('New_stations', *['<circle cx="%.1f" cy="%.1f" r="15" fill="#fff" stroke="%s" stroke-width="7.5"/>' % (*pt(q), NB) for q in R_['stops']], T(pt(ARM.coords[0])[0] + 30, pt(ARM.coords[0])[1] + 16, 'Armilla', 26, NB, 'start'), T(1790, 760, 'NEW TRAIN', 34, NB, sp=4), T(2352, 1010, 'AIR BASE', 28, '#1E1B1A', sp=4), T(2352, 1048, 'NEW BOUNDARY', 21, '#1E1B1A', sp=2))]
 FONT = ''.join("@font-face{font-family:Plex;font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open(os.path.join(FD, f), 'rb').read()).decode()) for w, f in ((600, 'IBMPlexSans-SemiBold.ttf'),))
 HEAD = 'xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"' % (W, H, W, H); B = '<rect width="%d" height="%d" fill="%s"/>' % (W, H, PAPER) + ''.join(svg)
 open(os.path.join(OUT, 'present_map.html'), 'w').write('<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}@page{size:%dpx %dpx;margin:0}</style></head><body><svg %s style="font-family:Plex,sans-serif;display:block">%s</svg></body></html>' % (FONT, W, H, W, H, HEAD, B))
