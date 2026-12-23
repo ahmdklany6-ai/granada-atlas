@@ -63,6 +63,7 @@ print('2040 houses on buildings of today: %.0f m2' % unary_union(bau).intersecti
 def T(x, y, t, s, c=INK, a='middle', w=600, sp=0, r=0, halo=7): return '<text x="%.0f" y="%.0f" font-size="%s" fill="%s" text-anchor="%s" font-weight="%d" letter-spacing="%s" stroke="%s" stroke-width="%s" paint-order="stroke" stroke-linejoin="round"%s>%s</text>' % (x, y, s, c, a, w, sp, PAPER, halo, ' transform="rotate(%s %.0f %.0f)"' % (r, x, y) if r else '', t)
 PL = {'San Cayetano': (0, -26, 'middle'), 'La Paz': (0, -26, 'middle'), 'Churriana de la Vega': (22, -16, 'start'), 'Arabuleila': (0, -26, 'middle'), 'La Gloria': (20, -14, 'start'), 'Los Chopos': (0, -26, 'middle'), 'Las Gabias': (-26, 8, 'end'),
       'Armilla': (28, 10, 'start'), 'Fernando de los Ríos': (-26, 4, 'end'), 'Sierra Nevada': (0, 44, 'middle'), 'Parque Tecnológico': (-24, -12, 'end'), 'Dílar': (0, 44, 'middle'), 'Nuevo Los Cármenes': (26, 14, 'start')}
+if os.environ.get('TRAIN'): PL['Armilla'] = (0, -26, 'middle')
 NEW, NEWT = RED, RED                                               # the new line (southern extension), and its words
 def stop(n, p, c=BLUE, ct=BLUE): x, y = pt((p.x, p.y)); dx, dy, a = PL[n]; return '<circle cx="%.1f" cy="%.1f" r="12" fill="#fff" stroke="%s" stroke-width="6"/>' % (x, y, c) + T(x + dx, y + dy, n, 24, ct, a, 600)
 MAJ = {'motorway': 7.5, 'trunk': 7, 'primary': 6, 'secondary': 6, 'tertiary': 4.5}; ST = '#A5A3A0'
@@ -75,9 +76,20 @@ svg = ['<g id="Background" opacity="%s">' % FADE, G('Tones', '<image href="data:
        G('Main_streets', *[stroke(hw(q, q + '_link'), ST, w) for q, w in reversed(MAJ.items())]),
        G('Buildings', fill(bld, '#D2CFCB')), G('Houses_2040', fill(bau, '#D2CFCB')), '</g>', G('River', stroke(riv, WATER, 11)), G('Park', fill([park], GREEN, 'stroke="%s" stroke-width="2.5"' % OLIVE)),
        G('Base_boundary', stroke([base], '#2B2725', 6)), G('Metro', stroke([l1, ext, join], PAPER, 17), stroke([ext, join], NEW, 9), stroke([l1], BLUE, 9)),
-       G('Names', *[T(x, y, n, 38, '#8A8784', sp=3, halo=10) for _, n, x, y in town], T(bx, by, 'ARMILLA AIR BASE', 30, '#2B2725', sp=5), T(*[v + e for v, e in zip(pt((442240, 4109230)), (0, 0))], 'RÍO DÍLAR', 26, '#5F8496', sp=4, r=42),
+       G('Names', *[T(x, y, n, 38, '#8A8784', sp=3, halo=10) for _, n, x, y in town], '' if os.environ.get('TRAIN') else T(bx, by, 'ARMILLA AIR BASE', 30, '#2B2725', sp=5), T(*[v + e for v, e in zip(pt((442240, 4109230)), (0, 0))], 'RÍO DÍLAR', 26, '#5F8496', sp=4, r=42),
          '<path d="M%.0f %.0fL%.0f %.0f" stroke="%s" stroke-width="2.5"/>' % (px, py, px - 62, py + 8, OLIVE), T(px - 70, py + 16, 'PARK', 26, OLIVE, 'end', sp=2)),
        G('Stations', *[stop(n, p, NEW, NEWT) for n, p in s2], *[stop(n, p) for n, p in s1], T(2700, 205, 'GRANADA LINE', 28, BLUE, sp=3), T(1880, 205, 'NEW LINE', 28, NEWT, sp=3), T(tx - 22, ty + 34, 'TO GRANADA', 26, BLUE, 'end', sp=2))]
+if os.environ.get('TRAIN'):                                                      # the owner's new train route (23 Dec) over the whole map at low opacity, as in the owner's picture
+    R_ = json.load(open(os.environ['TRAIN']))
+    def soft(l, m=45):
+        """corners turned into curves, m metres before and after"""
+        c = [np.array(q) for q in l]; o = [c[0]]
+        for a, b, e in zip(c, c[1:], c[2:]):
+            u, v = min(m, np.hypot(*(b - a)) / 2) * (a - b) / np.hypot(*(a - b)), min(m, np.hypot(*(e - b)) / 2) * (e - b) / np.hypot(*(e - b)); o += [(1 - t_) ** 2 * (b + u) + 2 * t_ * (1 - t_) * b + t_ ** 2 * (b + v) for t_ in np.linspace(0, 1, 9)]
+        return LineString(o + [c[-1]])
+    NBASE = Polygon(R_['new_base']); LN = [soft(q) for q in R_['lines'].values()]; NB = '#2F5D7C'
+    svg = [G('Present_state', '<g opacity="%s">' % os.environ.get('PALE', '.45'), *svg, '</g>'), G('New_base_boundary', fill([NBASE], '#EDEAE4'), '<g opacity=".6">%s</g>' % fill([b for b in bld if b.intersects(NBASE)], '#C9C6C2'), stroke([NBASE], '#1E1B1A', 7, 'stroke-dasharray="24 13" style="stroke-linecap:butt"')), G('New_train', stroke(LN, '#FFFFFF', 21), *[stroke([q], NB, 12, 'stroke-dasharray="30 15" style="stroke-linecap:butt"') for q in LN]),
+           G('New_stations', *['<circle cx="%.1f" cy="%.1f" r="15" fill="#fff" stroke="%s" stroke-width="7.5"/>' % (*pt(q), NB) for q in R_['stops']], T(1790, 760, 'NEW TRAIN', 34, NB, sp=4), T(2352, 1010, 'AIR BASE', 28, '#1E1B1A', sp=4), T(2352, 1048, 'NEW BOUNDARY', 21, '#1E1B1A', sp=2))]
 FONT = ''.join("@font-face{font-family:Plex;font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open(os.path.join(FD, f), 'rb').read()).decode()) for w, f in ((600, 'IBMPlexSans-SemiBold.ttf'),))
 HEAD = 'xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"' % (W, H, W, H); B = '<rect width="%d" height="%d" fill="%s"/>' % (W, H, PAPER) + ''.join(svg)
 open(os.path.join(OUT, 'present_map.html'), 'w').write('<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}@page{size:%dpx %dpx;margin:0}</style></head><body><svg %s style="font-family:Plex,sans-serif;display:block">%s</svg></body></html>' % (FONT, W, H, W, H, HEAD, B))
