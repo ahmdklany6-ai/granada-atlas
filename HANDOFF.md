@@ -1562,3 +1562,13 @@ all traced from a hand sketch, ±15 m).
   stops closing a ring with the south extension; bike loop 8.6 km. Checked: 0 m² on houses, about 95 % of homes near school and health
   (640 m straight line), about 19,000 homes (estimate, 120 m² gross each).
 - Outputs, the KMZ files, `bau.json`, fonts and present layers stay in the scratchpad, not in the repo.
+
+**Train and closed blocks (owner, 23 Dec 2026, on the two steps and the half-base board).** A train line runs where the owner drew it: from the new
+metro line along the foot of the hill, over the river, towards Alhendín (the town in that direction; the owner gave no name). Drawn like the new
+metro line (blue dashes, same rings), one legend entry "New metro and train". From the fence: hill 46 m, two tracks 10 m, street 12 m, work
+buildings (`HLW, TRK, STR` in `front_board.py`, the same numbers in plan and section). 3.1 km on the map, 3 stations (867 and 690 m apart), no house and no new block touched.
+Blocks are drawn closed, without the green court (`blocks()` with HALF); the homes estimate is unchanged and still counts courts, and section 1 still
+shows a courtyard behind the shops. The whole-base board and older maps keep the open blocks.
+Open point: beside the runway the approximate flight ceiling is lower than 7 m on about 780 m of the line (lower than 5.5 m on 440 m, lowest 2.4 m), so while the
+base stays a train with wires cannot run there on the ground, and the 4.6 m hill is too high there too. Proposed: the train under the hill on that stretch. Not decided.
+

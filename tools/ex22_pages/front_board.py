@@ -22,6 +22,8 @@ if HALF:                                                                       #
     cutp = tr_.project(Point(443385, 4110765)); NEW = LineString(list(WLINK.coords) + list(substring(tr_, 0, cutp).simplify(3).coords)[1:] + list(K.S((443425, 4110791), (443500, 4110811), (443604, 4110827)).coords)); assert NEW.intersection(K.KEEP.buffer(-2)).length < 1
 hit = K.BLD.intersection(NEW.buffer(4)); print('new line %.0f m, houses hit %.0f m2' % (NEW.length, hit.area)); assert hit.area < 1
 on = lambda q: tr_.interpolate(tr_.project(q.intersection(tr_.buffer(3)).centroid))
+# west of the fence: hill, two tracks, street, then the work buildings (68 m from the fence in the plan)
+HLW, TRK, STR = 46, 10, 12; TRW = HLW + TRK / 2; west = lambda d, y_: min((K.FENCE.parallel_offset(d, sd) for sd in ('left', 'right')), key=lambda q: q.centroid.x).intersection(LineString([(443000, y_), (443800, y_)])).x
 ST = [on(B.LK[3][2]), on(B.LK[0][2]), on(B.LK[5][2])]; d_ = sorted([NEW.project(p) for p in ST] + [0, NEW.length]); print('between stops', [round(b - a) for a, b in zip(d_, d_[1:])], 'San Cayetano', round(SC_.distance(ST[0])))
 
 # ================================================================ the plan
@@ -59,7 +61,7 @@ print('homes within 10 min walk: health %s %%, school %s %%, nursery or school %
 assert near[0][0] > 95, near
 G5 = unary_union([B.HILL, B.PARK0.intersection(box(441000, 4107800, 444600, 4111000))] + [v.buffer(36) for v in B.VAL] + [B.CH.buffer(26)])
 def blocks(q, f_):
-    if q.area < 2300: return q, Polygon()
+    if HALF or q.area < 2300: return q, Polygon()                              # the two-step design: blocks closed from above, no green inside (owner, 23 Dec)
     return ring_block(q, {6: 13, 5: 13, 4: 13, 3: 12, 2: 11}[f_])
 RB = {k_: [blocks(r[0], k_) for r in B.R if r[1] == k_] for k_ in (6, 5, 4, 3, 2)}
 BU = {k_: U([a for a, _ in v]) for k_, v in RB.items()}; YD = U([b for v in RB.values() for _, b in v if not b.is_empty]); PUBS = U([q for k_, q in PL if not (HALF and k_ == 'sport')]); WORK = U([blocks(r[0], 2)[0] for r in B.R if r[1] == 7]); GARD = U([r[0] for r in B.R if r[1] == 8] + [q for k_, q in PL if HALF and k_ == 'sport'])
@@ -86,14 +88,25 @@ s.append(F(YD, '#DADFBE') + F(translate(HB_, 4, -4), INK, .16) + F(HB_, HOMEW) +
 s += [pen.line(z, GROUND, 34) + pen.line(z, '#E3A58E', 16) for *_, q, k_ in B.LK if k_ == 'c' for z in lin(q.difference(B.BASE.union(B.PARK0)))]
 FENCE_EL = len(s)
 if HALF: fp = [pt(c) for c in K.FENCE.intersection(K.BASE).coords]; s.append(line(fp, INK, 2.4) + line(fp, INK, 7, '0.1 17'))
-s += [line([pt(c) for c in q.coords], '#E3A58E', 5) for *_, q, k_ in B.LK if k_ == 'c'] + [line([pt(c) for c in q.coords], RED, 2.6, '9 7', 'butt') for *_, q, k_ in B.LK if k_ == 'w']
+s += [line([pt(c) for c in q.coords], '#E3A58E', 5) for *_, q, k_ in B.LK if k_ == 'c'] + [line([pt(c) for c in q.coords], RED, 2.6, '9 7', 'butt') for i_, (*_, q, k_) in enumerate(B.LK) if k_ == 'w' and not (HALF and i_ == 4)]
 s += [F(q, PAPER) + pen.line(LineString(q.exterior.coords), RED, 10) for q in B.SQ]
 if HALF:                                                                      # one walk and bike loop: river park, fence hill, metro front
     rl = K.BASE.exterior.intersection(B.PARK0.buffer(30)); rl = max(lin(rl), key=lambda q: q.length); s.append(line([pt(c) for c in rl.simplify(2).coords], RED, 2.6, '9 7', 'butt') + line([pt(c) for c in K.BASE.exterior.difference(rl.buffer(3)).intersection(K.KEEP.buffer(4)).coords] if K.BASE.exterior.difference(rl.buffer(3)).intersection(K.KEEP.buffer(4)).geom_type == 'LineString' else [], INK3, 2, '9 7', 'butt')); print('river path %.0f m' % rl.length)
+    HWK = LineString([(west(HLW / 2, v), v) for v in (4110745, 4108420)]); c_ = HWK.intersection(rl); c_ = min(getattr(c_, 'geoms', [c_]), key=lambda c: -c.y); HWK = substring(HWK, 0, HWK.project(c_))   # on the crest, from the metro to the river path
+    s.append(line([pt(c) for c in HWK.coords], RED, 2.6, '9 7', 'butt')); print('walk on the hill %.0f m' % HWK.length)
 else: s.append(line([pt(c) for c in K.BASE.exterior.coords], INK3, 2, '9 7', 'butt'))
 s.append(rail(K.L1) + rail(NEW, new=True))
 s += [stop((q.x, q.y)) for q in K.STOPS] + [stop(K.ARM)] + [stop((q.x, q.y), 13) for q in ST]
 s += [icon(k_, *pt((q.x, q.y))) for k_, q in ICON]
+TRAIN_EL = len(s)
+if HALF:                                                                      # the train along the foot of the hill and over the river (owner's orange line, 23 Dec 2026)
+    y0_ = NEW.intersection(LineString([(west(TRW, 4110700), 4110690), (west(TRW, 4110700), 4111000)])).y
+    TRAIN = K.S((west(TRW, 4110700), y0_), *[(west(TRW, v), v) for v in (4110400, 4109900, 4109300, 4108800)], (443350, 4108540), (443310, 4108100), (443288, 4107700))
+    TST = [TRAIN.interpolate(0)] + [TRAIN.interpolate(TRAIN.project(Point(west(TRW, v), v))) for v in (4109922, 4109232)]; tb_ = TRAIN.buffer(5)
+    print('train %.0f m, houses hit %.0f m2, new blocks hit %.0f m2, between stations %s' % (TRAIN.length, K.BLD.difference(K.BASE).intersection(tb_).area, unary_union([r[0] for r in B.R]).intersection(tb_).area, [round(TRAIN.project(b) - TRAIN.project(a)) for a, b in zip(TST, TST[1:])]))
+    cv_ = [B.ceil_(*TRAIN.interpolate(d).coords[0]) for d in range(0, 2300, 10)]; print('street to the work buildings %.1f m; line under a ceiling lower than 5.5 m (wires): %d m, than 7 m (masts): %d m, lowest %.1f m' % (WORK.distance(TRAIN) - TRK / 2, 10 * sum(v < 5.5 for v in cv_), 10 * sum(v < 7 for v in cv_), min(cv_)))
+    tp_ = [pt(c) for c in TRAIN.coords]; TR_ = line(tp_, GROUND, 12) + line(tp_, MET, 9, '19 10', 'butt') + ''.join(stop((q.x, q.y), 13) for q in TST)   # the same blue dashes as the new metro (owner); the halo is thinner so the work blocks stay whole
+    s.append(TR_ + ''.join(T(pt((443330, 4107935))[0] + 6, pt((443330, 4107935))[1] + dy_, t_, 14, MET, 'start', 700, 1.4, (GROUND, 6)) for t_, dy_ in (('TRAIN', -18), ('TO ALHENDÍN', 0))))
 LEG0 = len(s); s.append('<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>' + rect(-40, 1085, 570, 330, GROUND, 'opacity=".95" filter="url(#soft)"') + T(60, 1122, 'PUBLIC PLACES', 19, OXBLOOD, 'start', 700, 3) + ''.join(icon(k_, 78 + (i // 6) * 228, 1160 + (i % 6) * 43, 16) + T(106 + (i // 6) * 228, 1166 + (i % 6) * 43, n, 18, INK, 'start', 500, 0) for i, (k_, n) in enumerate(NAMES.items())))
 LEG1 = len(s); s.append(on_line([pt(c) for c in K.S((441900, 4109600), (442250, 4109330), (442560, 4108960), (442950, 4108640)).coords], 'RIVER PARK', OLIVE, 21, 8, 5, '46%', (GROUND, 6)))
 for n, c in (('CHURRIANA', (442650, 4111560)), ('ARMILLA', (444250, 4111330)), ('LAS GABIAS', (440920, 4109990))): s.append(T(*pt(c), n, 19, OXBLOOD, 'middle', 700, 3, (GROUND, 7)))
@@ -104,7 +117,7 @@ MAP1 = len(s); s.append(T(60, 84, 'HALF THE BASE' if HALF else 'ALL THE BASE', 2
 sb = lambda m: 60 + m * k; y = 1462; s.append(''.join(rect(sb(a), y, (b - a) * k, 9, c, 'stroke="%s" stroke-width="1.6"' % INK) for a, b, c in ((0, 250, INK), (250, 500, PAPER), (500, 1000, INK))) + ''.join(T(sb(m), y - 12, t, 18, INK, 'middle', 600, 0) for m, t in ((0, '0'), (250, '250'), (500, '500'), (1000, '1,000 m'))))
 s.append('<g transform="translate(%.0f %d)"><circle r="21" fill="none" stroke="%s" stroke-width="2.4"/><path d="M0,-32 L8,6 L0,1 L-8,6 Z" fill="%s"/></g>' % (sb(1000) + 90, y - 4, INK, INK) + T(sb(1000) + 90, y - 42, 'N', 17, INK, 'middle', 700, 0))
 if HALF: s += [rect(655, y - 96 + i * 32, 24, 18, c, 'stroke="%s" stroke-width="1.4"' % INK3) + T(704, y - 81 + i * 32, n, 18, INK, 'start', 600, 0, (GROUND, 6)) for i, (n, c) in enumerate((('Work', WORKC), ('Gardens and sport', '#CDD79B')))]
-for i, (t_, new_) in enumerate((('Metro, south extension', False), ('New metro front line', True))):
+for i, (t_, new_) in enumerate((('Metro, south extension', False), ('New metro and train' if HALF else 'New metro front line', True))):
     yy_ = y - 24 + i * 32; s.append(line([(620, yy_), (690, yy_)], MET, 9, '19 10' if new_ else '', 'butt') + ('' if new_ else line([(624, yy_), (690, yy_)], PAPER, 3.4, '1 11')) + T(704, yy_ + 6, t_, 18, INK, 'start', 600, 0, (GROUND, 6)))
 def mark(p, u, L_, t, both=True):                                                  # where a section is cut
     p, u = np.array(p, float), np.array(u, float) / np.linalg.norm(u); a, b = pt(p - u * L_), pt(p + u * L_); r = 15
@@ -229,10 +242,10 @@ def lab(xc, t): return rect(xc - 20, G + 18, 40, 5, INK3) + T(xc, G + 54, t, 21,
 s.append(lab(x0 + hw * m / 2, 'CHURRIANA') + lab(g(-11), 'STREET TODAY') + rect(g(24), G + 6, fw * m, 5, SHOPC) + T(g(24 + fw / 2), G + 54, 'SHOPS, HOMES ABOVE', 21, INK, 'middle', 700, 2) + lab(g(yx) + (xe - g(yx)) / 2, 'COURTYARD'))
 if HALF:                                                                      # section 2: from the homes to the fence, under the flight ceiling measured along the cut
     G2 = 2424; Y2 = 2116; s.append(line([(60, Y2), (W - 60, Y2)], RED, 3) + '<circle cx="75" cy="%d" r="17" fill="%s"/>' % (Y2 + 44, INK) + T(75, Y2 + 52, '2', 21, PAPER, 'middle', 700, 0) + T(108, Y2 + 54, 'HIGHER WHEN FARTHER FROM THE FENCE', 27, OXBLOOD, 'start', 700, 6))
-    TOT = 206; n_ = (W - 120) / TOT; X_ = lambda a: 60 + a * n_; pq = pp * n_ / m * 1.12; FX = 186                      # FX: the fence, metres from the left end
-    # west to east: yard 8, homes 3 floors 12, street 12, homes 2 floors 11, yard 20, homes 2 floors 11, street 12, work 26, street 12, hill 62, fence
+    TOT = 200; n_ = (W - 120) / TOT; X_ = lambda a: 60 + a * n_; pq = pp * n_ / m * 1.12; FX = 180                      # FX: the fence, metres from the left end
+    # west to east: yard 8, homes 3 floors 12, street 12, homes 2 floors 11, yard 20, homes 2 floors 11, street 12, work 26, street 12, train 10, hill 46, fence
     e_ = [0]
-    for w_ in (8, 12, 12, 11, 20, 11, 12, 26, 12, 62): e_.append(e_[-1] + w_)
+    for w_ in (8, 12, 12, 11, 20, 11, 12, 26, STR, TRK + HLW): e_.append(e_[-1] + w_)
     assert e_[-1] == FX
     cl = lambda a: B.ceil_(f0.x - (FX - a), f0.y)                                 # allowed height above the ground at this distance
     cp = [(a, cl(a)) for a in range(0, FX + 1, 20)]; print('ceiling along section 2', [round(v, 1) for _, v in cp])
@@ -246,16 +259,17 @@ if HALF:                                                                      # 
     s.append(house(e_[1], 12, 3, '#8A8178') + house(e_[3], 11, 2, '#B5ADA3', 1) + house(e_[5], 11, 2, '#B5ADA3', 2) + house(e_[7], 26, 2, WORKC, 1))
     for a in (e_[2], e_[6], e_[8]): s.append(vtree(X_(a + 1.6), G2, 5.4 * n_, int(a) % 3) + person(X_(a + 2.6), G2, pq, a > 60, top=RED if a > 60 else CHART, skin=2, hs='long') + car_f(X_(a + 5.6), G2, n_, BLUEDEEP if a < 90 else CHART) + car_f(X_(a + 8.4), G2, n_, RED))
     s.append(vtree(X_(3.5), G2, 6 * n_, 1) + vtree(X_(e_[4] + 4), G2, 5.6 * n_, 0) + vtree(X_(e_[4] + 15.5), G2, 6 * n_, 2) + child(X_(e_[4] + 8), G2, pq, top=RED, skin=2) + child(X_(e_[4] + 9.4), G2, pq, top=CHART, skin=4, flip=True) + person(X_(e_[4] + 11.4), G2, pq, top=BLUEDEEP, skin=1, hs='bun'))
-    HP = [(0, 0), (6, .35), (15, 1.9), (24, 4.2), (31, 5), (38, 4.5), (49, 1.9), (57, .3), (62, 0)]; hb = lambda a: float(np.interp(a, HX, HY)); hc = list(K.S(*[(a * 10, z * 10) for a, z in HP]).coords); HX, HY = [c[0] / 10 for c in hc], [max(0, c[1] / 10) for c in hc]; h0 = e_[9]
-    s.append(poly([(X_(h0 + a), G2 - z * n_) for a, z in zip(HX, HY)], '#A4A765'))
-    for i, (a, z) in enumerate(((3, 4.6), (8, 4.8), (13, 4.6), (18, 4.2), (46, 4), (51, 4.4), (56, 4.4))): assert hb(a) + z < cl(h0 + a); s.append(vtree(X_(h0 + a), G2 - hb(a) * n_ + 2, z * n_, i))
-    s += [shrub(X_(h0 + a), G2 - hb(a) * n_ + 2, 24, i) for i, a in enumerate((21.5, 25, 38.5, 42))]
-    s.append(cyclist(X_(h0 + 28.6), G2 - hb(28.6) * n_, pq, frame=INK, top=RED) + person(X_(h0 + 31.4), G2 - hb(31.4) * n_, pq, top=BLUEDEEP, skin=3) + person(X_(h0 + 32.6), G2 - hb(32.6) * n_, pq, top=CHART, hs='long', dress=True, skin=1) + stroller(X_(h0 + 35), G2 - hb(35) * n_, pq, True, top=OXBLOOD, skin=2))
+    HP = [(0, 0), (5, .45), (14, 1.9), (23, 3.9), (31, 4.6), (39, 4), (49, 1.8), (57, .4), (62, 0)]; hb = lambda a: float(np.interp(a, HX, HY)); hc = list(K.S(*[(a * 10, z * 10) for a, z in HP]).coords); HX, HY = [c[0] / 10 for c in hc], [max(0, c[1] / 10) for c in hc]; h0 = e_[9]; hx = lambda a: h0 + TRK + a * HLW / 62
+    s.append(poly([(X_(hx(a)), G2 - z * n_) for a, z in zip(HX, HY)], '#A4A765'))
+    s.append(tram_g(X_(h0 + 3), G2, n_, BLUEDEEP) + tram_g(X_(h0 + 7), G2, n_, BLUEDEEP))
+    for i, (a, z) in enumerate(((4, 4.6), (11, 4.8), (18, 4.2), (46, 4.2), (54, 4.5))): assert hb(a) + z < cl(hx(a)); s.append(vtree(X_(hx(a)), G2 - hb(a) * n_ + 2, z * n_, i))
+    s += [shrub(X_(hx(a)), G2 - hb(a) * n_ + 2, 24, i) for i, a in enumerate((21.5, 25, 38.5, 42))]
+    s.append(cyclist(X_(hx(28.6)), G2 - hb(28.6) * n_, pq, frame=INK, top=RED) + person(X_(hx(31.4)), G2 - hb(31.4) * n_, pq, top=BLUEDEEP, skin=3) + person(X_(hx(32.6)), G2 - hb(32.6) * n_, pq, top=CHART, hs='long', dress=True, skin=1) + stroller(X_(hx(35)), G2 - hb(35) * n_, pq, True, top=OXBLOOD, skin=2))
     for i in range(3): x = X_(FX + .5) + i * 11; s.append(line([(x, G2), (x, G2 - 3 * n_), (x - 6, G2 - 3.5 * n_)], RED, 3))
     if os.environ.get('BASE_CUT'):
         im = Image.open(os.environ['BASE_CUT']); b = io.BytesIO(); im.save(b, 'PNG'); x = X_(FX + 4.5); w = W - 60 - x; h = w * im.height / im.width; s.append('<image href="data:image/png;base64,%s" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>' % (base64.b64encode(b.getvalue()).decode(), x, G2 - h + 2, w, h))
     s.append(line([(60, G2), (xe, G2)], INK, 3.4, cap='butt'))
-    for a, b_, k_, t_ in ((e_[2], e_[3], 'walk', '12 m'), (e_[6], e_[7], 'walk', '12 m'), (e_[8], e_[9], 'walk', '12 m'), (e_[9], e_[10], 'green', '62 m')): s.append(rect(X_(a), G2 + 6, (b_ - a) * n_, 30, SWC[k_]) + T(X_((a + b_) / 2), G2 + 28, t_, 19, INK, 'middle', 700, 0))
-    s += [T(X_(a), G2 + 66, t_, 20, INK, 'middle', 700, 2) for a, t_ in ((e_[1] + 6, '3 FLOORS'), ((e_[3] + e_[6]) / 2, 'HOMES, 2 FLOORS'), (e_[7] + 13, 'WORK'), (h0 + 31, 'GREEN HILL'), (FX + 1.4, 'FENCE'), (FX + 12.8, 'AIR BASE'))]
+    for a, b_, k_, t_ in ((e_[2], e_[3], 'walk', '12 m'), (e_[6], e_[7], 'walk', '12 m'), (e_[8], e_[9], 'walk', '12 m'), (e_[9], e_[9] + TRK, 'rail', '%d m' % TRK), (e_[9] + TRK, e_[10], 'green', '%d m' % HLW)): s.append(rect(X_(a), G2 + 6, (b_ - a) * n_, 30, SWC[k_]) + T(X_((a + b_) / 2), G2 + 28, t_, 19, INK, 'middle', 700, 0))
+    s += [T(X_(a), G2 + 66, t_, 20, INK, 'middle', 700, 2) for a, t_ in ((e_[1] + 6, '3 FLOORS'), ((e_[3] + e_[6]) / 2, 'HOMES, 2 FLOORS'), (e_[7] + 13, 'WORK'), (h0 + 5, 'TRAIN'), (hx(31), 'GREEN HILL'), (FX + 1.4, 'FENCE'), (FX + 12.8, 'AIR BASE'))]
 SVG = ''.join(s); open(os.path.join(OUT, 'front.svg'), 'w').write('<svg width="%d" height="%d" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" style="font-family:\'IBM Plex Sans\',sans-serif">%s</svg>' % (W, H, W, H, SVG.replace('<image href', '<image xlink:href').replace('<textPath href', '<textPath xlink:href')))
 open(os.path.join(OUT, 'front.html'), 'w').write('<!doctype html><html><head><meta charset="utf-8"><style>%s*{margin:0;padding:0}body{width:%dpx;height:%dpx;overflow:hidden}@page{size:%dpx %dpx;margin:0}</style></head><body><svg width="%d" height="%d" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg" style="font-family:Plex,sans-serif;display:block">%s</svg></body></html>' % (CSS, W, H, W, H, W, H, W, H, SVG))

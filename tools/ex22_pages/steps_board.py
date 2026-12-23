@@ -40,7 +40,7 @@ for *_, q, k_ in ELK: o += [line([pt(c) for c in z.coords], '#E3A58E', 6) for z 
 for i in (0, 5): o += [line([pt(c) for c in z.coords], RED, 2.6, '9 7', 'butt') for z in lin(ELK[i][2])]
 o += [line([pt(c) for c in z.coords], '#E3A58E', 4) for q in E_['OPEN'] for z in vis(q.intersection(K_.buffer(20))) if z.length > 12]
 o += [F(q, PAPER) + pen.line(LineString(q.exterior.coords), RED, 10) for q in (E_['SQ'][0], E_['SQ'][2])] + [icon(k_, *pt((q.x, q.y))) for k_, q in ic2]
-map2 += o
+ne_ = box(443470, 4110700, 443700, 4111400); o.insert(-len(ic2) - 2, ''.join(rail(z, new=True) for z in lin(NEW.intersection(ne_))) + stop((P.SC_.x, P.SC_.y)) + P.TR_); map2 += o   # the metro and its station stay above the new streets
 s = [rect(0, 0, W, H, GROUND)]; MH = 1400; TOP = 205
 for i, (x, m_) in enumerate(((30, map1), (1570, map2))): s.append('<svg x="%d" y="%d" width="%d" height="%d" viewBox="0 130 %d %d">%s</svg>' % (x, TOP, MW, MH, MW, MH, ''.join(m_)))
 s.append(T(60, 84, 'ONE DESIGN, TWO STEPS', 27, OXBLOOD, 'start', 700, 6) + T(56, 176, 'HALF NOW, ALL LATER', 92, OXBLOOD, 'start', 700, -1.5))
@@ -49,8 +49,8 @@ s += [num(60, 268, '1', 'THE BASE STAYS', 'we build the west half'), num(1600, 2
 sb = lambda m: 60 + m * k; y = 1572; s.append(''.join(rect(sb(a), y, (b - a) * k, 9, c, 'stroke="%s" stroke-width="1.6"' % INK) for a, b, c in ((0, 250, INK), (250, 500, PAPER), (500, 1000, INK))) + ''.join(T(sb(m_), y - 12, t, 18, INK, 'middle', 600, 0) for m_, t in ((0, '0'), (250, '250'), (500, '500'), (1000, '1,000 m'))) + '<g transform="translate(%.0f %d)"><circle r="21" fill="none" stroke="%s" stroke-width="2.4"/><path d="M0,-32 L8,6 L0,1 L-8,6 Z" fill="%s"/></g>' % (sb(1000) + 90, y - 4, INK, INK) + T(sb(1000) + 90, y - 42, 'N', 17, INK, 'middle', 700, 0))
 # legend beside the maps, in the empty south-west of each
 s.append(''.join(icon(k_, 78 + (i // 6) * 228, 1262 + (i % 6) * 40, 15) + T(106 + (i // 6) * 228, 1268 + (i % 6) * 40, n, 18, INK, 'start', 500, 0, (GROUND, 6)) for i, (k_, n) in enumerate(NAMES.items())))
-for i, (n, c, d) in enumerate((('Metro, south extension', MET, 0), ('New metro front line', MET, 1), ('Shopping front', SHOPC, 2), ('Main street', DK5, 2), ('Homes', HOMEW, 2), ('Work', WORKC, 2), ('Public places', GOLD, 2), ('Gardens and sport', '#CDD79B', 2))):
-    x, y = 1600 + (i // 4) * 290, 1452 + (i % 4) * 36; s.append((rect(x + 20, y - 9, 26, 18, c, 'stroke="%s" stroke-width="1.4"' % INK3) if d == 2 else line([(x, y), (x + 64, y)], MET, 9, '19 10' if d else '', 'butt') + ('' if d else line([(x + 4, y), (x + 64, y)], PAPER, 3.4, '1 11'))) + T(x + 78, y + 6, n, 18, INK, 'start', 600, 0, (GROUND, 6)))
+for i, (n, c, d) in enumerate((('Metro, south extension', MET, 0), ('New metro and train', MET, 1), ('Shopping front', SHOPC, 2), ('Main street', DK5, 2), ('Homes', HOMEW, 2), ('Work', WORKC, 2), ('Public places', GOLD, 2), ('Gardens and sport', '#CDD79B', 2))):
+    x, y = 1600 + (i // 4) * 290, 1452 + (i % 4) * 36; s.append((rect(x + 20, y - 9, 26, 18, c, 'stroke="%s" stroke-width="1.4"' % INK3) if d == 2 else line([(x, y), (x + 64, y)], c, 9, '19 10' if d else '', 'butt') + ('' if d else line([(x + 4, y), (x + 64, y)], PAPER, 3.4, '1 11'))) + T(x + 78, y + 6, n, 18, INK, 'start', 600, 0, (GROUND, 6)))
 # ---------------------------------------------------------------- what happens to each part
 class Mi(Ob):
     def p(o, c): u, v = c[0] - 441400, 4110850 - c[1]; return o.x + u * .098 + (2800 - v) * .018, o.y + v * .054 + u * .005
@@ -66,7 +66,7 @@ for i, (n, sub, f) in enumerate(MI):
 # ---------------------------------------------------------------- the same cut, twice
 f0 = K.FENCE.interpolate(K.FENCE.project(Point(443380, 4108880))); n_ = 14.2; X_ = lambda a: 60 + a * n_; m = 31.6; pq = m * 1.72 / 100 * n_ / m * 1.12
 e_ = [0]
-for w_ in (11, 12, 24, 12, 62): e_.append(e_[-1] + w_)
+for w_ in (11, 12, 24, STR, TRK + HLW): e_.append(e_[-1] + w_)
 FX = e_[-1]; cl = lambda a: B.ceil_(f0.x - (FX - a), f0.y); END = (W - 120) / n_
 def house(a, w, fl, roof, G2, k_=0):
     h_ = fl * 3.2 + .9; o = [rect(X_(a), G2 - h_ * n_, w * n_, h_ * n_, '#EFE3DC'), rect(X_(a) - 4, G2 - h_ * n_ - 3, w * n_ + 8, 8, roof)]
@@ -75,15 +75,16 @@ def house(a, w, fl, roof, G2, k_=0):
         for j, wx in enumerate(np.linspace(a + 1.6, a + w - 3.0, 3 if w < 20 else 6)): o.append(rect(X_(wx), y0 - 2.5 * n_, 1.4 * n_, 1.7 * n_, LIGHTBLUE) if (j + z + k_) % 3 else person(X_(wx + .7), y0, pq, j % 2 == 0, 'stand', top=(RED, BLUEDEEP, CHART)[(j + z) % 3], skin=(j + 2 * z + k_) % 5, hs=('long', 'short', 'bun')[(j + z) % 3]))
     return ''.join(o)
 def street(a, G2, i): return vtree(X_(a + 1.6), G2, 5.4 * n_, i) + person(X_(a + 2.6), G2, pq, i % 2 == 1, top=(CHART, RED, BLUEDEEP)[i % 3], skin=2 + i % 2, hs='long') + car_f(X_(a + 5.6), G2, n_, BLUEDEEP if i % 2 else CHART) + car_f(X_(a + 8.4), G2, n_, RED)
-HP = [(0, 0), (6, .35), (15, 1.9), (24, 4.2), (31, 5), (38, 4.5), (49, 1.9), (57, .3), (62, 0)]; hc = list(K.S(*[(a * 10, z * 10) for a, z in HP]).coords); HX, HY = [c[0] / 10 for c in hc], [max(0, c[1] / 10) for c in hc]; hb = lambda a: float(np.interp(a, HX, HY)); h0 = e_[4]
+HP = [(0, 0), (5, .45), (14, 1.9), (23, 3.9), (31, 4.6), (39, 4), (49, 1.8), (57, .4), (62, 0)]; hc = list(K.S(*[(a * 10, z * 10) for a, z in HP]).coords); HX, HY = [c[0] / 10 for c in hc], [max(0, c[1] / 10) for c in hc]; hb = lambda a: float(np.interp(a, HX, HY)); h0 = e_[4]; hx = lambda a: h0 + TRK + a * HLW / 62
 for step, Y0, G2 in ((1, 1946, 2262), (2, 2360, 2680)):
     s.append(line([(60, Y0), (W - 60, Y0)], RED, 3) + '<circle cx="78" cy="%d" r="20" fill="%s"/>' % (Y0 + 46, RED) + T(78, Y0 + 55, str(step), 25, PAPER, 'middle', 700, 0) + T(114, Y0 + 55, ('THE HILL STOPS THE NOISE', 'THE HILL JOINS TWO NEIGHBOURHOODS')[step - 1], 27, OXBLOOD, 'start', 700, 6))
     s.append(house(0, 11, 2, '#B5ADA3', G2, 2) + street(e_[1], G2, 0) + house(e_[2], 24, 2, WORKC, G2, 1) + street(e_[3], G2, 1))
-    s.append(poly([(X_(h0 + a), G2 - z * n_) for a, z in zip(HX, HY)], '#A4A765'))
-    for i, (a, z) in enumerate(((3, 4.6), (8, 4.8), (13, 4.6), (18, 4.2), (46, 4), (51, 4.4), (56, 4.4))): s.append(vtree(X_(h0 + a), G2 - hb(a) * n_ + 2, (z + 1.4 * (step == 2)) * n_, i)); assert step == 2 or hb(a) + z < cl(h0 + a)
-    s += [shrub(X_(h0 + a), G2 - hb(a) * n_ + 2, 24, i) for i, a in enumerate((21.5, 25, 38.5, 42))]
-    s.append(cyclist(X_(h0 + 28.6), G2 - hb(28.6) * n_, pq, frame=INK, top=RED) + person(X_(h0 + 31.4), G2 - hb(31.4) * n_, pq, top=BLUEDEEP, skin=3) + person(X_(h0 + 32.6), G2 - hb(32.6) * n_, pq, top=CHART, hs='long', dress=True, skin=1) + stroller(X_(h0 + 35), G2 - hb(35) * n_, pq, True, top=OXBLOOD, skin=2))
-    lab_ = [(5.5, 'HOMES'), (e_[2] + 12, 'WORK'), (h0 + 31, 'GREEN HILL' if step == 1 else 'HILL PARK')]; dm = [(e_[1], e_[2], 'walk', '12 m'), (e_[3], e_[4], 'walk', '12 m'), (e_[4], e_[5], 'green', '62 m')]
+    s.append(poly([(X_(hx(a)), G2 - z * n_) for a, z in zip(HX, HY)], '#A4A765'))
+    s.append(tram_g(X_(h0 + 3), G2, n_, BLUEDEEP) + tram_g(X_(h0 + 7), G2, n_, BLUEDEEP))
+    for i, (a, z) in enumerate(((4, 4.6), (11, 4.8), (18, 4.2), (46, 4.2), (54, 4.5))): s.append(vtree(X_(hx(a)), G2 - hb(a) * n_ + 2, (z + 1.4 * (step == 2)) * n_, i)); assert step == 2 or hb(a) + z < cl(hx(a))
+    s += [shrub(X_(hx(a)), G2 - hb(a) * n_ + 2, 24, i) for i, a in enumerate((21.5, 25, 38.5, 42))]
+    s.append(cyclist(X_(hx(28.6)), G2 - hb(28.6) * n_, pq, frame=INK, top=RED) + person(X_(hx(31.4)), G2 - hb(31.4) * n_, pq, top=BLUEDEEP, skin=3) + person(X_(hx(32.6)), G2 - hb(32.6) * n_, pq, top=CHART, hs='long', dress=True, skin=1) + stroller(X_(hx(35)), G2 - hb(35) * n_, pq, True, top=OXBLOOD, skin=2))
+    lab_ = [(5.5, 'HOMES'), (e_[2] + 12, 'WORK'), (h0 + 5, 'TRAIN'), (hx(31), 'GREEN HILL' if step == 1 else 'HILL PARK')]; dm = [(e_[1], e_[2], 'walk', '12 m'), (e_[3], e_[4], 'walk', '12 m'), (e_[4], e_[4] + TRK, 'rail', '%d m' % TRK), (e_[4] + TRK, e_[5], 'green', '%d m' % HLW)]
     if step == 1:
         cp = [(a, cl(a)) for a in range(0, int(FX) + 1, 11)]; s.append(line([(X_(a), G2 - v * n_) for a, v in cp], BLUEDEEP, 3, '13 9', 'butt') + T(X_(e_[2] + 12), G2 - cl(e_[2] + 12) * n_ - 14, 'FLIGHT CEILING', 19, BLUEDEEP, 'middle', 700, 2))
         for i in range(3): x = X_(FX + .5) + i * 11; s.append(line([(x, G2), (x, G2 - 3 * n_), (x - 6, G2 - 3.5 * n_)], RED, 3))

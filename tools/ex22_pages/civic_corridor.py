@@ -246,7 +246,7 @@ def house(x, y, w, fl, roof, n, z_, seed=0, face='#EFE3DC', shops=False):
         for j in range(c_):
             wx = x + (1.3 + j * (w - 4) / (c_ - 1)) * n; o.append(rect(wx, y0 - 2.35 * n, 1.4 * n, 1.6 * n, LIGHTBLUE) if (j + f_ + seed) % 4 else person(wx + .7 * n, y0, z_, j % 2 == 0, 'stand', top=(RED, BLUEDEEP, CHART)[(j + f_) % 3], skin=(j + 2 * f_ + seed) % 5, hs=('long', 'short', 'bun')[(j + f_) % 3]))
     return ''.join(o)
-def tram_g(x, y, m):
+def tram_g(x, y, m, RED=RED):
     """the metro seen from the front, rails at y"""
     w, h = 2.5 * m, 3.3 * m; return line([(x, y - h), (x - .5 * m, y - h - .6 * m), (x, y - h - 1.1 * m), (x + .5 * m, y - h - .6 * m), (x, y - h)], INK3, 2) + rect(x - w / 2, y - h, w, h - .2 * m, PAPER, 'rx="%.1f" stroke="%s" stroke-width="1.6"' % (m * .45, INK3)) + rect(x - w / 2, y - h, w, .55 * m, RED, 'rx="%.1f"' % (m * .25)) + rect(x - w * .4, y - h + .75 * m, w * .8, 1.15 * m, BLUEDEEP, 'rx="3"') + rect(x - w / 2, y - 1.15 * m, w, .5 * m, RED) + rect(x - w * .4, y - .2 * m, w * .8, .2 * m, INK)
 def lamp(x, y, m, d=1): return line([(x, y), (x, y - 4.6 * m), (x + d * 1.1 * m, y - 4.6 * m)], RED, 4) + rect(min(x + d * .45 * m, x + d * 1.15 * m), y - 4.6 * m, .7 * m, 5, INK)
