@@ -69,10 +69,11 @@ MAJ = {'motorway': 7.5, 'trunk': 7, 'primary': 6, 'secondary': 6, 'tertiary': 4.
 top = max((c for l in getattr(l1, 'geoms', [l1]) for c in l.coords if c[1] <= Y1 - 10 and c[0] > 446900), key=lambda c: c[1]); tx, ty = pt(top)
 px, py = pt(park.representative_point().coords[0]); bx, by = pt((443050, 4109850))
 town = [(990, 'CHURRIANA DE LA VEGA', 1835, 505), (0, 'ARMILLA', 2686, 540), (0, 'LAS GABIAS', 818, 1092), (0, 'ALHENDÍN', 1985, 1946), (0, 'OGÍJARES', 3190, 1462)]
-svg = [G('Tones', '<image href="data:image/jpeg;base64,%s" width="%d" height="%d"/>' % (tones(), W, H)), G('Contours', stroke(cont, '#DDDBD8', 1)), G('Parcels', stroke(parcels, '#D3D1CE', .9)),
+FADE = float(os.environ.get('FADE', .45))                                       # opacity of the background: land, streets, buildings (owner, 23 Dec)
+svg = ['<g id="Background" opacity="%s">' % FADE, G('Tones', '<image href="data:image/jpeg;base64,%s" width="%d" height="%d"/>' % (tones(), W, H)), G('Contours', stroke(cont, '#DDDBD8', 1)), G('Parcels', stroke(parcels, '#D3D1CE', .9)),
        G('Base_inside', fill([base.buffer(-4)], '#FFFFFF')), G('Paths', stroke(hw('footway', 'path', 'track', 'cycleway', 'pedestrian', 'steps'), '#CFCDCA', 1)), G('Small_streets', stroke(hw('residential', 'living_street', 'unclassified', 'service'), '#BDBBB8', 1.8)),
-       G('River', stroke(riv, WATER, 11)), G('Main_streets', *[stroke(hw(q, q + '_link'), ST, w) for q, w in reversed(MAJ.items())]),
-       G('Buildings', fill(bld, '#D2CFCB')), G('Houses_2040', fill(bau, '#D2CFCB')), G('Park', fill([park], GREEN, 'stroke="%s" stroke-width="2.5"' % OLIVE)),
+       G('Main_streets', *[stroke(hw(q, q + '_link'), ST, w) for q, w in reversed(MAJ.items())]),
+       G('Buildings', fill(bld, '#D2CFCB')), G('Houses_2040', fill(bau, '#D2CFCB')), '</g>', G('River', stroke(riv, WATER, 11)), G('Park', fill([park], GREEN, 'stroke="%s" stroke-width="2.5"' % OLIVE)),
        G('Base_boundary', stroke([base], '#2B2725', 6)), G('Metro', stroke([l1, ext, join], PAPER, 17), stroke([ext, join], NEW, 9), stroke([l1], BLUE, 9)),
        G('Names', *[T(x, y, n, 38, '#8A8784', sp=3, halo=10) for _, n, x, y in town], T(bx, by, 'ARMILLA AIR BASE', 30, '#2B2725', sp=5), T(*[v + e for v, e in zip(pt((442240, 4109230)), (0, 0))], 'RÍO DÍLAR', 26, '#5F8496', sp=4, r=42),
          '<path d="M%.0f %.0fL%.0f %.0f" stroke="%s" stroke-width="2.5"/>' % (px, py, px - 62, py + 8, OLIVE), T(px - 70, py + 16, 'PARK', 26, OLIVE, 'end', sp=2)),
