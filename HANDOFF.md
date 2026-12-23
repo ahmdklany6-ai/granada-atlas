@@ -1590,4 +1590,7 @@ river and today's park; the park goes on along the river (0.29 km2, 3.5 km of ri
 `dead_ends.py` marks the 13 dead ends on it and draws each close up with the shortest way to open it. With the base divided only 2 open into the
 new neighbourhood (2, 3; at 3 a building is in the way), 3 meet the river park (1, 12, 13) and 8 can only join the road beside the base that stays.
 About 12 streets of Churriana already reach the road along the opened part and could go on into it: those are the real seams.
+How they open (owner: cars stay cars, walks stay walks; `dead_openmap`, `dead_openzoom`): cars 2 by Camino Chirivi onto the old base track, 3 by Calle Dalias
+(its own end has buildings, none goes), both to the middle train stop; 7, 8, 9 joined, out at today's roundabout; 10, 11 out by Calle Nicaragua. Walks 4, 5, 6, 12 join the
+bike path of today round the base; 1 and 13 are joined by 3.1 km along the river (2.8 km already has a path of today beside it), which closes the ring.
 
