@@ -91,7 +91,7 @@ if os.environ.get('TRAIN'):                                                     
         for a, b, e in zip(c, c[1:], c[2:]):
             u, v = min(m, np.hypot(*(b - a)) / 2) * (a - b) / np.hypot(*(a - b)), min(m, np.hypot(*(e - b)) / 2) * (e - b) / np.hypot(*(e - b)); o += [(1 - t_) ** 2 * (b + u) + 2 * t_ * (1 - t_) * b + t_ ** 2 * (b + v) for t_ in np.linspace(0, 1, 9)]
         return LineString(o + [c[-1]])
-    NBASE = Polygon(R_['new_base']); LN = [soft(q) for q in R_['lines'].values()]; NB = '#2F5D7C'
+    NBASE = Polygon(R_['new_base']); LN = [soft(q, 14 if n == 'east' else 45) for n, q in R_['lines'].items()]; NB = '#2F5D7C'
     svg = [G('Present_state', '<g opacity="%s">' % os.environ.get('PALE', '.45'), *svg, '</g>'), G('New_base_boundary', fill([NBASE], '#EDEAE4'), '<g opacity=".6">%s</g>' % fill([b for b in bld if b.intersects(NBASE)], '#C9C6C2'), stroke([NBASE], '#1E1B1A', 7, 'stroke-dasharray="24 13" style="stroke-linecap:butt"')), G('New_train', stroke(LN, '#FFFFFF', 21), *[stroke([q], NB, 12, 'stroke-dasharray="30 15" style="stroke-linecap:butt"') for q in LN]),
            G('New_stations', *['<circle cx="%.1f" cy="%.1f" r="15" fill="#fff" stroke="%s" stroke-width="7.5"/>' % (*pt(q), NB) for q in R_['stops']], T(pt(ARM.coords[0])[0] + 30, pt(ARM.coords[0])[1] + 16, 'Armilla', 26, NB, 'start'), T(1790, 760, 'NEW TRAIN', 34, NB, sp=4), T(2352, 1010, 'AIR BASE', 28, '#1E1B1A', sp=4), T(2352, 1048, 'NEW BOUNDARY', 21, '#1E1B1A', sp=2))]
 FONT = ''.join("@font-face{font-family:Plex;font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open(os.path.join(FD, f), 'rb').read()).decode()) for w, f in ((600, 'IBMPlexSans-SemiBold.ttf'),))

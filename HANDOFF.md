@@ -1583,6 +1583,6 @@ alternative, tied to this place, on a present-state map, with pros and cons: two
 the Tel Aviv strategic plan's "possible future" slides (one line map for all, one idea, one colour, 3 or 4 labels).
 The common base map is `present_base_map.py` (frame of `g2076_map.py`): today's metro with line 1 to Granada, base boundary, river, Parque Periurbano,
 Catastro parcels, buildings, and the 170 houses of the 2040 projection in west Churriana drawn like the others (owner's request). The inside of the base is left clean.
-With `TRAIN=tools/ex22_pages/train_route.json` it draws, over the whole map at 45 %, the owner's new train route (sketch of 23 Dec, laid on the streets: 10.9 km, 14 stops)
-and the new base boundary west of the runway (1.54 km2 stays, 2.17 km2 freed). Narrowest place: Calle Alhamar in Armilla, 8 to 9 m between buildings.
+With `TRAIN=tools/ex22_pages/train_route.json` it draws, over the whole map at 45 %, the owner's new train route (sketch of 23 Dec, laid on the streets: 10.8 km, 14 stops)
+and the new base boundary west of the runway (1.54 km2 stays, 2.17 km2 freed). The Armilla stop moves to the start of the new train (owner). In Armilla the route follows Calle Real de Motril and Calle Tierno Galván (owner, 23 Dec), not Calle Granada and Calle Alhamar (5.6 m between buildings at the narrowest). Narrowest place now 9.2 m, by the Armilla stop.
 
