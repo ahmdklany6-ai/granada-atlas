@@ -1602,4 +1602,5 @@ Approximate flight ceiling: 58 to 73 m on the north six blocks (drawn 5 floors),
 the new street from Calle Toril. The new street now ends after 1.9 km with a bridge into the Circunvalación Las Gabias - Alhendín, which already runs beside the train to the
 Alhendín roundabout, so the 1.2 km parallel street drawn before is dropped (this replaces the 3.1 km above).
 **One layer at a time (owner, 23 Dec), `one_by_one.py`:** 12 maps in one frame, each with one layer in full colour and the others at 20 % opacity (`FADE`), a 13th with all of them, and a layered SVG.
+Order fixed by the owner (23 Dec): the map as it is, the same map pale, base divided, train, river, river park, walk and bike, streets today, dead ends, streets we join, new streets, offices and shops, all together. No page for the buildings. The pale map is the ground of every page (`one_by_one.py` takes the two STEP=1 maps, FADE and PALE 1 / .45); no metro page, the metro is on the first two.
 
