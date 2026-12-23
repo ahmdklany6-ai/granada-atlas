@@ -1601,4 +1601,5 @@ Approximate flight ceiling: 58 to 73 m on the north six blocks (drawn 5 floors),
 **Street layer (owner, 23 Dec), `street_layer.py`** (map, layered SVG, four joints close up): street 2 is back (1.4 km, from Camino Chirivi). Street 3 goes on from Calle Dalias,
 the new street from Calle Toril. The new street now ends after 1.9 km with a bridge into the Circunvalación Las Gabias - Alhendín, which already runs beside the train to the
 Alhendín roundabout, so the 1.2 km parallel street drawn before is dropped (this replaces the 3.1 km above).
+**One layer at a time (owner, 23 Dec), `one_by_one.py`:** 12 maps in one frame, each with one layer in full colour and the others at 20 % opacity (`FADE`), a 13th with all of them, and a layered SVG.
 
