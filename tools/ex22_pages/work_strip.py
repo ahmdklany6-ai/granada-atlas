@@ -9,10 +9,10 @@ c_ = np.load(os.environ['CEIL']); ceil_ = lambda x, y: float(c_['A'][int(round((
 AX = lambda y: SPX(y) - 205; STOPS = sorted((p for p in map(Point, J['stops']) if spine.distance(p) < 5 and p.y > 4108700), key=lambda p: -p.y)
 top = max(y for y in range(4110400, 4110900) if FREE.contains(Point(AX(y), y))); south = [(443128, 4108650), (443150, 4108548)]
 rb = min((g for q, g in ST.values() if g.distance(Point(443703, 4108010)) < 25), key=lambda g: g.distance(Point(443571, 4108125))); end = nearest_points(Point(443571, 4108125), rb)[1]
-nroad = nearest_points(Point(AX(top), top), edge)[1]
-_po = LineString(spine.coords[1:]).parallel_offset(52, 'right'); print('beside the diagonal', [(round(x), round(y)) for x, y in _po.coords])
-AVE = LineString([nroad, (AX(top), top), (AX(4108905), 4108905), *[c for c in LineString(spine.coords[1:]).parallel_offset(52, 'right').coords][::1], end])
-KN = (AX(STOPS[1].y), STOPS[1].y); R3 = LineString([d0, KN]); CROSS = [LineString([(AX(p.y), p.y), p.coords[0]]) for p in STOPS]
+tor = road('Calle Toril'); nroad = Point(min((c for g in getattr(tor, 'geoms', [tor]) for c in g.coords), key=lambda c: c[1]))    # the new street goes on from Calle Toril
+circ = road('Circunvalación Las Gabias - Alhendín'); _x = LineString([(AX(4108905), 4108905), (AX(4108905) + 40, 4108500)]).intersection(circ); end = max(getattr(_x, 'geoms', [_x]), key=lambda p: p.y)      # over the river into the road that is there today
+AVE = LineString([nroad, (AX(top - 70), top - 70), (AX(4108905), 4108905), end]); OLD_S = [g for q, g in ST.values() if q.get('nm') == 'Circunvalación Las Gabias - Alhendín' and g.intersects(box(end.x - 20, 4107900, 443800, end.y + 30))]
+KN = (AX(STOPS[1].y), STOPS[1].y); R3 = LineString([d0, KN]); R2 = LineString([*NEW[2][1].coords, KN]).simplify(6); CROSS = [LineString([(AX(p.y), p.y), p.coords[0]]) for p in STOPS]
 gaps = sorted([p.y for p in STOPS]); lo, hi = 4108860, 4110700; cuts = [lo - 9]
 for a, b in zip([lo] + gaps, gaps + [hi]):
     n = max(1, round((b - a) / 140)); cuts += [a + (b - a) * j / n for j in range(1, n + 1)]
@@ -27,15 +27,15 @@ for a, b in zip(cuts, cuts[1:]):
 for q, r, ch, fl in BLK: print('block y %.0f' % q.centroid.y, 'plot %.0f m2, built %.0f m2, ceiling %.1f m, floors %d' % (q.area, r.area, ch, fl))
 SHA = sum(r.area for q, r, ch, fl in BLK); OFA = sum(r.area * (fl - 1) for q, r, ch, fl in BLK)
 print('strip %.2f km2, shops %.0f m2, offices %.0f m2, blocks %d' % (sum(q.area for q, *_ in BLK) / 1e6, SHA, OFA, len(BLK)), 'street %.0f m' % AVE.length, 'road 3 %.0f m' % R3.length)
-print('street in buildings %.0f m, road 3 %.0f m' % (AVE.intersection(BU).length, R3.intersection(BU).length), 'river crossings', sum(AVE.intersects(z) for z in river), 'in base that stays %.0f' % AVE.intersection(NB).length, 'to the train %.0f to %.0f m' % (AVE.distance(spine), LineString(AVE.coords[1:3]).distance(spine)), 'strip to train %.0f m' % min(q.distance(spine) for q, *_ in BLK))
-R3_N = 3; NOW, LATER, CARS2 = (3, 1, 4, 13), (5, 7), CARS
+print('street in buildings %.0f m, road 3 %.0f m, road 2 %.0f m of %.0f' % (AVE.intersection(BU).length, R3.intersection(BU).length, R2.intersection(BU).length, R2.length), 'river crossings', sum(AVE.intersects(z) for z in river), 'in base that stays %.0f' % AVE.intersection(NB).length, 'to the train %.0f to %.0f m' % (AVE.distance(spine), LineString(AVE.coords[1:3]).distance(spine)), 'strip to train %.0f m' % min(q.distance(spine) for q, *_ in BLK))
+NOW, LATER, CARS2 = (2, 3, 1, 4, 13), (5, 7), CARS
 def poly(q, fn, fill, st='', w=0): return '<path d="%s" fill="%s" fill-rule="evenodd" %s/>' % (''.join('M' + 'L'.join('%.1f %.1f' % fn(*c[:2]) for c in r.coords) + 'Z' for z in getattr(q, 'geoms', [q]) for r in [z.exterior, *z.interiors]), fill, 'stroke="%s" stroke-width="%s" stroke-linejoin="round"' % (st, w) if st else '')
 def cased(gs, fn, c, w, halo, x=''): return ''.join(S_(z, fn, '#fff', w + halo) for z in gs) + ''.join(S_(z, fn, c, w, x) for z in gs)
 hot = [LineString([(AX(y0) + 47, y0), (AX(y1) + 47, y1)]) for q, *_ in BLK for y0, y1 in [(q.bounds[1] + 3, q.bounds[3] - 3)]]
 def common(fn, k=1.0): return cased(USE, fn, WALK, 5 * k, 6 * k) + cased(NEW[1] + NEW[4], fn, WALK, 7 * k, 8 * k, 'stroke-dasharray="4 9"')
-g = [common(f)] + [poly(q, f, '#DDE2C4') + poly(r, f, VIO if fl > 2 else '#A294C6') for q, r, ch, fl in BLK] + [cased(CROSS, f, CAR, 6, 6)] + [cased([AVE, R3], f, CAR, 12, 8)]
+g = [common(f)] + [poly(q, f, '#DDE2C4') + poly(r, f, VIO if fl > 2 else '#A294C6') for q, r, ch, fl in BLK] + [cased(CROSS, f, CAR, 6, 6)] + [cased([g_ for g_ in OLD_S], f, '#77736E', 7, 6)] + [cased([AVE, R3, R2], f, CAR, 12, 8)]
 h2 = h.replace('>NEW</text>', '></text>').replace('>NEIGHBOURHOOD</text>', '></text>')
-m1 = h2[:cut] if h2[:cut] == h[:cut] else h2[:h2.index('<g id="New_train"')]; m1 = m1 + '<g id="Work_strip">' + ''.join(g) + '</g>' + h2[h2.index('<g id="New_train"'):]; k2 = m1.rindex('</svg>'); g = [T_X for T_X in (text(1750, 760, 'NEW', 30, RED, 'middle'), text(1750, 796, 'NEIGHBOURHOOD', 30, RED, 'middle'))]
+m1 = h2[:cut] if h2[:cut] == h[:cut] else h2[:h2.index('<g id="New_train"')]; m1 = m1 + '<g id="Work_strip">' + ''.join(g) + '</g>' + h2[h2.index('<g id="New_train"'):]; k2 = m1.rindex('</svg>'); g = [T_X for T_X in (text(1915, 912, 'NEW', 26, RED, 'middle'), text(1915, 944, 'NEIGHBOURHOOD', 26, RED, 'middle'))]
 pos[7] = (pt(P[6])[0] + 105, pt(P[6])[1]); pos[3] = (pt(P[2])[0] + 58, pt(P[2])[1] - 34)
 for i, p, *_ in ROW:
     if i not in NOW + LATER: x, y = pt(p); g.append('<path d="M%.1f %.1fl16 16m0 -16l-16 16" stroke="#fff" stroke-width="11"/><path d="M%.1f %.1fl16 16m0 -16l-16 16" stroke="#7D7974" stroke-width="5"/>' % (x - 8, y - 8, x - 8, y - 8))
@@ -43,8 +43,8 @@ for i, p, *_ in ROW:
     if i in NOW + LATER:
         x, y = pt(p); u, v = pos[i]; c = CAR if i in CARS else WALK
         g.append('<path d="M%.1f %.1fL%.1f %.1f" stroke="%s" stroke-width="3.5"/><circle cx="%.1f" cy="%.1f" r="9" fill="#fff" stroke="%s" stroke-width="6"/>' % (x, y, u, v, c, x, y, c) + (badge(u, v, i, c) if i in NOW else '<circle cx="%.1f" cy="%.1f" r="25" fill="#fff" stroke="%s" stroke-width="5" stroke-dasharray="9 6"/><text x="%.1f" y="%.1f" font-size="30" fill="%s" text-anchor="middle" font-weight="600">%d</text>' % (u, v, c, u, v + 11, c, i)))
-LG = (('<rect y="-17" width="70" height="34" fill="%s"/>' % VIO, 'Offices, shops on the ground floor'), ('<rect y="-17" width="70" height="34" fill="%s"/>' % VIOL, 'Shops and workshops, 1 to 2 floors'), ('<path d="M0 0h70" stroke="%s" stroke-width="12"/>' % CAR, 'New street'), ('<path d="M0 0h70" stroke="%s" stroke-width="7" stroke-dasharray="4 9"/>' % WALK, 'New walk and bike path'), ('<path d="M0 0h70" stroke="%s" stroke-width="5"/>' % WALK, 'Bike path there today'), ('<circle cx="35" r="20" fill="#fff" stroke="%s" stroke-width="5" stroke-dasharray="9 6"/>' % INK, 'Opens with the whole base'), ('<path d="M27 -8l16 16m0 -16l-16 16" stroke="#7D7974" stroke-width="5"/>', 'Stays closed'))
-g += ['<g transform="translate(100 %d)">%s%s</g>' % (1736 + n * 62, a, text(100, 12, t, 34)) for n, (a, t) in enumerate(LG)]
+LG = (('<rect y="-17" width="70" height="34" fill="%s"/>' % VIO, 'Offices, shops on the ground floor'), ('<rect y="-17" width="70" height="34" fill="%s"/>' % VIOL, 'Shops and workshops, 1 to 2 floors'), ('<path d="M0 0h70" stroke="%s" stroke-width="12"/>' % CAR, 'New street'), ('<path d="M0 0h70" stroke="#77736E" stroke-width="7"/>', 'Road there today, joined'), ('<path d="M0 0h70" stroke="%s" stroke-width="7" stroke-dasharray="4 9"/>' % WALK, 'New walk and bike path'), ('<path d="M0 0h70" stroke="%s" stroke-width="5"/>' % WALK, 'Bike path there today'), ('<circle cx="35" r="20" fill="#fff" stroke="%s" stroke-width="5" stroke-dasharray="9 6"/>' % INK, 'Opens with the whole base'), ('<path d="M27 -8l16 16m0 -16l-16 16" stroke="#7D7974" stroke-width="5"/>', 'Stays closed'))
+g += ['<g transform="translate(100 %d)">%s%s</g>' % (1674 + n * 62, a, text(100, 12, t, 34)) for n, (a, t) in enumerate(LG)]
 open(os.path.join(OUT, 'dead_work.html'), 'w').write(m1[:k2] + ''.join(g) + m1[k2:])
 # ---- close up at the middle stop, and the section across it
 o = []; PW, PH, WM = 1300, 2010, 330; yc = STOPS[1].y + 30; xc = AX(yc) + 118; R = PW / WM; ox, oy = 80, 110; q = lambda a, b: (ox + PW / 2 + (a - xc) * R, oy + PH / 2 - (b - yc) * R); V = box(xc - WM / 2 - 5, yc - PH / R / 2 - 5, xc + WM / 2 + 5, yc + PH / R / 2 + 5)

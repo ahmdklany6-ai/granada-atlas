@@ -1598,4 +1598,7 @@ Now: 2 (cars), 1, 4, 13 (walk). With the whole base: 5 (walk) and 7 (cars, for t
 **Work strip (owner, 23 Dec), `work_strip.py`:** offices with shops on the ground floor in a 121 m strip beside the new train, a new street west of it (3.1 km, over the
 Dílar and beside the train to the Alhendín roundabout). Street 3 (straight, by Calle Dalias to the middle stop) replaces street 2, whose bends were those of the old base track.
 Approximate flight ceiling: 58 to 73 m on the north six blocks (drawn 5 floors), 7 to 13 m on the south seven (1 to 2 floors). Shops 47,000 m2 + offices 187,000 m2 north, 80,000 m2 south.
+**Street layer (owner, 23 Dec), `street_layer.py`** (map, layered SVG, four joints close up): street 2 is back (1.4 km, from Camino Chirivi). Street 3 goes on from Calle Dalias,
+the new street from Calle Toril. The new street now ends after 1.9 km with a bridge into the Circunvalación Las Gabias - Alhendín, which already runs beside the train to the
+Alhendín roundabout, so the 1.2 km parallel street drawn before is dropped (this replaces the 3.1 km above).
 
