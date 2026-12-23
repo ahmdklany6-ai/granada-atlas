@@ -1595,4 +1595,7 @@ How they open (owner: cars stay cars, walks stay walks; `dead_openmap`, `dead_op
 bike path of today round the base; 1 and 13 are joined by 3.1 km along the river (2.8 km already has a path of today beside it), which closes the ring.
 **Decided (owner, 23 Dec), `dead_short`:** what cannot open now stays closed until the whole-base alternative, and of a group close together only one opens.
 Now: 2 (cars), 1, 4, 13 (walk). With the whole base: 5 (walk) and 7 (cars, for the group 6 to 11, opposite the base gate). Closed: 3, 6, 8 to 12.
+**Work strip (owner, 23 Dec), `work_strip.py`:** offices with shops on the ground floor in a 121 m strip beside the new train, a new street west of it (3.1 km, over the
+Dílar and beside the train to the Alhendín roundabout). Street 3 (straight, by Calle Dalias to the middle stop) replaces street 2, whose bends were those of the old base track.
+Approximate flight ceiling: 58 to 73 m on the north six blocks (drawn 5 floors), 7 to 13 m on the south seven (1 to 2 floors). Shops 47,000 m2 + offices 187,000 m2 north, 80,000 m2 south.
 
