@@ -1587,4 +1587,7 @@ With `TRAIN=tools/ex22_pages/train_route.json` it draws, over the whole map at 4
 and the new base boundary west of the runway (1.54 km2 stays, 2.17 km2 freed). The Armilla stop moves to the start of the new train (owner). In Armilla the route follows Calle Real de Motril and Calle Tierno Galván (owner, 23 Dec), not Calle Granada and Calle Alhamar (5.6 m between buildings at the narrowest). Narrowest place now 9.2 m, by the Armilla stop.
 `STEP=1` to `6` draws the sequence the owner asked for (23 Dec): pale map; base divided (2.17 km2 opened, 1.54 km2 stays); train; river;
 river and today's park; the park goes on along the river (0.29 km2, 3.5 km of river, `river_park` in `train_route.json`).
+`dead_ends.py` marks the 13 dead ends on it and draws each close up with the shortest way to open it. With the base divided only 2 open into the
+new neighbourhood (2, 3; at 3 a building is in the way), 3 meet the river park (1, 12, 13) and 8 can only join the road beside the base that stays.
+About 12 streets of Churriana already reach the road along the opened part and could go on into it: those are the real seams.
 
