@@ -1578,3 +1578,9 @@ same map as step 2, six principles, the shopping front, the street sections, sec
 train 10, hill 46, homes 4 floors, shops with homes above 5 floors, runway walk 34 m). It replaces the older one-go plan of `front_board.py` without HALF.
 Measured: a school within 640 m of every home, a health centre for 89 % (the south-east corner is farther), so the board speaks of the school only.
 
+**Mentors' feedback and a new start (23 Dec 2026):** the mentors found the boards too generic, "too cute" and plainly AI-made; they want one clear agenda per
+alternative, tied to this place, on a present-state map, with pros and cons: two agendas for building on the whole base, two for a part of it. Their examples:
+the Tel Aviv strategic plan's "possible future" slides (one line map for all, one idea, one colour, 3 or 4 labels).
+The common base map is `present_base_map.py` (frame of `g2076_map.py`): today's metro with line 1 to Granada, base boundary, river, Parque Periurbano,
+Catastro parcels, buildings, and the 170 houses of the 2040 projection in west Churriana drawn like the others (owner's request). The inside of the base is left clean.
+
