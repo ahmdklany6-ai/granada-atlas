@@ -28,7 +28,7 @@ if sys.argv[1] == '--psd':
 _b = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'skeleton_berlin.py')).read(); exec(_b[_b.index('import os'):_b.index('# ---- drawing')])
 F5 = lambda g, c, st='', w=0: poly(g, q5, c, st, w); L5 = lambda gs, c, w, x='': P_(gs, q5, c, w, x); o = []
 exec(_take('grp = lambda', 'o += [F5(base, OPEN)'))
-from shapely.geometry import shape as _sh
+from shapely.geometry import shape as _sh, MultiPolygon
 VX, VY, VW, VH = 438560, 4112450, 8410, 5940; VB = box(VX, VY - VH, VX + VW, VY); vx, vy = VX - X5, Y5 - VY
 LAY, DIP = [], os.environ['DIP']
 def add(folder, name, *s, on=True): LAY.append(dict(folder=folder, name=name, on=on, id='l%02d' % len(LAY), svg=''.join(s)))
@@ -37,19 +37,25 @@ clip = lambda gs: U([g.intersection(VB) for g in gs if g.intersects(VB)]).differ
 # ---- around the base: the towns' plans, the same colour code as the areas inside, paler
 HOM, STU, OFF, LABS, FOO, HER, UNI, GRN = '#D9705A', '#EE9F86', '#5B4A8C', '#9A86C4', '#E0932F', '#F0C667', '#4F7FBF', '#6FA84F'
 EST = gj('est'); SEC = gj('l6') + gj('l7'); SG = gj('l5'); un = lambda p: 'SIN DESARROLLAR' in str(p.get('SIT_PLAN', '')).upper()
-A = '1 The towns, plans in force'
-for k, n, c in (('2', 'Rural land', '#EDF1E1'), ('1', 'Urban land', '#F3DDD5'), ('3', 'Land the plans open for building', '#F6E9BE')): add(A, n, F5(clip([g for g, p in EST if str(p.get('ELEM_IDENT')) == k] + [g for g, p in SG if k == '1' and p.get('codigo_ine') == '18014' and str(p.get('UGL_SG')) in '123']), c))      # Alhendín's town is only in the general systems layer
+A = '0 Town plans in force (off)'
+for k, n, c in (('2', 'Rural land', '#EDF1E1'), ('1', 'Urban land', '#F3DDD5'), ('3', 'Land the plans open for building', '#F6E9BE')): add(A, n, F5(clip([g for g, p in EST if str(p.get('ELEM_IDENT')) == k] + [g for g, p in SG if k == '1' and p.get('codigo_ine') == '18014' and str(p.get('UGL_SG')) in '123']), c), on=False)      # Alhendín's town is only in the general systems layer
 hat = lambda c, i: '<defs><pattern id="h%s" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="34" height="34" fill="%s" opacity=".35"/><rect width="11" height="34" fill="%s"/></pattern></defs>' % (i, c, c)
 for u, n, c in (('2', 'Homes', '#EDB1A2'), ('1', 'Industry', '#CFC1E2'), ('3', 'Shops and services', '#EFC48D')):
     done = [g for g, p in SEC if str(p.get('UGL_SG')) == u and not un(p)] + ([g for g, p in gj('ind')] if u == '1' else [])
-    add(A, n + ', in the plan', F5(clip(done), c, '#fff', 5)); add(A, n + ', not built yet', hat(c, u), F5(clip([g for g, p in SEC if str(p.get('UGL_SG')) == u and un(p)]), 'url(#h%s)' % u, '#fff', 5))
-add(A, 'Parks', F5(clip([g for g, p in SG if str(p.get('UGL_SG')) == '4']), '#A9CB92')); add(A, 'Public buildings', F5(clip([g for g, p in SG if str(p.get('UGL_SG')) == '5']), '#A5BFE0'))
+    add(A, n + ', in the plan', F5(clip(done), c, '#fff', 5), on=False); add(A, n + ', not built yet', hat(c, u), F5(clip([g for g, p in SEC if str(p.get('UGL_SG')) == u and un(p)]), 'url(#h%s)' % u, '#fff', 5), on=False)
+add(A, 'Parks', F5(clip([g for g, p in SG if str(p.get('UGL_SG')) == '4']), '#A9CB92'), on=False); add(A, 'Public buildings', F5(clip([g for g, p in SG if str(p.get('UGL_SG')) == '5']), '#A5BFE0'), on=False)
 ST = {}
 for fn in glob.glob('data/vec/streets/4*_*.json'):
     x, y = (int(v) * 1000 for v in os.path.basename(fn)[:-5].split('_')[:2])
     if box(x, y, x + 1000, y + 1000).intersects(VB): ST.update({json.dumps(q['geometry']): (q['properties'], tr(q['geometry'])) for q in json.load(open(fn))['features'] if q['properties'].get('hw') in MAIN + LOC})
 sg = lambda ks: [g.difference(base) for p, g in ST.values() if p['hw'] in ks and g.intersects(VB)]
-add(A, 'Small streets', L5(sg(LOC), '#fff', 9)); add(A, 'Main roads', L5(sg(MAIN), '#fff', 34), L5(sg(MAIN), '#B9B3AB', 20))
+A = '1 The towns, grey'; BT = {}
+for fn in glob.glob('data/vec/buildings/4*_*.json'):
+    x, y = (int(v) * 1000 for v in os.path.basename(fn)[:-5].split('_')[:2])
+    if box(x, y, x + 1000, y + 1000).intersects(VB): BT.update({json.dumps(q['geometry']): tr(q['geometry']).buffer(0) for q in json.load(open(fn))['features']})
+bt = [g for g in BT.values() if g.intersects(VB) and not g.centroid.within(base)]; print('town buildings', len(bt))
+add(A, 'Buildings', F5(MultiPolygon([z for g in bt for z in parts(g.simplify(.6))]), '#E9E6E2')); add(A, 'Houses 2040', re.sub('fill="#[0-9A-Fa-f]{6}"', 'fill="#E9E6E2"', mv(grp('Houses_2040'))))
+add(A, 'Small streets', L5(sg(LOC), '#DFDBD6', 8)); add(A, 'Main roads', L5(sg(MAIN), '#C9C4BE', 18))
 WT = [tr(q['geometry']) for q in json.load(open('data/vec/water.json'))['features'] if 'Dílar' in str(q['properties'].get('nm'))]; WT = [g for g in WT if g.geom_type.endswith('LineString')]; print('river pieces', len(WT))
 # ---- the areas inside, blocks of one use merged into one area, the main streets stay as gaps
 I = '2 Our plan, areas'; cut = U([MS.buffer(24)] + [g.buffer(13) for g in CARX] + [g.buffer(15) for g in TRAIN])
@@ -59,7 +65,7 @@ Z = {'Offices, shops below': (OFF, mg(us('front'))), 'Labs': (LABS, mg(us('work'
 sq = [s for s in SQ_ if not (s.centroid.y < 4108960 and s.centroid.x < 443430)]
 cl = lambda g: U([z for z in parts(g.buffer(12, join_style=2).buffer(-12, join_style=2).intersection(base.buffer(-14)).difference(cut)) if z.area > 1500])
 F_ = {'Farm fields': ('#DDE3B4', cl(west.difference(near))), 'Test fields': ('#B9CB78', cl(west.intersection(near))), 'Orchards': ('#94B35A', cl(orch)), 'Plots for residents': ('#EBD98F', cl(gard)), 'Squares and gardens': (GRN, mg(sq + REST + [FING.buffer(28, cap_style=2)], 6)), 'Sports field': ('#4E9A57', PITCH)}
-add(I, 'Base ground', F5(base, '#FBFAF6')); add(I, 'River park', F5(RP, '#7FAE4E'))
+add(I, 'Base ground', F5(base, '#FFFFFF')); add(I, 'River park', F5(RP, '#7FAE4E'))
 used = U([])
 for d_ in (Z, F_):
     for n in d_: c, g = d_[n]; g = g.difference(used).buffer(-1).buffer(1); used = used.union(g); d_[n] = (c, g)
@@ -98,7 +104,7 @@ def chev(x, y, tx, ty, s=130):                                                  
 add(K, 'Ties to the towns', chev(441730, 4110905, 441900, 4110300), chev(440870, 4109750, 441700, 4109500), chev(444620, 4109890, 443900, 4109750), chev(444560, 4108480, 443900, 4108600), chev(442960, 4107900, 443120, 4108400))
 # ---- words
 X_ = '4 Words'; bx = lambda x, y, s, sz, c=INK, sp=0, w=600, h=16: '<text x="%.0f" y="%.0f" font-size="%d" fill="%s" stroke="#fff" stroke-width="%d" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-weight="%d" letter-spacing="%s">%s</text>' % (*q5(x, y), sz, c, h, w, sp, s)
-add(X_, 'Town names', *[bx(x, y, s, 124, INK, 5, h=26) for x, y, s in ((442330, 4111590, 'CHURRIANA DE LA VEGA'), (444870, 4110720, 'ARMILLA'), (440180, 4109620, 'LAS GABIAS'), (445750, 4108330, 'OGÍJARES'), (442900, 4107420, 'ALHENDÍN'), (446420, 4112170, 'GRANADA'))])
+add(X_, 'Town names', *[bx(x, y, s, 112, '#8A8784', 4, h=26) for x, y, s in ((442330, 4111590, 'CHURRIANA DE LA VEGA'), (444870, 4110720, 'ARMILLA'), (440180, 4109620, 'LAS GABIAS'), (445750, 4108330, 'OGÍJARES'), (442900, 4107420, 'ALHENDÍN'), (446420, 4112170, 'GRANADA'))])
 add(X_, 'Area names', *[bx(x, y, s, z, c, 1, h=12) for x, y, s, z, c in ((442010, 4109990, 'FARM FIELDS', 74, '#4C5A1C'), (442700, 4109610, 'TEST FIELDS', 74, '#4C5A1C'), (441690, 4110275, 'HOMES', 58, '#8E3323'), (443880, 4110525, 'HANGARS', 54, '#7A5307'), (443780, 4109330, 'LABS', 62, '#4B3A7C'), (443285, 4108540, 'UNIVERSITY', 52, '#27518C'), (443990, 4108390, 'STUDENT HOMES', 46, '#A2442C'), (443590, 4108740, 'ORCHARDS', 46, '#4C5A1C'))])
 nm = []; pl = []
 for g, p in sorted(SEC, key=lambda z: -z[0].area):
@@ -113,8 +119,8 @@ hs_ = '<path d="M0,-11H70" stroke="%s" stroke-width="%d"/><path d="M96,-11L60,%d
 k2 = [(hs_ % ('#A92E2C', 24, 20, -42, '#A92E2C'), 'Main street'), (hs_ % ('#C4503F', 13, 9, -31, '#C4503F'), 'Cross street'), (ln('#2F7D3A', 14, 'stroke-dasharray="1 23" stroke-linecap="round"'), 'Walk and bike'), (ln(T3, 15, 'stroke-dasharray="1 24" stroke-linecap="round"'), 'New train'), (ln('#4A6B80', 20), 'Metro today'), (ln(RED, 20), 'New metro line'),
       ('<rect x="27" y="-32" width="42" height="42" fill="#7E1F1E"/>', 'Centre, 400 m around it'), ('<circle cx="48" cy="-11" r="23" fill="%s"/>' % YEL, 'Culture'), ('<path d="M22,10L48,-36L74,10Z" fill="%s" stroke="#C9A60F" stroke-width="2"/>' % YEL, 'Higher education'), ('<path d="M8,-11H78M52,-37L80,-11L52,15" fill="none" stroke="#5B2E63" stroke-width="13"/>', 'Tie to a town')]
 k3 = [(sw('#F3DDD5'), 'Urban land'), (sw('#EDB1A2'), 'Homes in the plans'), (sw('#CFC1E2'), 'Industry'), (sw('#EFC48D'), 'Shops and services'), (sw('url(#h2)'), 'Striped: not built yet'), (sw('#F6E9BE'), 'Land the plans open'), (sw('#A9CB92'), 'Park'), (sw('#A5BFE0'), 'Public building'), (sw('#EDF1E1'), 'Rural land')]
-s = '<rect x="%.0f" y="%.0f" width="2330" height="1730" rx="26" fill="#fff" /><text x="%.0f" y="%.0f" font-size="120" font-weight="600" fill="%s">A town around the fields</text><text x="%.0f" y="%.0f" font-size="56" font-weight="600" fill="#6B6762">Programme and urban skeleton</text>' % (kx - 50, ky0, kx, ky0 + 140, INK, kx, ky0 + 222)
-for cx, t, k in ((0, 'Our plan', k1), (880, 'Skeleton', k2), (1580, 'The towns, plans in force', k3)):
+s = '<rect x="%.0f" y="%.0f" width="1640" height="1730" rx="26" fill="#fff" /><text x="%.0f" y="%.0f" font-size="120" font-weight="600" fill="%s">A town around the fields</text><text x="%.0f" y="%.0f" font-size="56" font-weight="600" fill="#6B6762">Programme and urban skeleton</text>' % (kx - 50, ky0, kx, ky0 + 140, INK, kx, ky0 + 222)
+for cx, t, k in ((0, 'Programme', k1), (880, 'Skeleton', k2)):
     s += '<text x="%.0f" y="%.0f" font-size="50" font-weight="600" fill="%s">%s</text>' % (kx + cx, ky0 + 350, RED, t) + ''.join('<g transform="translate(%.0f,%.0f)">%s<text x="128" y="4" font-size="46" fill="%s">%s</text></g>' % (kx + cx, ky0 + 435 + i * 82, g, INK, n) for i, (g, n) in enumerate(k))
 add(X_, 'Key', s)
 rx, ry = vx + VW - 1330, vy + VH - 170

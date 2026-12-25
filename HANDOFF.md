@@ -1621,3 +1621,4 @@ Owner's marks on the plan (25 Dec): green "سكن" = student homes along the who
 The U-shaped farming college was crossed out by the owner (25 Dec): orchards are back in its place, only the university stays.
 Map of areas without buildings (owner, 26 Dec): `skeleton_programme.py`, A1 1:10,000, the five towns' plans in force around the base, our uses as merged areas, the skeleton as arrows and signs; one `<g>` per layer, screenshots
 of each layer go into a layered PSD (`--psd`). The Diputación layers were fetched again from idegranada.dipgra.es (not in the repo).
+White background (owner, 26 Dec): towns as pale grey buildings and streets; the coloured town plans stay in the PSD as a folder that is off.
