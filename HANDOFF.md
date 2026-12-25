@@ -1615,3 +1615,5 @@ opened dead ends, hangars). Rules read from OSM and the aerial photo of Adlersho
 about 80-160 m, many kinds of building in it, one round landmark. Here the grid follows the Churriana edge and the main street follows the old runway, then bends to the Circunvalación.
 3D of the same draft: `DUMP=<json> BAU=<bau.json>` on `skeleton_berlin.py`, then `skeleton_berlin_3d.js` (bundle with three + esbuild from npm, outside the repo). Flat ground; floors of new buildings are a proposal
 (front 5, labs 3-4, large halls 2, homes 3-4), heights of hangars and old base buildings are assumed for the picture.
+South corner (owner, 25 Dec): farming college at the bend of the main street (court open to the orchards) and six blocks of student homes on the Ogíjares edge, plots for residents kept south of them. Reason found: the
+university got no state money for student housing for lack of land (La Gaceta de Granada). To check: that Granada has no farming degree. No new dead end opened there (offered, not decided).
