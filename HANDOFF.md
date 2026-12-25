@@ -1618,3 +1618,4 @@ about 80-160 m, many kinds of building in it, one round landmark. Here the grid 
 South corner (owner, 25 Dec): farming college at the bend of the main street (court open to the orchards) and six blocks of student homes on the Ogíjares edge, plots for residents kept south of them. Reason found: the
 university got no state money for student housing for lack of land (La Gaceta de Granada). To check: that Granada has no farming degree. No new dead end opened there (offered, not decided).
 Owner's marks on the plan (25 Dec): green "سكن" = student homes along the whole Ogíjares edge to the south tip; orange "جامعة" = university buildings between the main street, the train and the river, courts open to the river.
+The U-shaped farming college was crossed out by the owner (25 Dec): orchards are back in its place, only the university stays.
