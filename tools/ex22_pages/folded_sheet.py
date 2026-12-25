@@ -27,7 +27,6 @@ def fig(x, y, big, note, w=33): txt(x, y, w + 6, 7, ('Figure', big)); txt(x, y +
 def key(x, y, items, dx=0, dy=4.4, sw=4):
     for n, (c, t, *wd) in enumerate(items):
         a, b = (x + sum(i[2] for i in items[:n]), y) if dx else (x, y + n * dy); rect(a, b, sw, 2.3, c); txt(a + sw + 1.4, b - .55, (wd[0] if wd else 36) - sw - 1.4, 4, ('Key', t))
-def scale(x, y, mm, t): rect(x, y, mm, .8, INK); txt(x, y - 4, 20, 4, ('Key', t))
 
 def side_1():
     img('background.jpg', 0, 0, W, H, layer='Background'); c = 5 * P; img('cover.jpg', c, 0, P, H, layer='Background'); img('crest.png', c + P / 2 - 10, 22, 20, 32.9)
@@ -68,10 +67,6 @@ def side_2():
     head(2 * P, 8, '07', 'Half of the base opens', 'חצי מהבסיס נפתח', 'The runway stays in use. The western part opens: a new train, a park along the river, streets that continue Churriana, and a strip of offices and shops.',
          'המסלול נשאר פעיל. החלק המערבי נפתח: רכבת חדשה, פארק לאורך הנהר, רחובות שממשיכים את צ׳וריאנה ורצועת משרדים ומסחר.', 4 * P - 10)
     for n, (a, b) in enumerate((('2.17 km²', 'of the base opens'), ('1.54 km²', 'stay with the runway'), ('0.29 km²', 'new river park'), ('3', 'streets of today go on inside'))): fig(2 * P + 5 + n * 77, 42, a, b, 60)
-    for j, (f, t, n, c) in enumerate((('base_divided', 'Base divided', 'opened part, base', RED), ('new_train', 'New train', 'around the base', BLUE), ('river_park', 'River park', 'along the Río Dílar', '#5F6B2E'), ('walk_bike', 'Walk and bike', 'around the base', GREEN), ('new_streets', 'New streets', 'joined to streets of today', RED), ('offices_shops', 'Offices and shops', 'beside the train', '#6B5B95'))):
-        cx = 2 * P + 5 + 25 + j * 50.7; disc(f'07_{f}.jpg', cx, 92, 46); cap(cx, 117, 50, t, n, c)
-    img('07_all_together.jpg', 5, 164, 3 * P - 10, 151); key(9, 285, [(RED, 'New street'), (ORANGE, 'Street we join'), (BLUE, 'New train'), (GREEN, 'Walk and bike'), ('#B4C274', 'River park'), ('#6B5B95', 'Offices, shops')])
-    scale(3 * P - 40, 308, 500 * .44 * 151 / 2010, '500 m')
 
 SIDES = []
 for f in (side_1, side_2): O.clear(); f(); SIDES.append(list(O))
