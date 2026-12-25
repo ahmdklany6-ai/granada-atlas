@@ -1619,3 +1619,5 @@ South corner (owner, 25 Dec): farming college at the bend of the main street (co
 university got no state money for student housing for lack of land (La Gaceta de Granada). To check: that Granada has no farming degree. No new dead end opened there (offered, not decided).
 Owner's marks on the plan (25 Dec): green "سكن" = student homes along the whole Ogíjares edge to the south tip; orange "جامعة" = university buildings between the main street, the train and the river, courts open to the river.
 The U-shaped farming college was crossed out by the owner (25 Dec): orchards are back in its place, only the university stays.
+Map of areas without buildings (owner, 26 Dec): `skeleton_programme.py`, A1 1:10,000, the five towns' plans in force around the base, our uses as merged areas, the skeleton as arrows and signs; one `<g>` per layer, screenshots
+of each layer go into a layered PSD (`--psd`). The Diputación layers were fetched again from idegranada.dipgra.es (not in the repo).
