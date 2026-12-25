@@ -70,8 +70,16 @@ add(I, 'Base ground', F5(base, '#FFFFFF')); add(I, 'River park', F5(RP, '#7FAE4E
 used = U([])
 for d_, ns in ((Z, list(Z)), (F_, ['Squares and gardens', 'Sports field', 'Fields'])):
     for n in ns: c, g = d_[n]; g = g.difference(used).buffer(-1).buffer(1); used = used.union(g); d_[n] = (c, g)
-for d_ in (F_, Z):
-    for n, (c, g) in d_.items(): add(I, n, F5(g, c))
+# whole layers (owner, 26 Dec: "complete layers, not that I erase a line and there is nothing under it"): the areas grow until they meet, under the streets, the train and the squares
+NET = {n: g for d_ in (Z, F_) for n, (c, g) in d_.items()}; one = lambda *s: '<g>%s</g>' % ''.join(s)
+full = {n: g for n, g in NET.items() if n not in ('Squares and gardens', 'Sports field')}; room = base.difference(RP)
+for _ in range(40):
+    done = U(list(full.values())); gap = room.difference(done)
+    if gap.area < 50: break
+    for n in full: add_ = full[n].buffer(6, join_style=2).intersection(gap); full[n] = U([full[n], add_]).buffer(.05); gap = gap.difference(add_.buffer(.05))
+full = {n: U([z for z in parts(g.buffer(-.05).simplify(1.5).intersection(base)) if z.area > 300]) for n, g in full.items()}; print('left without an area: %.0f m2' % room.difference(U(list(full.values())).buffer(.3)).area)
+for n in ['Fields'] + list(Z): add(I, n, *[F5(z, F_[n][0] if n in F_ else Z[n][0], '#fff', 12) for z in parts(full[n])])
+for n in ('Squares and gardens', 'Sports field'): add(I, n, *[F5(z, F_[n][0], '#fff', 12) for z in parts(F_[n][1])])
 add(I, 'Glasshouse', F5(Point(RING_C).buffer(72), '#3E9BB0', '#fff', 8))
 add(I, 'River', L5([g.difference(U(river).buffer(60)) for g in WT] + river, '#3FA7D0', 26))
 add(I, 'Base boundary', '<path d="%sZ" fill="none" stroke="%s" stroke-width="9"/>' % (D_(base.exterior, q5), INK))
@@ -83,7 +91,7 @@ def arrow(l, c, w, a=True, b=True, x='', hw=2.6, hl=2.4, case=0):
     for t, r in hs: dx, dy = t.x - r.x, t.y - r.y; m = math.hypot(dx, dy); nx, ny = -dy / m * w * hw / 2, dx / m * w * hw / 2; tri.append(Polygon([(t.x, t.y), (r.x + nx, r.y + ny), (r.x - nx, r.y - ny)]))
     body = LineString([(q.x, q.y) for q in from_])
     if case: o += L5([body], '#fff', w + case, 'style="stroke-linecap:butt"') + ''.join(F5(t.buffer(case / 2, join_style=2), '#fff') for t in tri)
-    return o + L5([body], c, w, x or 'style="stroke-linecap:butt"') + ''.join(F5(t, c) for t in tri)
+    return one(o, L5([body], c, w, x or 'style="stroke-linecap:butt"'), *[F5(t, c) for t in tri])
 ext = lambda l, a, b: LineString([a] * bool(a) + list(l.coords) + [b] * bool(b))
 # the streets of today that go on from ours: the way along real streets from each joint to the next town or main road
 import networkx as nx
@@ -99,12 +107,12 @@ for n, (a, b) in OUT_.items(): q = nx.shortest_path(NG, nn(a), nn(b), weight='w'
 msx = LineString([(443640, 4111230)] + list(MS.coords) + [(442560, 4108560), (442260, 4108250)])                 # the arrows run on past the base (owner, 26 Dec)
 add(K, 'Centres, 400 m around', *['<circle cx="%.1f" cy="%.1f" r="400" fill="none" stroke="%s" stroke-width="10" stroke-dasharray="6 30" stroke-linecap="round"/>' % (*q5(*c), RED) for c in [(C1.x, C1.y), (C2.x, C2.y), (C3.x, C3.y)]])
 gl = [LineString([(443156, 4109800 + 0), (442660, 4110200), (442535, 4110602), (442440, 4110900)]), LineString([g2(0, vF), g2(500, vF), (443700, 4110100), (443800, 4110085), (444010, 4110100), (444060, 4110212), (444187, 4110211), (444420, 4110250)]), LineString([(443545, 4109033), (443545, 4108780), (443565, 4108600), (443639, 4108369)])]
-wl = [LineString([c for c in l.simplify(5).coords if l.project(Point(c)) < l.length - 110] + [l.coords[-1]]) for l in way.values()]; add(K, 'Roads outside that we join', L5(wl, '#fff', 38), ''.join(arrow(l, HOLD, 24, False, True, 'stroke-linejoin="round"', 3.0, 3.0) for l in wl))
+wl = [LineString([c for c in l.simplify(5).coords if l.project(Point(c)) < l.length - 110] + [l.coords[-1]]) for l in way.values()]; add(K, 'Roads outside that we join', ''.join(arrow(l, HOLD, 24, False, True, 'stroke-linejoin="round"', 3.0, 3.0) for l in wl))
 add(K, 'Walk and bike', *[arrow(l, '#2F7D3A', 20, i == 1 and False, True, 'stroke-dasharray="1 38"', 3.4, 3.6) for i, l in enumerate(gl)])
 ci = re.findall(r'<circle[^>]*/>', grp('Stations')); pa = re.findall(r'<path[^>]*/>', grp('Metro'))
-for n, c in (('Metro today', '#4A6B80'), ('New metro line', '#992B2A')): add(K, n, mv(''.join(q.replace(c, '#fff').replace('stroke-width="9"', 'stroke-width="17"') + q for q in pa if c in q) + ''.join(q for q in ci if c in q)))
+for n, c in (('Metro today', '#4A6B80'), ('New metro line', '#992B2A')): add(K, n, mv(''.join(one(q.replace(c, '#fff').replace('stroke-width="9"', 'stroke-width="17"'), q) for q in pa if c in q) + ''.join(q for q in ci if c in q)))
 print('metro', len(pa), 'stations', len(ci), [sum(c in q for q in ci) for c in ('#4A6B80', '#992B2A')])
-add(K, 'New train', L5(TRAIN, T3, 24, 'stroke-dasharray="1 44"')); add(K, 'Train stops', *['<circle cx="%.1f" cy="%.1f" r="30" fill="#fff" stroke="%s" stroke-width="15"/>' % (*q5(*p), T3) for p in J['stops']])
+add(K, 'New train', one(L5([z for g in TRAIN for z in getattr(g.intersection(base.buffer(-20)), 'geoms', [g.intersection(base.buffer(-20))]) if z.geom_type == 'LineString' and not z.is_empty], '#fff', 34), L5(TRAIN, T3, 24, 'stroke-dasharray="1 44"'))); add(K, 'Train stops', *['<circle cx="%.1f" cy="%.1f" r="30" fill="#fff" stroke="%s" stroke-width="15"/>' % (*q5(*p), T3) for p in J['stops']])
 cr = [LineString([(442970, 4110694), (442985, 4110580), (443050, 4110460), G0, (C1.x, C1.y), g2(560, 0)]), LineString([*R2.coords[:-1], (443158, 4109795), (C2.x, C2.y), g2(570, -5 * PV)]), LineString([(C3.x, C3.y), (443640, 4109030), (444001, 4109035), (444290, 4108960)])]
 cr[0] = LineString([(442930, 4111010)] + list(cr[0].coords)); 
 add(K, 'Cross streets', *[arrow(l, '#C4503F', 30, i < 2, i == 2, case=14) for i, l in enumerate(cr)]); add(K, 'Main street', arrow(msx, '#A92E2C', 62, case=22, hw=2.7))
@@ -114,7 +122,7 @@ bg = U(BIG_).centroid; add(K, 'Culture', *['<circle cx="%.1f" cy="%.1f" r="%d" f
 un_ = Z['University'][1].centroid; add(K, 'Higher education', F5(Polygon([(un_.x - 90, un_.y - 60), (un_.x + 90, un_.y - 60), (un_.x, un_.y + 95)]), YEL, '#fff', 14))
 def chev(x, y, tx, ty, s=130):                                                                                         # an open arrow head with a tail, from a town to the plan
     a = math.atan2(ty - y, tx - x); R = lambda u, v: (x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a)); ls = [LineString([R(-s * 1.25, 0), R(s * .75, 0)]), LineString([R(0, s * .85), R(s * .85, 0), R(0, -s * .85)])]
-    return L5(ls, '#fff', 66, 'style="stroke-linecap:butt;stroke-linejoin:miter"') + L5(ls, '#5B2E63', 44, 'style="stroke-linecap:butt;stroke-linejoin:miter"')
+    return one(L5(ls, '#fff', 66, 'style="stroke-linecap:butt;stroke-linejoin:miter"'), L5(ls, '#5B2E63', 44, 'style="stroke-linecap:butt;stroke-linejoin:miter"'))
 add(K, 'Ties to the towns', chev(441730, 4110905, 441900, 4110300), chev(440960, 4109400, 441800, 4109480), chev(444620, 4109890, 443900, 4109750), chev(444560, 4108480, 443900, 4108600), chev(442960, 4107900, 443120, 4108400))
 # ---- words
 X_ = '4 Words'; bx = lambda x, y, s, sz, c=INK, sp=0, w=600, h=16: '<text x="%.0f" y="%.0f" font-size="%d" fill="%s" stroke="#fff" stroke-width="%d" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-weight="%d" letter-spacing="%s">%s</text>' % (*q5(x, y), sz, c, h, w, sp, s)

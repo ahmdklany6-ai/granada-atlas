@@ -40,23 +40,25 @@ def glyphs(s, w, size, x, y, anchor, sp):                                       
                 if p[-1] is None: p = [*p[:-1], ((p[-2][0] + p[0][0]) / 2, (p[-2][1] + p[0][1]) / 2)]; cur = p[-1]; cs.append([('m', q(cur))])
                 off = list(p[:-1]); on = [((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2) for a_, b_ in zip(off, off[1:])] + [p[-1]]
                 for m, e in zip(off, on): cs[-1].append(('C', q((cur[0] + 2 / 3 * (m[0] - cur[0]), cur[1] + 2 / 3 * (m[1] - cur[1]))), q((e[0] + 2 / 3 * (m[0] - e[0]), e[1] + 2 / 3 * (m[1] - e[1]))), q(e))); cur = e
+        for q_ in cs:
+            if math.dist(q_[0][1], q_[-1][-1]) > 1e-6: q_.append(('L', q_[0][1]))
         if cs: res.append(cs)
         x += a
     return res
-def draw(e, M, S):
+def draw(e, M, S):                                                                                              # closed shapes end on their first point: Illustrator bends the corner otherwise
     n = tag(e); tf = e.get('transform')
     if tf: a, b = map(float, re.search(r'translate\(([-\d.]+)[ ,]+([-\d.]+)\)', tf).groups()); k = float((re.search(r'scale\(([\d.]+)\)', tf) or [0, 1])[1]); M = (M[0] + a * M[2], M[1] + b * M[2], M[2] * k)
     if n == 'defs':
         for p in e: hatch[p.get('id')] = p[-1].get('fill')
         return
-    if n in ('g', 'svg'): [draw(c, M, S) for c in e]; return
+    if n in ('g', 'svg'): top = e.getparent() is root; S += [] if top else ['u']; [draw(c, M, S) for c in e]; S += [] if top else ['U']; return      # a line, its white edge and its head are one group
     if n not in ('path', 'circle', 'rect', 'text'): return
     P = lambda p: ((M[0] + p[0] * M[2] - vx) * K, PH - (M[1] + p[1] * M[2] - vy) * K); at = {**dict(e.attrib), **dict(q.split(':') for q in (e.get('style') or '').split(';') if ':' in q)}; g = lambda k, d=0: float(at.get(k, d))
     fl, st = at.get('fill', '#000'), at.get('stroke', 'none'); hat = re.match(r'url\(#(h\d)\)', fl); hc = hatch[hat[1]] if hat else None
     if hat: c = hx(hc); fl = '#%02x%02x%02x' % tuple(round(255 * (.35 * v + .65)) for v in c)
     if n == 'path' and at.get('fill') is None: fl = 'none'                                                          # the key's lines
     pen = (cmyk(hx(st)) + ' K', '%d J %d j %.3f w 4 M [%s]0 d' % ({'round': 1}.get(at.get('stroke-linecap'), 0), {'round': 1}.get(at.get('stroke-linejoin'), 0), g('stroke-width', 1) * M[2] * K, ' '.join('%.3f' % (float(v) * M[2] * K) for v in at.get('stroke-dasharray', '').split()))) if st != 'none' else ()
-    fc = (cmyk(hx(fl)) + ' k',) if fl != 'none' else (); op = 'b' if fc and pen else 'f' if fc else 's'; pt = lambda p: '%.3f %.3f' % P(p); ring = lambda r, o: ['%s m' % pt(r[0])] + ['%s L' % pt(q) for q in r[1:]] + [o]; S += ['u', *fc, *pen]
+    fc = (cmyk(hx(fl)) + ' k',) if fl != 'none' else (); op = 'b' if fc and pen else 'f' if fc else 's'; pt = lambda p: '%.3f %.3f' % P(p); ring = lambda r, o: ['%s m' % pt(r[0])] + ['%s L' % pt(q) for q in r[1:] + ([r[0]] if o != 'S' and r[0] != r[-1] else [])] + [o]; S += ['u', *fc, *pen]
     if n == 'circle':
         x, y, r = g('cx'), g('cy'), g('r'); k = r * .5523; S += ['%s m' % pt((x + r, y))] + [' '.join(map(pt, q)) + ' C' for q in (((x + r, y + k), (x + k, y + r), (x, y + r)), ((x - k, y + r), (x - r, y + k), (x - r, y)), ((x - r, y - k), (x - k, y - r), (x, y - r)), ((x + k, y - r), (x + r, y - k), (x + r, y)))] + [op]
     elif n == 'rect': x, y, w, h_ = g('x'), g('y'), g('width'), g('height'); S += ring([(x, y), (x + w, y), (x + w, y + h_), (x, y + h_)], op)
