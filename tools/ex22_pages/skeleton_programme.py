@@ -64,11 +64,12 @@ Z = {'Offices, shops below': (OFF, mg(us('front'))), 'Labs': (LABS, mg(us('work'
      'University': (UNI, mg(us('coll') + [s for s in SQ_ if s.centroid.y < 4108960 and s.centroid.x < 443430])), 'Hangars and old base, public': (HER, camp.intersection(base).difference(cut).difference(mg(us('food'))).buffer(-14).buffer(12))}
 sq = [s for s in SQ_ if not (s.centroid.y < 4108960 and s.centroid.x < 443430)]
 cl = lambda g: U([z for z in parts(g.buffer(12, join_style=2).buffer(-12, join_style=2).intersection(base.buffer(-14)).difference(cut)) if z.area > 1500])
-F_ = {'Farm fields': ('#DDE3B4', cl(west.difference(near))), 'Test fields': ('#B9CB78', cl(west.intersection(near))), 'Orchards': ('#94B35A', cl(orch)), 'Plots for residents': ('#EBD98F', cl(gard)), 'Squares and gardens': (GRN, mg(sq + REST + [FING.buffer(28, cap_style=2)], 6)), 'Sports field': ('#4E9A57', PITCH)}
+cutf = U([MS.buffer(24)] + [g.buffer(15) for g in TRAIN]); fl = lambda g, c: U([z for z in parts(g.buffer(30, join_style=2).buffer(-30, join_style=2).intersection(base.buffer(-14)).difference(c)) if z.area > 1500])
+F_ = {'Fields': ('#B9CB78', U([fl(west, cutf), fl(south, cutf)])), 'Squares and gardens': (GRN, mg(sq + REST + [FING.buffer(28, cap_style=2)], 6)), 'Sports field': ('#4E9A57', PITCH)}      # all fields one area, one colour (owner, 26 Dec)
 add(I, 'Base ground', F5(base, '#FFFFFF')); add(I, 'River park', F5(RP, '#7FAE4E'))
 used = U([])
-for d_ in (Z, F_):
-    for n in d_: c, g = d_[n]; g = g.difference(used).buffer(-1).buffer(1); used = used.union(g); d_[n] = (c, g)
+for d_, ns in ((Z, list(Z)), (F_, ['Squares and gardens', 'Sports field', 'Fields'])):
+    for n in ns: c, g = d_[n]; g = g.difference(used).buffer(-1).buffer(1); used = used.union(g); d_[n] = (c, g)
 for d_ in (F_, Z):
     for n, (c, g) in d_.items(): add(I, n, F5(g, c))
 add(I, 'Glasshouse', F5(Point(RING_C).buffer(72), '#3E9BB0', '#fff', 8))
@@ -84,16 +85,28 @@ def arrow(l, c, w, a=True, b=True, x='', hw=2.6, hl=2.4, case=0):
     if case: o += L5([body], '#fff', w + case, 'style="stroke-linecap:butt"') + ''.join(F5(t.buffer(case / 2, join_style=2), '#fff') for t in tri)
     return o + L5([body], c, w, x or 'style="stroke-linecap:butt"') + ''.join(F5(t, c) for t in tri)
 ext = lambda l, a, b: LineString([a] * bool(a) + list(l.coords) + [b] * bool(b))
-msx = LineString([(443640, 4111230)] + list(MS.coords) + [(442560, 4108560), (442260, 4108250)])
+# the streets of today that go on from ours: the way along real streets from each joint to the next town or main road
+import networkx as nx
+NG = nx.Graph()
+for p, g in ST.values():
+    if p['hw'] in ('motorway', 'motorway_link', 'trunk', 'trunk_link'): continue
+    for l in getattr(g, 'geoms', [g]):
+        for a, b in zip(l.coords, l.coords[1:]): NG.add_edge(tuple(round(v) for v in a[:2]), tuple(round(v) for v in b[:2]), w=math.dist(a, b) * (1 if p['hw'] in MAIN else 1.12 if p['hw'].startswith('tertiary') else 1.35))
+big_ = max(nx.connected_components(NG), key=len); nn = lambda c: min(big_, key=lambda q: math.dist(q, c)); R2a = R2.coords[0]
+OUT_ = {'Main street, north': (MS.coords[0], (443606, 4111651)), 'Main street, south to Alhendín': (MS.coords[-1], (442765, 4106815)), 'Main street, south to Las Gabias': (MS.coords[-1], (441000, 4109650)), 'Calle Toril': ((442970, 4110694), (442925, 4111159)), 'Camino Chirivi': (R2a, (442150, 4111500)), 'Ogíjares': ((444033, 4109017), (445480, 4108640)), 'Las Gabias': (R2a, (440400, 4109900)), 'Armilla': (MS.coords[0], (445250, 4110550))}
+way = {}
+for n, (a, b) in OUT_.items(): q = nx.shortest_path(NG, nn(a), nn(b), weight='w'); way[n] = LineString(([a] if math.dist(a, q[0]) > 3 else []) + q); print('way', n, '%.0f m, joint gap %.0f m, inside base %.0f m' % (way[n].length, math.dist(a, q[0]), way[n].intersection(base.buffer(-5)).length))
+msx = MS
 add(K, 'Centres, 400 m around', *['<circle cx="%.1f" cy="%.1f" r="400" fill="none" stroke="%s" stroke-width="10" stroke-dasharray="6 30" stroke-linecap="round"/>' % (*q5(*c), RED) for c in [(C1.x, C1.y), (C2.x, C2.y), (C3.x, C3.y)]])
 gl = [LineString([(443156, 4109800 + 0), (442660, 4110200), (442535, 4110602), (442440, 4110900)]), LineString([g2(0, vF), g2(500, vF), (443700, 4110100), (443800, 4110085), (444010, 4110100), (444060, 4110212), (444187, 4110211), (444420, 4110250)]), LineString([(443545, 4109033), (443545, 4108780), (443565, 4108600), (443639, 4108369)])]
+wl = [LineString([c for c in l.simplify(5).coords if l.project(Point(c)) < l.length - 110] + [l.coords[-1]]) for l in way.values()]; add(K, 'Roads outside that we join', L5(wl, '#fff', 38), ''.join(arrow(l, HOLD, 24, False, True, 'stroke-linejoin="round"', 3.0, 3.0) for l in wl))
 add(K, 'Walk and bike', *[arrow(l, '#2F7D3A', 20, i == 1 and False, True, 'stroke-dasharray="1 38"', 3.4, 3.6) for i, l in enumerate(gl)])
 ci = re.findall(r'<circle[^>]*/>', grp('Stations')); pa = re.findall(r'<path[^>]*/>', grp('Metro'))
 for n, c in (('Metro today', '#4A6B80'), ('New metro line', '#992B2A')): add(K, n, mv(''.join(q.replace(c, '#fff').replace('stroke-width="9"', 'stroke-width="17"') + q for q in pa if c in q) + ''.join(q for q in ci if c in q)))
 print('metro', len(pa), 'stations', len(ci), [sum(c in q for q in ci) for c in ('#4A6B80', '#992B2A')])
-add(K, 'New train', L5(TRAIN, '#fff', 40), L5(TRAIN, T3, 24, 'stroke-dasharray="1 44"')); add(K, 'Train stops', *['<circle cx="%.1f" cy="%.1f" r="30" fill="#fff" stroke="%s" stroke-width="15"/>' % (*q5(*p), T3) for p in J['stops']])
+add(K, 'New train', L5(TRAIN, T3, 24, 'stroke-dasharray="1 44"')); add(K, 'Train stops', *['<circle cx="%.1f" cy="%.1f" r="30" fill="#fff" stroke="%s" stroke-width="15"/>' % (*q5(*p), T3) for p in J['stops']])
 cr = [LineString([(442970, 4110694), (442985, 4110580), (443050, 4110460), G0, (C1.x, C1.y), g2(560, 0)]), LineString([*R2.coords[:-1], (443158, 4109795), (C2.x, C2.y), g2(570, -5 * PV)]), LineString([(C3.x, C3.y), (443640, 4109030), (444001, 4109035), (444290, 4108960)])]
-cr[0] = LineString([(442930, 4111010)] + list(cr[0].coords)); add(K, 'Cross streets', *[arrow(l, '#C4503F', 30, i < 2, i == 2, case=14) for i, l in enumerate(cr)]); add(K, 'Main street', arrow(msx, '#A92E2C', 62, case=22, hw=2.7))
+cr[2] = LineString([(C3.x, C3.y), (443640, 4109030), (444001, 4109035), (444033, 4109017)]); add(K, 'Cross streets', *[arrow(l, '#C4503F', 30, i < 2, i == 2, case=14) for i, l in enumerate(cr)]); add(K, 'Main street', arrow(msx, '#A92E2C', 62, case=22, hw=2.4, hl=2)); add(K, 'Where they join', *['<circle cx="%.1f" cy="%.1f" r="26" fill="#fff" stroke="%s" stroke-width="13"/>' % (*q5(*p), HOLD) for p in (MS.coords[0], MS.coords[-1], (442970, 4110694), R2a, (444033, 4109017))])
 CC = [(C1.x, C1.y), (C2.x, C2.y), (C3.x, C3.y)]; sqr = lambda x, y, r, c: '<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s" stroke="#fff" stroke-width="14"/>' % (q5(x, y)[0] - r, q5(x, y)[1] - r, 2 * r, 2 * r, c)
 add(K, 'Centres', *[sqr(*c, 62, '#7E1F1E') for c in CC])
 bg = U(BIG_).centroid; add(K, 'Culture', *['<circle cx="%.1f" cy="%.1f" r="%d" fill="%s" stroke="#fff" stroke-width="12"/>' % (*q5(*p), r_, YEL) for p, r_ in (((bg.x + 40, bg.y), 62), (RING_C, 40))])
@@ -101,11 +114,11 @@ un_ = Z['University'][1].centroid; add(K, 'Higher education', F5(Polygon([(un_.x
 def chev(x, y, tx, ty, s=130):                                                                                         # an open arrow head with a tail, from a town to the plan
     a = math.atan2(ty - y, tx - x); R = lambda u, v: (x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a)); ls = [LineString([R(-s * 1.25, 0), R(s * .75, 0)]), LineString([R(0, s * .85), R(s * .85, 0), R(0, -s * .85)])]
     return L5(ls, '#fff', 66, 'style="stroke-linecap:butt;stroke-linejoin:miter"') + L5(ls, '#5B2E63', 44, 'style="stroke-linecap:butt;stroke-linejoin:miter"')
-add(K, 'Ties to the towns', chev(441730, 4110905, 441900, 4110300), chev(440870, 4109750, 441700, 4109500), chev(444620, 4109890, 443900, 4109750), chev(444560, 4108480, 443900, 4108600), chev(442960, 4107900, 443120, 4108400))
+add(K, 'Ties to the towns', chev(441730, 4110905, 441900, 4110300), chev(440960, 4109400, 441800, 4109480), chev(444620, 4109890, 443900, 4109750), chev(444560, 4108480, 443900, 4108600), chev(442960, 4107900, 443120, 4108400))
 # ---- words
 X_ = '4 Words'; bx = lambda x, y, s, sz, c=INK, sp=0, w=600, h=16: '<text x="%.0f" y="%.0f" font-size="%d" fill="%s" stroke="#fff" stroke-width="%d" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-weight="%d" letter-spacing="%s">%s</text>' % (*q5(x, y), sz, c, h, w, sp, s)
 add(X_, 'Town names', *[bx(x, y, s, 112, '#8A8784', 4, h=26) for x, y, s in ((442330, 4111590, 'CHURRIANA DE LA VEGA'), (444870, 4110720, 'ARMILLA'), (440180, 4109620, 'LAS GABIAS'), (445750, 4108330, 'OGÍJARES'), (442900, 4107420, 'ALHENDÍN'), (446420, 4112170, 'GRANADA'))])
-add(X_, 'Area names', *[bx(x, y, s, z, c, 1, h=12) for x, y, s, z, c in ((442010, 4109990, 'FARM FIELDS', 74, '#4C5A1C'), (442700, 4109610, 'TEST FIELDS', 74, '#4C5A1C'), (441690, 4110275, 'HOMES', 58, '#8E3323'), (443880, 4110525, 'HANGARS', 54, '#7A5307'), (443780, 4109330, 'LABS', 62, '#4B3A7C'), (443285, 4108540, 'UNIVERSITY', 52, '#27518C'), (443990, 4108390, 'STUDENT HOMES', 46, '#A2442C'), (443590, 4108740, 'ORCHARDS', 46, '#4C5A1C'))])
+add(X_, 'Area names', *[bx(x, y, s, z, c, 1, h=12) for x, y, s, z, c in ((442500, 4109740, 'FIELDS', 110, '#4C5A1C'), (441690, 4110275, 'HOMES', 58, '#8E3323'), (443880, 4110525, 'HANGARS', 54, '#7A5307'), (443780, 4109330, 'LABS', 62, '#4B3A7C'), (443285, 4108540, 'UNIVERSITY', 52, '#27518C'), (443990, 4108390, 'STUDENT HOMES', 46, '#A2442C'), (443620, 4108700, 'FIELDS', 46, '#4C5A1C'))])
 nm = []; pl = []
 for g, p in sorted(SEC, key=lambda z: -z[0].area):
     n = str(p.get('NOMBRE') or '').strip(); g = g.intersection(VB)
@@ -116,10 +129,10 @@ add(X_, 'Plan sector codes', *nm, on=False)
 # key
 kx, ky0 = vx + 130, vy + VH - 1830; sw = lambda c: '<rect y="-32" width="96" height="42" fill="%s"/>' % c; ln = lambda c, w, x='': '<path d="M0,-11H96" stroke="%s" stroke-width="%s" %s/>' % (c, w, x)
 hs_ = '<path d="M0,-11H70" stroke="%s" stroke-width="%d"/><path d="M96,-11L60,%dV%dZ" fill="%s"/>'; k1 = [(sw(c), n) for d_ in (Z, F_) for n, (c, g) in d_.items()] + [(sw('#3E9BB0'), 'Glasshouse'), (sw('#7FAE4E'), 'River park')]
-k2 = [(hs_ % ('#A92E2C', 24, 20, -42, '#A92E2C'), 'Main street'), (hs_ % ('#C4503F', 13, 9, -31, '#C4503F'), 'Cross street'), (ln('#2F7D3A', 14, 'stroke-dasharray="1 23" stroke-linecap="round"'), 'Walk and bike'), (ln(T3, 15, 'stroke-dasharray="1 24" stroke-linecap="round"'), 'New train'), (ln('#4A6B80', 20), 'Metro today'), (ln(RED, 20), 'New metro line'),
+k2 = [(hs_ % ('#A92E2C', 24, 20, -42, '#A92E2C'), 'Main street'), (hs_ % ('#C4503F', 13, 9, -31, '#C4503F'), 'Cross street'), (hs_ % (HOLD, 11, 7, -29, HOLD), 'Road outside that we join'), (ln('#2F7D3A', 14, 'stroke-dasharray="1 23" stroke-linecap="round"'), 'Walk and bike'), (ln(T3, 15, 'stroke-dasharray="1 24" stroke-linecap="round"'), 'New train'), (ln('#4A6B80', 20), 'Metro today'), (ln(RED, 20), 'New metro line'),
       ('<rect x="27" y="-32" width="42" height="42" fill="#7E1F1E"/>', 'Centre, 400 m around it'), ('<circle cx="48" cy="-11" r="23" fill="%s"/>' % YEL, 'Culture'), ('<path d="M22,10L48,-36L74,10Z" fill="%s" stroke="#C9A60F" stroke-width="2"/>' % YEL, 'Higher education'), ('<path d="M8,-11H78M52,-37L80,-11L52,15" fill="none" stroke="#5B2E63" stroke-width="13"/>', 'Tie to a town')]
 k3 = [(sw('#F3DDD5'), 'Urban land'), (sw('#EDB1A2'), 'Homes in the plans'), (sw('#CFC1E2'), 'Industry'), (sw('#EFC48D'), 'Shops and services'), (sw('url(#h2)'), 'Striped: not built yet'), (sw('#F6E9BE'), 'Land the plans open'), (sw('#A9CB92'), 'Park'), (sw('#A5BFE0'), 'Public building'), (sw('#EDF1E1'), 'Rural land')]
-s = '<filter id="bl" x="-30%%" y="-30%%" width="160%%" height="160%%"><feGaussianBlur stdDeviation="60"/></filter><rect x="%.0f" y="%.0f" width="1960" height="2300" fill="#fff" filter="url(#bl)"/><text x="%.0f" y="%.0f" font-size="120" font-weight="600" fill="%s">A town around the fields</text><text x="%.0f" y="%.0f" font-size="56" font-weight="600" fill="#6B6762">Programme and urban skeleton</text>' % (kx - 330, ky0, kx, ky0 + 140, INK, kx, ky0 + 222)
+s = '<filter id="bl" x="-30%%" y="-30%%" width="160%%" height="160%%"><feGaussianBlur stdDeviation="60"/></filter><rect x="%.0f" y="%.0f" width="2050" height="2300" fill="#fff" filter="url(#bl)"/><text x="%.0f" y="%.0f" font-size="120" font-weight="600" fill="%s">A town around the fields</text><text x="%.0f" y="%.0f" font-size="56" font-weight="600" fill="#6B6762">Programme and urban skeleton</text>' % (kx - 330, ky0, kx, ky0 + 140, INK, kx, ky0 + 222)
 for cx, t, k in ((0, 'Programme', k1), (880, 'Skeleton', k2)):
     s += '<text x="%.0f" y="%.0f" font-size="50" font-weight="600" fill="%s">%s</text>' % (kx + cx, ky0 + 350, RED, t) + ''.join('<g transform="translate(%.0f,%.0f)">%s<text x="128" y="4" font-size="46" fill="%s">%s</text></g>' % (kx + cx, ky0 + 435 + i * 82, g, INK, n) for i, (g, n) in enumerate(k))
 add(X_, 'Key', s)

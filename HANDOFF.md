@@ -1622,3 +1622,4 @@ The U-shaped farming college was crossed out by the owner (25 Dec): orchards are
 Map of areas without buildings (owner, 26 Dec): `skeleton_programme.py`, A1 1:10,000, the five towns' plans in force around the base, our uses as merged areas, the skeleton as arrows and signs; one `<g>` per layer, screenshots
 of each layer go into a layered PSD (`--psd`). The Diputación layers were fetched again from idegranada.dipgra.es (not in the repo).
 White background (owner, 26 Dec): towns as pale grey buildings and streets; the coloured town plans stay in the PSD as a folder that is off.
+Same day: all fields are one area in one colour; "Roads outside that we join" follows real streets (shortest way on the street graph) from each joint to the towns.
