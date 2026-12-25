@@ -1610,3 +1610,6 @@ Order fixed by the owner (23 Dec): the map as it is, the same map pale, base div
 has plant and farm research (CSIC Zaidín, IFAPA) and the tutors asked about farming. References: Wageningen (built part kept together, test fields beside it) and Adlershof (one main street from
 the station). `tools/ex22_pages/skeleton_fields.py` draws it on A1 at 1:5,000: runway = main street, three centres where a cross street meets a train stop, labs only between train and runway, fields
 to the river, hangars = food hall, homes only on the town edges. Opened dead ends follow the decision above (2 and 7 cars; 1, 4, 5, 13 walk). All sizes are measured on the drawing, none is a forecast.
+**After Berlin (owner, 25 Dec), `skeleton_berlin.py`, draft:** the owner prefers the layout and buildings of Adlershof, with fields where Berlin has its park. Same frame and same fixed parts (train, river park,
+opened dead ends, hangars). Rules read from OSM and the aerial photo of Adlershof: an open heart (0.66 km2 there) with one clear edge, a curved main street from the station, a grid along the railway with blocks of
+about 80-160 m, many kinds of building in it, one round landmark. Here the grid follows the Churriana edge and the main street follows the old runway, then bends to the Circunvalación.

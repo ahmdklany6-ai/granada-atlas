@@ -1,0 +1,96 @@
+"""Unit 03, urban skeleton 1:5,000, whole base, laid out by the rules of Berlin Adlershof (owner, 25 Dec 2026): one big open heart with a clear edge, one curved
+main street from the station, a grid of small blocks with many kinds of building. The heart is fields, not a park. DRAFT.
+usage: CEIL=<ceil.npz> skeleton_berlin.py <step6.html> <out dir>; writes skeleton_berlin.html, A1 landscape, 1 px = 1 m"""
+import os
+_f = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'skeleton_fields.py')).read(); exec(_f[_f.index('import os'):_f.index('# ---- the built part')])
+def _take(a, b): return _f[_f.index(a):_f.index(b, _f.index(a))]
+exec(_take('def plots(', 'near = '))
+def trees(area, st): x0, y0, x1, y1 = area.bounds; a = area.buffer(-6); return [(x, y) for i in range(int((x1 - x0) / st) + 1) for j in range(int((y1 - y0) / st) + 1) for x, y in [(x0 + 8 + i * st, y0 + 8 + j * st)] if a.contains(Point(x, y))]
+camp = unary_union([U(HG).buffer(75).buffer(-50), U([g for g in HG if g.centroid.y > 4110130]).convex_hull.buffer(10)])
+WORK, SHOPF, FOOD = '#7C6CA8', '#54457D', '#C98A1B'; rnd = random.Random(11)
+def smooth(p, n=4):
+    for _ in range(n): p = [p[0]] + [q for a, b in zip(p, p[1:]) for q in ((a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25), (a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75))] + [p[-1]]
+    return LineString(p)
+# ---- the grid lies along the Churriana edge; two of its streets pass the two north stops of the train
+G0, AN = (443156, 4110404), math.radians(12.65); PU, PV, ST = 142, 118.8, 15; cu, su = math.cos(AN), math.sin(AN)
+g2 = lambda u, v: (G0[0] + u * cu - v * su, G0[1] + u * su + v * cu); uv = lambda x, y: ((x - G0[0]) * cu + (y - G0[1]) * su, -(x - G0[0]) * su + (y - G0[1]) * cu)
+MS = smooth([sp(4110790), sp(4110400), sp(4109800), sp(4109420), (443470, 4109090), (443210, 4108930), (442963, 4108827)])
+hit = lambda v: LineString([g2(-50, v), g2(900, v)]).intersection(MS); C1, C2 = hit(0), hit(-5 * PV); C3 = MS.interpolate(MS.project(Point(443350, 4109030)))
+CARX = [LineString([(442970, 4110694), (442985, 4110580), (443050, 4110460), G0, (C1.x, C1.y), g2(590, 0)]), LineString([*R2.coords[:-1], (443158, 4109795), (C2.x, C2.y), g2(600, -5 * PV)]), LineString([(C3.x, C3.y), (443640, 4109030), (444001, 4109035), (444033, 4109017)])]
+vF = -2.5 * PV; FING = LineString([g2(-10, vF), g2(500, vF)])                                                       # green finger, fields to hangars
+WK = [LineString([(442535, 4110602), (442660, 4110200), (443156, 4109800)]), LineString([(443604, 4110810), sp(4110700)]), LineString([g2(0, vF), g2(500, vF), (443700, 4110100), (443800, 4110085), (444010, 4110100), (444060, 4110212), (444125, 4110220), (444187, 4110211)]),
+      LineString([(443800, 4108104), (443775, 4108140), (443639, 4108369)]), LineString([(C3.x, C3.y), (443560, 4108700), (443639, 4108369)])]
+hard = U([MS.buffer(27)] + [g.buffer(10) for g in CARX] + [g.buffer(7) for g in WK] + [g.buffer(17) for g in TRAIN] + [FING.buffer(30, cap_style=2)])
+east_ = inb.intersection(Polygon([(tx_(4110900) + 17, 4110950), (444400, 4110950), (444400, 4109035), (C3.x, C3.y), (443175, 4108975)])).difference(camp)
+nband = inb.intersection(U([Polygon([g2(a, b), g2(c, b), g2(c, 500), g2(a, 500)]) for a, c, b in ((-1720, -620, PV), (-620, -10, 0))])).intersection(box(441000, 4100000, 443140, 4120000))
+sqs = {(2, 0): 1, (3, -4): 1, (4, -7): 1, (-3, 1): 1, (-8, 1): 1}; B_, SQ_ = [], []
+def bar(b, w, gap, turn=False):
+    c = b.centroid; r = rot(b, -12.65, origin=c); x0, y0, x1, y1 = r.bounds; out = []; t = (y0 if not turn else x0) + 5; e = (y1 if not turn else x1) - 5; n = max(1, int((e - t + gap) // (w + gap))); gap = (e - t - n * w) / max(1, n - 1) if n > 1 else 0
+    for k in range(n): out.append(box(x0, t + k * (w + gap), x1, t + k * (w + gap) + w) if not turn else box(t + k * (w + gap), y0, t + k * (w + gap) + w, y1))
+    return [rot(z, 12.65, origin=c) for z in out]
+def houses(b, kind):
+    i = b.buffer(-5, join_style=2)
+    if i.is_empty: return []
+    if kind == 'ring':                                                                                                # closed edge, open court, one or two gates
+        c = b.centroid; g = i.difference(i.buffer(-15, join_style=2)); a = rnd.choice((12.65, 102.65)); return parts(g.difference(rot(box(c.x - 200, c.y - 6, c.x + (200 if rnd.random() < .5 else 0), c.y + 6), a, origin=c)))
+    if kind == 'bars': return [z for s in bar(b, 17, 17, rnd.random() < .5) for z in parts(s.intersection(i))]
+    if kind == 'comb': s = bar(b, 15, 20, True); c = b.centroid; return parts(U([z.intersection(i) for z in s] + [rot(box(c.x - 300, c.y - 7, c.x + 300, c.y + 7), 12.65, origin=c).intersection(i)]))
+    if kind == 'cubes': return [z for s in bar(b, 19, 14) for t in bar(b, 19, 14, True) for z in parts(s.intersection(t).intersection(i)) if z.area > 230]
+    if kind == 'hall': return parts(b.buffer(-13, join_style=2))
+    if kind == 'ell': c = b.centroid; q = i.difference(rot(box(c.x - 22, c.y - 14, c.x + 300, c.y + 300), 12.65, origin=c)); s = [z for z in bar(b, 24, 40, True)][-1:]; return parts(q.difference(rot(box(c.x - 300, c.y - 300, c.x - 40, c.y - 24), 12.65, origin=c))) + [z for t in s for z in parts(t.intersection(rot(box(c.x + 0, c.y + 8, c.x + 300, c.y + 300), 12.65, origin=c)).intersection(i)) if z.area > 200]
+RING_C = g2(1.0 * PU - 24, -5.5 * PV - 4); GLR = Point(RING_C).buffer(58, 48).difference(Point(RING_C).buffer(30, 48))
+last = None
+for i in range(-13, 9):
+    for j in range(-14, 5):
+        cell = Polygon([g2(i * PU + ST / 2 + 24, j * PV + ST / 2), g2((i + 1) * PU - ST / 2 + 24, j * PV + ST / 2), g2((i + 1) * PU - ST / 2 + 24, (j + 1) * PV - ST / 2), g2(i * PU + ST / 2 + 24, (j + 1) * PV - ST / 2)]) if i >= 0 else Polygon([g2(i * PU + ST / 2 - 24, j * PV + ST / 2), g2((i + 1) * PU - ST / 2 - 24, j * PV + ST / 2), g2((i + 1) * PU - ST / 2 - 24, (j + 1) * PV - ST / 2), g2(i * PU + ST / 2 - 24, (j + 1) * PV - ST / 2)])
+        for z, side in ((east_, 'e'), (nband, 'n')):
+            if not cell.intersects(z): continue
+            for b in parts(cell.intersection(z).difference(hard).buffer(-4, join_style=2).buffer(4, join_style=2)):
+                if b.area < 1500: continue
+                c = b.centroid
+                if (i, j) in sqs: SQ_.append(b); continue
+                if side == 'e' and b.distance(Point(RING_C)) < 40: SQ_.append(b); continue
+                d = c.distance(MS); hm = side == 'n' or (c.x > 443800 and c.y < 4109760) or (c.x > sx(c.y) and c.y > 4110600)
+                if hm: use, ks = 'home', (('ring', 'bars', 'ring', 'cubes') if b.distance(box(0, 0, 1, 1)) and (j > 1 if side == 'n' else True) else ('cubes', 'cubes', 'bars'))
+                elif b.distance(MS) < 34: use, ks = 'front', ('ring', 'comb', 'ring', 'ell')
+                elif c.distance(camp) < 200 and c.x > sx(c.y): use, ks = 'food', ('hall', 'bars', 'hall')
+                else: use, ks = 'work', ('bars', 'ell', 'comb', 'hall', 'ring')
+                if b.area < 4200: ks = ('bars',) if min(math.dist(*s) for s in zip(b.minimum_rotated_rectangle.exterior.coords, list(b.minimum_rotated_rectangle.exterior.coords)[1:])) > 26 else ('solid',)
+                ks = [k for k in ks if k != last] or ks; k = rnd.choice(ks); last = k; hs = [x for x in (parts(b.buffer(-4, join_style=2)) if k == 'solid' else houses(b, k)) if x.area > 120]
+                B_.append((b, use, k, hs))
+town = U([b for b, *_ in B_] + SQ_)
+REST = [z for z in parts(U([east_, nband]).difference(U([town.buffer(9), hard])).buffer(-8).buffer(8)) if z.area > 450]                      # corners too small for a house are gardens
+# ---- the heart: fields to the river, and orchards and plots in the south point
+free = inb.difference(U([hard, camp, RP.buffer(6), town.buffer(13)] + [r.buffer(14) for r in river] + [g.buffer(9) for g in NEW[1]])).difference(nband.buffer(10)).difference(U([east_.buffer(4)])).buffer(-4).buffer(4)
+west = free.intersection(box(441000, 4108000, tx_(N2) - 5, 4111000)); south = free.difference(west); towns_ = base.exterior.buffer(230).intersection(box(443560, 4108000, 444300, 4109100)); gard, orch = south.intersection(towns_), south.difference(towns_)
+near = rot(box(442800 - 384, 4107000, 444800, 4112000), 12.65, origin=(442800, 4109500))
+pt_ = plots(west.intersection(near), 128, 84, 8, 12.65, 3, 900); pf = plots(west.difference(near), 192, 126, 8, 12.65, 4, 1500); pr = plots(gard, 62, 42, 6, -8, 6, 420); po = plots(orch, 170, 112, 9, 12.65, 7, 700); A_ = lambda ps: sum(p[0].area for p in ps) / 1e6
+# ---- drawing
+F5 = lambda g, c, st='', w=0: poly(g, q5, c, st, w); L5 = lambda gs, c, w, x='': P_(gs, q5, c, w, x); o = []
+exec(_take('grp = lambda', 'o += [F5(base, OPEN)'))
+o += [F5(base, OPEN), F5(RP, '#A9BF62'), L5(river, '#3FA7D0', 16)]
+exec(_take('for p, r in pf:', 'for p, r in pr:'))
+for p, r in pr: o.append(F5(p, FR[int(r * 2)]))
+dots = lambda ps, c, r: '<g fill="%s">%s</g>' % (c, ''.join('<circle cx="%.0f" cy="%.0f" r="%s"/>' % (*q5(*p), r) for p in ps))
+for p, r in po: o += [F5(p, ('#EEF0E0', '#E6EAD3')[int(r * 2)]), dots(trees(p, 17), '#8FA866', 4.6)]
+fg = FING.buffer(28, cap_style=2).difference(MS.buffer(24)).difference(U([g.buffer(17) for g in TRAIN])); o += [F5(fg, '#C9D39A'), dots([c for c in trees(fg, 16) if FING.distance(Point(c)) > 10], '#7F9A4E', 5)]
+for b in SQ_ + REST: o += [F5(b, '#CFDDA6'), dots([c for c in trees(b, 19) if b.exterior.distance(Point(c)) < 17 and Point(c).distance(Point(RING_C)) > 66], '#7F9A4E', 5.5)]
+COL = {'home': (HOME, '#F5EBE7'), 'front': (SHOPF, '#ECE9F3'), 'work': (WORK, '#F0EDF5'), 'food': (FOOD, '#F8EFDC')}
+o += [F5(b, COL[u][1]) for b, u, *_ in B_] + [F5(U(hs), COL[u][0]) for b, u, k, hs in B_ if hs] + [F5(Point(RING_C).buffer(58), '#CFDDA6'), F5(GLR, '#5FA3B8')] + [F5(U(OLD), '#E2B866')] + [F5(b, '#A86E0C') for b in BIG_]
+CC = [(C1.x, C1.y), (C2.x, C2.y), (C3.x, C3.y)]
+o += ['<circle cx="%.1f" cy="%.1f" r="400" fill="none" stroke="%s" stroke-width="5" stroke-dasharray="4 20" stroke-linecap="round"/>' % (*q5(*c), RED) for c in CC]
+W_ = USE + NEW[1] + WK; o += [L5(W_, '#fff', 17), '<path d="%sZ" fill="none" stroke="%s" stroke-width="4"/>' % (D_(base.exterior, q5), INK), L5(W_, WALK, 8, 'stroke-dasharray="1 17"')]
+o.append('<g opacity=".42">' + mv(grp('Metro') + re.sub('<text.*?</text>', '', grp('Stations'), flags=re.S)) + '</g>')
+o += [L5(TRAIN, '#fff', 24), L5(TRAIN, BLUE, 12, 'stroke-dasharray="34 20" style="stroke-linecap:butt"'), L5(hold, '#fff', 20), L5(hold, HOLD, 11), L5(CARX, '#fff', 26), L5(CARX, RED, 14), L5([MS], '#fff', 54), L5([MS], RED, 26)]
+o.append(dots([(p.x, p.y) for s in ('left', 'right') for w_ in (17, 24) for l in [MS.parallel_offset(w_, s)] for d in range(8, int(l.length), 11) for p in [l.interpolate(d)] if all(p.distance(Point(c)) > 52 for c in CC) and base.contains(p) and all(p.distance(g) > 15 for g in CARX + TRAIN)], '#5E8438', 3.4))
+o += ['<circle cx="%.1f" cy="%.1f" r="17" fill="#fff" stroke="%s" stroke-width="9"/>' % (*q5(*p), BLUE) for p in J['stops']] + ['<circle cx="%.1f" cy="%.1f" r="40" fill="#fff" stroke="%s" stroke-width="15"/>' % (*q5(*c), RED) for c in CC]
+exec(_take('opened = {', "o += [tag(442300"))
+o += [tag(442300, 4110870, 'CHURRIANA DE LA VEGA', '#8A8784', 54), tag(444500, 4110420, 'ARMILLA', '#8A8784', 54), tag(441130, 4109900, 'LAS GABIAS', '#8A8784', 54), tag(444440, 4108700, 'OGÍJARES', '#8A8784', 54), tag(443330, 4108060, 'ALHENDÍN', '#8A8784', 54),
+      tag(442080, 4109990, 'FARM FIELDS', '#5B6B22', 54), tag(442790, 4109560, 'TEST FIELDS', '#5B6B22', 54), tag(442060, 4109480, 'RIVER PARK', '#4F6A1C'), tag(443690, 4108640, 'ORCHARDS', '#5B6B22', 44)]
+exec(_take('ln = lambda', 'key = ['))
+key = [(ln(RED, 26), 'Main street, 44 m, four rows of trees'), (ln(RED, 14), 'Cross street, cars'), (ln(HOLD, 11), 'Street today that we join'), (ln(WALK, 9, 'stroke-dasharray="1 17" stroke-linecap="round"'), 'Walk and bike'), (ln(BLUE, 12, 'stroke-dasharray="26 14"'), 'New train'), ('<g opacity=".42">%s</g>' % ln(RED, 26), 'New metro line'),
+       ('<circle cx="43" r="24" fill="none" stroke="%s" stroke-width="5" stroke-dasharray="3 11" stroke-linecap="round"/>' % RED, 'Centre, 400 m around it'), (sw(SHOPF), 'Offices, shops below'), (sw(WORK), 'Labs'), (sw(FOOD), 'Food workshops'), (sw('#A86E0C'), 'Hangars, food hall'), (sw('#E2B866'), 'Old base buildings'), (sw(HOME), 'Homes'), (sw('#5FA3B8'), 'Glasshouse'), (sw(FT[0]), 'Test fields'), (sw(FF[2]), 'Farm fields'), (sw(FR[0]), 'Plots for residents')]
+_k = _take('ky = H5', "allb = U(HG)").replace("'Fields and labs'", "'A town around the fields'").replace("104, INK", "92, INK").replace('skeleton_fields.html', 'skeleton_berlin.html').replace('width="1330"', 'width="1400"').replace('Urban skeleton, the whole base', 'Urban skeleton, the whole base, after Adlershof'); exec(_k)
+allb = U(HG); S1 = lambda *u: sum(sum(x.area for x in hs) for b, w, k, hs in B_ if w in u) / 1e6; nw = CARX + WK + [MS]
+print('=== main street %.0f m; blocks %d, median %.0f m2; footprints: front %.3f, labs %.3f, food %.3f, homes %.3f km2; built area with its streets %.2f km2; squares %d' % (MS.length, len(B_), sorted(b.area for b, *_ in B_)[len(B_) // 2], S1('front'), S1('work'), S1('food'), S1('home'), U([east_, nband]).area / 1e6, len(SQ_)))
+print('fields: test %.2f, farm %.2f, residents %.2f, orchards %.2f km2; heart (west) %.2f' % (A_(pt_), A_(pf), A_(pr), A_(po), west.area / 1e6)); print('new lines through base buildings %.0f m, town buildings %.0f m; new buildings on old ones %.0f m2; outside the base %.0f m2' % (sum(g.intersection(allb).length for g in nw), sum(g.intersection(U(vis)).length for g in nw), U([x for *_, hs in B_ for x in hs]).intersection(allb).area, U([x for *_, hs in B_ for x in hs]).difference(base).area))
