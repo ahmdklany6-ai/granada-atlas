@@ -1623,3 +1623,4 @@ Map of areas without buildings (owner, 26 Dec): `skeleton_programme.py`, A1 1:10
 of each layer go into a layered PSD (`--psd`). The Diputación layers were fetched again from idegranada.dipgra.es (not in the repo).
 White background (owner, 26 Dec): towns as pale grey buildings and streets; the coloured town plans stay in the PSD as a folder that is off.
 Same day: all fields are one area in one colour; "Roads outside that we join" follows real streets (shortest way on the street graph) from each joint to the towns.
+Same day: `programme_ai.py` turns that map into an Illustrator file (48 real layers, CMYK, words as outlines) and an SVG (exact colours, live words).
