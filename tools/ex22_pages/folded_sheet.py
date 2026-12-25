@@ -64,9 +64,6 @@ def side_2():
     head(0, 8, '06', 'Five readings of the place', 'חמש קריאות של המקום', 'Transport, growth, economy, farmland and flight limits. Each one sets what can be built around the base.', 'תחבורה, צמיחה, כלכלה, חקלאות ומגבלות הטיסה. כל נושא קובע מה אפשר לבנות סביב הבסיס.', 2 * P - 10)
     for j, (f, t, n, c) in enumerate((('transport', 'Transport', 'metro today, new line, bus stops, path', BLUE), ('growth', 'Growth', 'land the towns plan to build on', '#4F6C80'), ('economy', 'Economy', 'industry and business land', '#7A6330'), ('farmland', 'Farmland', 'protected land of the Vega', '#857533'), ('flight_limits', 'Flight limits', 'the darker, the lower you can build', '#2F3A44'))):
         cx, cy = (29.4 + j * 48.9, 65) if j < 3 else (53.9 + (j - 3) * 48.9, 124); disc(f'06_{f}.jpg', cx, cy, 43); cap(cx, cy + 22.6, 48.5, t, n, c)
-    head(2 * P, 8, '07', 'Half of the base opens', 'חצי מהבסיס נפתח', 'The runway stays in use. The western part opens: a new train, a park along the river, streets that continue Churriana, and a strip of offices and shops.',
-         'המסלול נשאר פעיל. החלק המערבי נפתח: רכבת חדשה, פארק לאורך הנהר, רחובות שממשיכים את צ׳וריאנה ורצועת משרדים ומסחר.', 4 * P - 10)
-    for n, (a, b) in enumerate((('2.17 km²', 'of the base opens'), ('1.54 km²', 'stay with the runway'), ('0.29 km²', 'new river park'), ('3', 'streets of today go on inside'))): fig(2 * P + 5 + n * 77, 42, a, b, 60)
 
 SIDES = []
 for f in (side_1, side_2): O.clear(); f(); SIDES.append(list(O))
