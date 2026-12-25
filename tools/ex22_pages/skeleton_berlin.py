@@ -69,7 +69,18 @@ def add_(b, use, hs): B_.append((b, use, 'own', [z for h_ in hs for z in parts(h
 QUAD = box(443470, 4108850, 443620, 4108985); MB = box(443448, 4108850, 443642, 4109006).difference(box(443470, 4108840, 443620, 4108984)).difference(box(443536, 4108980, 443554, 4109010))
 add_(box(443436, 4108842, 443654, 4109012).difference(QUAD), 'coll', [MB]); add_(box(443330, 4108842, 443424, 4108985).difference(MS.buffer(30)), 'coll', [box(443346, 4108856, 443410, 4108902), box(443362, 4108922, 443410, 4108972)]); SQ_ += parts(QUAD.difference(box(443538, 4108840, 443552, 4109000)))
 PITCH = box(443680, 4108896, 443782, 4108962); EL = LineString([(443952, 4109012), (443934, 4108916), (443900, 4108702), (443868, 4108490)])
+for y_ in (4108400, 4108300, 4108170, base.bounds[1] + 12):                                                                                # homes all the way to the south tip (owner's green mark)
+    EL = LineString(list(EL.coords) + [(base.intersection(LineString([(443000, y_), (444500, y_)])).bounds[2], y_)])
+IN_ = base.buffer(-30)
+# the university between the main street, the train and the river (owner's orange mark): three plots stepping down to the river, courts open to it
+UZ = IN_.difference(MS.buffer(34)).difference(U(TRAIN).buffer(20))
+for x0, y0, x1, y1, cx0, cy0, cx1, cy1 in ((443150, 4108842, 443314, 4108960, 443150, 4108842, 443292, 4108862), (443150, 4108738, 443424, 4108826, 443150, 4108738, 443392, 4108806), (443150, 4108632, 443424, 4108722, 443150, 4108632, 443392, 4108702)):
+    q_ = box(x0, y0, x1, y1).intersection(UZ); k_ = q_.buffer(-6, join_style=2); first = y0 == 4108842
+    c_ = k_.buffer(-15, join_style=2).union(box(443262, 4108830, 443276, 4108880)) if first else box(cx0, cy0, cx1, cy1); g_ = k_.intersection(c_).buffer(-5, join_style=2).buffer(0)
+    add_(q_.difference(g_), 'coll', [z for z in parts(k_.difference(c_)) if z.area > 150]); SQ_ += [z for z in parts(g_) if z.area > 300]
 for i_, b in enumerate(strip_(EL, 30, 112, 87, 15)):
+    b = b.intersection(IN_)
+    if b.area < 1500: continue
     q_ = b.buffer(-4, join_style=2); k_ = b.minimum_rotated_rectangle.exterior.coords; a_ = math.degrees(math.atan2(EL.coords[-2][1] - EL.coords[1][1], EL.coords[-2][0] - EL.coords[1][0])) ; c_ = b.centroid
     cut_ = rot(box(c_.x - 200, c_.y - 7, c_.x + 200, c_.y + 7), a_ + 90, origin=c_); court = q_.difference(q_.buffer(-14, join_style=2)).difference(cut_.intersection(rot(box(c_.x - 200, c_.y - 90, c_.x + 200, c_.y + 90), a_, origin=c_)))
     add_(b, 'stud', [court] if i_ % 2 == 0 else [rot(box(c_.x + d_ - 7, c_.y - 37, c_.x + d_ + 7, c_.y + 37), a_ + 90, origin=c_).intersection(q_) for d_ in (-29, 0, 29)])
@@ -102,10 +113,10 @@ o.append(dots([(p.x, p.y) for s in ('left', 'right') for w_ in (17, 24) for l in
 o += ['<circle cx="%.1f" cy="%.1f" r="17" fill="#fff" stroke="%s" stroke-width="9"/>' % (*q5(*p), BLUE) for p in J['stops']] + ['<circle cx="%.1f" cy="%.1f" r="40" fill="#fff" stroke="%s" stroke-width="15"/>' % (*q5(*c), RED) for c in CC]
 exec(_take('opened = {', "o += [tag(442300"))
 o += [tag(442300, 4110870, 'CHURRIANA DE LA VEGA', '#8A8784', 54), tag(444500, 4110420, 'ARMILLA', '#8A8784', 54), tag(441130, 4109900, 'LAS GABIAS', '#8A8784', 54), tag(444440, 4108700, 'OGÍJARES', '#8A8784', 54), tag(443330, 4108060, 'ALHENDÍN', '#8A8784', 54),
-      tag(442080, 4109990, 'FARM FIELDS', '#5B6B22', 54), tag(442790, 4109560, 'TEST FIELDS', '#5B6B22', 54), tag(442060, 4109480, 'RIVER PARK', '#4F6A1C'), tag(443420, 4108690, 'ORCHARDS', '#5B6B22', 44), tag(443545, 4108790, 'COLLEGE', '#2F6B5E', 46)]
+      tag(442080, 4109990, 'FARM FIELDS', '#5B6B22', 54), tag(442790, 4109560, 'TEST FIELDS', '#5B6B22', 54), tag(442060, 4109480, 'RIVER PARK', '#4F6A1C'), tag(443280, 4108761, 'UNIVERSITY', '#2F6B5E', 36), tag(443480, 4108575, 'ORCHARDS', '#5B6B22', 44), tag(443545, 4108790, 'COLLEGE', '#2F6B5E', 46)]
 exec(_take('ln = lambda', 'key = ['))
 key = [(ln(RED, 26), 'Main street, 44 m, four rows of trees'), (ln(RED, 14), 'Cross street, cars'), (ln(HOLD, 11), 'Street today that we join'), (ln(WALK, 9, 'stroke-dasharray="1 17" stroke-linecap="round"'), 'Walk and bike'), (ln(BLUE, 12, 'stroke-dasharray="26 14"'), 'New train'), ('<g opacity=".42">%s</g>' % ln(RED, 26), 'New metro line'),
-       ('<circle cx="43" r="24" fill="none" stroke="%s" stroke-width="5" stroke-dasharray="3 11" stroke-linecap="round"/>' % RED, 'Centre, 400 m around it'), (sw(SHOPF), 'Offices, shops below'), (sw(WORK), 'Labs'), (sw(FOOD), 'Food workshops'), (sw('#A86E0C'), 'Hangars, food hall'), (sw('#E2B866'), 'Old base buildings'), (sw(HOME), 'Homes'), (sw('#2F6B5E'), 'Farming college'), (sw('#DE8468'), 'Student homes, cafés below'), (sw('#5FA3B8'), 'Glasshouse'), (sw(FT[0]), 'Test fields'), (sw(FF[2]), 'Farm fields'), (sw(FR[0]), 'Plots for residents')]
+       ('<circle cx="43" r="24" fill="none" stroke="%s" stroke-width="5" stroke-dasharray="3 11" stroke-linecap="round"/>' % RED, 'Centre, 400 m around it'), (sw(SHOPF), 'Offices, shops below'), (sw(WORK), 'Labs'), (sw(FOOD), 'Food workshops'), (sw('#A86E0C'), 'Hangars, food hall'), (sw('#E2B866'), 'Old base buildings'), (sw(HOME), 'Homes'), (sw('#2F6B5E'), 'University, farming college'), (sw('#DE8468'), 'Student homes, cafés below'), (sw('#5FA3B8'), 'Glasshouse'), (sw(FT[0]), 'Test fields'), (sw(FF[2]), 'Farm fields'), (sw(FR[0]), 'Plots for residents')]
 _k = _take('ky = H5', "allb = U(HG)").replace("'Fields and labs'", "'A town around the fields'").replace("104, INK", "92, INK").replace('skeleton_fields.html', 'skeleton_berlin.html').replace('width="1330"', 'width="1400"').replace('Urban skeleton, the whole base', 'Urban skeleton, the whole base, after Adlershof'); exec(_k)
 allb = U(HG); S1 = lambda *u: sum(sum(x.area for x in hs) for b, w, k, hs in B_ if w in u) / 1e6; nw = CARX + WK + [MS]
 print('=== main street %.0f m; blocks %d, median %.0f m2; footprints: front %.3f, labs %.3f, food %.3f, homes %.3f, college %.4f, student homes %.4f km2; built area with its streets %.2f km2; squares %d' % (MS.length, len(B_), sorted(b.area for b, *_ in B_)[len(B_) // 2], S1('front'), S1('work'), S1('food'), S1('home'), S1('coll'), S1('stud'), U([east_, nband]).area / 1e6, len(SQ_)))
