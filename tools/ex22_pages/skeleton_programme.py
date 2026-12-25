@@ -106,7 +106,7 @@ for n, c in (('Metro today', '#4A6B80'), ('New metro line', '#992B2A')): add(K, 
 print('metro', len(pa), 'stations', len(ci), [sum(c in q for q in ci) for c in ('#4A6B80', '#992B2A')])
 add(K, 'New train', L5(TRAIN, T3, 24, 'stroke-dasharray="1 44"')); add(K, 'Train stops', *['<circle cx="%.1f" cy="%.1f" r="30" fill="#fff" stroke="%s" stroke-width="15"/>' % (*q5(*p), T3) for p in J['stops']])
 cr = [LineString([(442970, 4110694), (442985, 4110580), (443050, 4110460), G0, (C1.x, C1.y), g2(560, 0)]), LineString([*R2.coords[:-1], (443158, 4109795), (C2.x, C2.y), g2(570, -5 * PV)]), LineString([(C3.x, C3.y), (443640, 4109030), (444001, 4109035), (444290, 4108960)])]
-cr[0] = LineString([(442930, 4111010)] + list(cr[0].coords)); add(K, 'Where they join', *['<circle cx="%.1f" cy="%.1f" r="26" fill="#fff" stroke="%s" stroke-width="13"/>' % (*q5(*p), HOLD) for p in (MS.coords[0], MS.coords[-1], (442970, 4110694), R2a, (444033, 4109017))])
+cr[0] = LineString([(442930, 4111010)] + list(cr[0].coords)); 
 add(K, 'Cross streets', *[arrow(l, '#C4503F', 30, i < 2, i == 2, case=14) for i, l in enumerate(cr)]); add(K, 'Main street', arrow(msx, '#A92E2C', 62, case=22, hw=2.7))
 CC = [(C1.x, C1.y), (C2.x, C2.y), (C3.x, C3.y)]; sqr = lambda x, y, r, c: '<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s" stroke="#fff" stroke-width="14"/>' % (q5(x, y)[0] - r, q5(x, y)[1] - r, 2 * r, 2 * r, c)
 add(K, 'Centres', *[sqr(*c, 62, '#7E1F1E') for c in CC])
