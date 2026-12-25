@@ -94,3 +94,38 @@ _k = _take('ky = H5', "allb = U(HG)").replace("'Fields and labs'", "'A town arou
 allb = U(HG); S1 = lambda *u: sum(sum(x.area for x in hs) for b, w, k, hs in B_ if w in u) / 1e6; nw = CARX + WK + [MS]
 print('=== main street %.0f m; blocks %d, median %.0f m2; footprints: front %.3f, labs %.3f, food %.3f, homes %.3f km2; built area with its streets %.2f km2; squares %d' % (MS.length, len(B_), sorted(b.area for b, *_ in B_)[len(B_) // 2], S1('front'), S1('work'), S1('food'), S1('home'), U([east_, nband]).area / 1e6, len(SQ_)))
 print('fields: test %.2f, farm %.2f, residents %.2f, orchards %.2f km2; heart (west) %.2f' % (A_(pt_), A_(pf), A_(pr), A_(po), west.area / 1e6)); print('new lines through base buildings %.0f m, town buildings %.0f m; new buildings on old ones %.0f m2; outside the base %.0f m2' % (sum(g.intersection(allb).length for g in nw), sum(g.intersection(U(vis)).length for g in nw), U([x for *_, hs in B_ for x in hs]).intersection(allb).area, U([x for *_, hs in B_ for x in hs]).difference(base).area))
+# ---- the same drawing as volumes (skeleton_berlin_3d.js); DUMP=<file.json> BAU=<bau.json>. Floors of the new buildings are our proposal; hangars and old base
+# buildings have no height in the data, a height is assumed for the picture only; town buildings use the floors of the atlas (2 where unknown)
+if os.environ.get('DUMP'):
+    OX, OY = 443000, 4109400; R1 = lambda c: [round(c[0] - OX, 1), round(c[1] - OY, 1)]
+    def PG(g, tol=0): return [[[R1(c) for c in r.coords[:-1]] for r in [z.exterior, *z.interiors]] for z in parts(g.simplify(tol) if tol else g) if z.area > 4]
+    LS = lambda gs, tol=.5: [[R1(c) for c in z.simplify(tol).coords] for g in gs for z in getattr(g, 'geoms', [g]) if z.geom_type == 'LineString' and z.length > 1]
+    WB = box(439200, 4106000, 447400, 4114600); town3, unk, land3, road3 = [], 0, [], []
+    for kind in ('buildings', 'landuse', 'streets'):
+        seen_ = set()
+        for fn in glob.glob('data/vec/%s/4*_*.json' % kind):
+            x, y = (int(v) * 1000 for v in os.path.basename(fn)[:-5].split('_')[:2]); y = y if y > 10 ** 6 else y * 1000
+            for q in (json.load(open(fn)).get('features') or []) if box(x, y, x + 1000, y + 1000).buffer(1000).intersects(WB) else []:
+                k_ = json.dumps(q['geometry']); gm = None if k_ in seen_ else tr(q['geometry']); seen_.add(k_)
+                if gm is None or not gm.intersects(WB): continue
+                p_ = q['properties']
+                if kind == 'buildings':
+                    if gm.buffer(0).centroid.within(base): continue
+                    lv = p_.get('lv'); unk += lv is None; town3 += [[z, 3.2 * float(lv) if lv else 6.4] for z in PG(gm.buffer(0), .6)]
+                elif kind == 'streets': road3 += [[LS([gm], 1.5), 11 if p_['hw'] in MAIN else 6]] if p_['hw'] in MAIN + LOC else []
+                else:
+                    t_ = str(p_); c_ = '#DCE2BC' if 'farmland' in t_ or 'meadow' in t_ else '#CBD6A2' if any(w in t_ for w in ('orchard', 'olive', 'vineyard', 'greenhouse', 'park', 'forest', 'wood', 'grass', 'scrub')) else None
+                    if c_: land3 += [[z, c_] for z in PG(gm.buffer(0).difference(base), 2)]
+    if os.environ.get('BAU'): town3 += [[[[R1(c) for c in o_['r']]], 7.0] for o_ in json.load(open(os.environ['BAU'])) if len(o_['r']) > 3]      # 2040 houses
+    new3 = []
+    for b, u, k, hs in B_:
+        n = {'front': 5, 'work': 2 if k == 'hall' else rnd.choice((3, 4)), 'food': 2, 'home': 3 if k in ('cubes', 'bars') else 4}[u]; fh = {'front': 3.7, 'work': 4.0, 'food': 4.5, 'home': 3.2}[u]
+        new3 += [[z, round(n * fh + .8, 1), u, fh] for x in hs for z in PG(x)]
+    rows = [z for p, r in pt_ for m in [list(p.minimum_rotated_rectangle.exterior.coords)] for e in [sorted(zip(m, m[1:]), key=lambda s: -math.dist(*s))[:2]] for (a, b), (d, c) in [(e[0], e[1])] for k in range(1, 12) for z in [LineString([(a[0] + (c[0] - a[0]) * k / 12, a[1] + (c[1] - a[1]) * k / 12), (b[0] + (d[0] - b[0]) * k / 12, b[1] + (d[1] - b[1]) * k / 12)]).intersection(p.buffer(-4))] if z.length > 12]
+    R9 = random.Random(9); tree3 = [R1(c) for p, r in po for c in trees(p, 11)]; big3 = [R1(c) for b in SQ_ + REST for c in trees(b, 13) if b.exterior.distance(Point(c)) < 17 and Point(c).distance(Point(RING_C)) > 66] + [R1(c) for c in trees(fg, 12) if FING.distance(Point(c)) > 9]
+    big3 += [R1((p.x, p.y)) for w_ in (14, 20) for s in ('left', 'right') for l in [MS.parallel_offset(w_, s)] for d in range(6, int(l.length), 12) for p in [l.interpolate(d)] if base.contains(p) and all(p.distance(g) > 12 for g in CARX + TRAIN)]
+    rp_ = RP.buffer(-4); big3 += [R1(c) for c in ((x + R9.uniform(-7, 7), y + R9.uniform(-7, 7)) for x, y in trees(rp_, 17)) if rp_.contains(Point(c)) and all(Point(c).distance(r) > 13 for r in river) and R9.random() < .75]
+    json.dump(dict(town=town3, land=land3, road=road3, new=new3, blocks=[[z, COL[u][1]] for b, u, *_ in B_ for z in PG(b)], green=[z for b in SQ_ + REST for z in PG(b)] + PG(fg), base=PG(base), river=LS(river), rpark=PG(RP), ring=PG(GLR),
+              hang=[[R1(c) for c in b.minimum_rotated_rectangle.exterior.coords[:-1]] for b in BIG_], old=PG(U(OLD)), fields=[[z, c] for ps, cs in ((pf, FF), (pt_, FT), (pr, FR), (po, ('#E3E9CC', '#DAE2BE'))) for p, r in ps for c in [cs[int(r * len(cs))]] for z in PG(p)],
+              rows=LS(rows), trees=tree3, big=big3, ms=LS([MS]), car=LS(CARX), hold=LS(hold), walk=LS(W_), train=LS(TRAIN), stops=[R1(c) for c in J['stops']]), open(os.environ['DUMP'], 'w'), separators=(',', ':'))
+    print('3d: town %d (floors unknown %d), new %d, land %d, trees %d, new floor area %.2f km2' % (len(town3), unk, len(new3), len(land3), len(tree3) + len(big3), sum(sum(x.area for x in hs) * {'front': 5, 'work': 2 if k == 'hall' else 3.5, 'food': 2, 'home': 3 if k in ('cubes', 'bars') else 4}[u] for b, u, k, hs in B_) / 1e6))

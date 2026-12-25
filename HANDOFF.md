@@ -1613,3 +1613,5 @@ to the river, hangars = food hall, homes only on the town edges. Opened dead end
 **After Berlin (owner, 25 Dec), `skeleton_berlin.py`, draft:** the owner prefers the layout and buildings of Adlershof, with fields where Berlin has its park. Same frame and same fixed parts (train, river park,
 opened dead ends, hangars). Rules read from OSM and the aerial photo of Adlershof: an open heart (0.66 km2 there) with one clear edge, a curved main street from the station, a grid along the railway with blocks of
 about 80-160 m, many kinds of building in it, one round landmark. Here the grid follows the Churriana edge and the main street follows the old runway, then bends to the Circunvalación.
+3D of the same draft: `DUMP=<json> BAU=<bau.json>` on `skeleton_berlin.py`, then `skeleton_berlin_3d.js` (bundle with three + esbuild from npm, outside the repo). Flat ground; floors of new buildings are a proposal
+(front 5, labs 3-4, large halls 2, homes 3-4), heights of hangars and old base buildings are assumed for the picture.
