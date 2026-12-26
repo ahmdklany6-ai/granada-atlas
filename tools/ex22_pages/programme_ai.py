@@ -29,7 +29,7 @@ def subs(d):                                                                    
     return out
 F = {w: TTFont('%s/IBMPlexSans-%s.ttf' % (os.environ['FONT_DIR'], n)) for w, n in ((400, 'Regular'), (600, 'SemiBold'))}
 def glyphs(s, w, size, x, y, anchor, sp):                                                                           # one list of contours per letter, svg units
-    f = F[w]; cm, gs, u = f.getBestCmap(), f.getGlyphSet(), size / f['head'].unitsPerEm; adv = [gs[cm[ord(c)]].width * u + sp for c in s]; x -= sum(adv) / 2 if anchor == 'middle' else 0; res = []
+    f = F[w]; cm, gs, u = f.getBestCmap(), f.getGlyphSet(), size / f['head'].unitsPerEm; adv = [gs[cm[ord(c)]].width * u + sp for c in s]; x -= sum(adv) / 2 if anchor == 'middle' else sum(adv) if anchor == 'end' else 0; res = []
     for c, a in zip(s, adv):
         pen = DecomposingRecordingPen(gs); gs[cm[ord(c)]].draw(pen); q = lambda p: (x + p[0] * u, y - p[1] * u); cs = []
         for o, p in pen.value:
@@ -45,15 +45,20 @@ def glyphs(s, w, size, x, y, anchor, sp):                                       
         if cs: res.append(cs)
         x += a
     return res
+ROT = []
+def turn(p):
+    if not ROT: return p
+    t, x, y = ROT[-1]; c, s_ = math.cos(math.radians(t)), math.sin(math.radians(t)); return x + (p[0] - x) * c - (p[1] - y) * s_, y + (p[0] - x) * s_ + (p[1] - y) * c
 def draw(e, M, S):                                                                                              # closed shapes end on their first point: Illustrator bends the corner otherwise
     n = tag(e); tf = e.get('transform')
+    if tf and tf.startswith('rotate') and n == 'g': ROT.append(tuple(map(float, re.findall(r'-?[\d.]+', tf)))); [draw(c, M, S) for c in e]; ROT.pop(); return      # a turned label
     if tf: a, b = map(float, re.search(r'translate\(([-\d.]+)[ ,]+([-\d.]+)\)', tf).groups()); k = float((re.search(r'scale\(([\d.]+)\)', tf) or [0, 1])[1]); M = (M[0] + a * M[2], M[1] + b * M[2], M[2] * k)
     if n == 'defs':
         for p in e: hatch[p.get('id')] = p[-1].get('fill')
         return
     if n in ('g', 'svg'): top = e.getparent() is root; S += [] if top else ['u']; [draw(c, M, S) for c in e]; S += [] if top else ['U']; return      # a line, its white edge and its head are one group
     if n not in ('path', 'circle', 'rect', 'text'): return
-    P = lambda p: ((M[0] + p[0] * M[2] - vx) * K, PH - (M[1] + p[1] * M[2] - vy) * K); at = {**dict(e.attrib), **dict(q.split(':') for q in (e.get('style') or '').split(';') if ':' in q)}; g = lambda k, d=0: float(at.get(k, d))
+    P = lambda p: (lambda p: ((M[0] + p[0] * M[2] - vx) * K, PH - (M[1] + p[1] * M[2] - vy) * K))(turn(p)); at = {**dict(e.attrib), **dict(q.split(':') for q in (e.get('style') or '').split(';') if ':' in q)}; g = lambda k, d=0: float(at.get(k, d))
     fl, st = at.get('fill', '#000'), at.get('stroke', 'none'); hat = re.match(r'url\(#(h\d)\)', fl); hc = hatch[hat[1]] if hat else None
     if hat: c = hx(hc); fl = '#%02x%02x%02x' % tuple(round(255 * (.35 * v + .65)) for v in c)
     if n == 'path' and at.get('fill') is None: fl = 'none'                                                          # the key's lines
