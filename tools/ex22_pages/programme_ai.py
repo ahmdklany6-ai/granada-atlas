@@ -94,18 +94,18 @@ def draw(e, M, S):                                                              
                     for i in range(int(w // 48.1) + 1): z = LineString([(x0 - (y1 - y0) + i * 48.1, y1), (x0 + i * 48.1, y0)]).intersection(A); S += [s for l in getattr(z, 'geoms', [z]) if l.geom_type == 'LineString' and l.length > 1 for s in ring(list(l.coords), 'S')]
                 S.append('U')
     S.append('U')
-grp = {e.get('id'): e for e in root if tag(e) == 'g'}; body = []; PRE = {'0': 'Town plans', '1': 'Towns', '2': 'Plan', '3': 'Skeleton', '4': 'Words'}
+grp = {e.get('id'): e for e in root if tag(e) == 'g'}; body = []; PRE = {'0': 'Town plans', '1': 'Towns', '2': 'Plan', '3': 'Skeleton', '4': 'Words'}; pre = lambda l: l['folder'][2:].replace(',', '') if any(q['folder'][0] == '5' for q in L) else PRE[l['folder'][0]]
 for e in root.iter():
     if tag(e) == 'rect' and e.get('filter'): del e.attrib['filter']; e.set('height', '1830')                         # no blur in Illustrator 8
 for i, l in enumerate(L):
-    S = ['%AI5_BeginLayer', '%d 1 1 1 0 0 %d %d %d %d Lb' % (l['on'], i % 27, (79, 200, 60)[i % 3], (128, 60, 160)[i % 3], (255, 60, 80)[i % 3]), '(%s) Ln' % ('%s - %s' % (PRE[l['folder'][0]], l['name'].replace('é', 'e'))), '0 A', '0 R']; draw(grp[l['id']], (0, 0, 1), S); body.append('\r'.join(S + ['LB', '%AI5_EndLayer--']))
+    S = ['%AI5_BeginLayer', '%d 1 1 1 0 0 %d %d %d %d Lb' % (l['on'], i % 27, (79, 200, 60)[i % 3], (128, 60, 160)[i % 3], (255, 60, 80)[i % 3]), '(%s) Ln' % ('%s - %s' % (pre(l), l['name'].replace('é', 'e'))), '0 A', '0 R']; draw(grp[l['id']], (0, 0, 1), S); body.append('\r'.join(S + ['LB', '%AI5_EndLayer--']))
 head = ['%!PS-Adobe-3.0 ', '%%Creator: Adobe Illustrator(R) 8.0', '%%AI8_CreatorVersion: 8.0', '%%For: ()', '%%Title: (programme_skeleton.ai)', '%%CreationDate: (12/26/2026) (12:00)', '%%%%BoundingBox: 0 0 %d %d' % (round(PW + .5), round(PH + .5)), '%%%%HiResBoundingBox: 0 0 %.4f %.4f' % (PW, PH),
         '%%DocumentProcessColors: Cyan Magenta Yellow Black', '%AI5_FileFormat 4.0', '%AI3_ColorUsage: Color', '%AI7_ImageSettings: 0', '%%AI3_TemplateBox: %.2f %.2f %.2f %.2f' % (PW / 2, PH / 2, PW / 2, PH / 2), '%%AI3_TileBox: 0 0 %d %d' % (PW, PH), '%AI3_DocumentPreview: None', '%%AI5_ArtSize: %.4f %.4f' % (PW, PH),
         '%AI5_RulerUnits: 1', '%AI5_ArtFlags: 0 0 0 1 0 0 1 0 0', '%AI5_TargetResolution: 800', '%%AI5_NumLayers: %d' % len(L), '%%PageOrigin:0 0', '%%EndComments', '%%BeginProlog', PROLOG.replace('\n', '\r'), '%%EndProlog', '%%BeginSetup', '%%EndSetup']
 open(D + '/programme_skeleton.ai', 'w', newline='', encoding='ascii').write('\r'.join(head + body + ['showpage', '%%Trailer', '%%EOF', '']))
 # ---- SVG, words live: named groups, the halo is its own text under the word
 for l in L:
-    e = grp[l['id']]; e.set('id', re.sub(r'[^A-Za-z0-9]+', '_', '%s %s' % (PRE[l['folder'][0]], l['name'])).strip('_'))
+    e = grp[l['id']]; e.set('id', re.sub(r'[^A-Za-z0-9]+', '_', '%s %s' % (pre(l), l['name'])).strip('_'))
     if not l['on']: e.set('display', 'none')
 for t in list(root.iter('{http://www.w3.org/2000/svg}text')):
     t.set('font-family', 'IBM Plex Sans')
