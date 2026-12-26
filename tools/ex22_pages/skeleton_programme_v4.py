@@ -10,6 +10,10 @@ _r("PG_((1094.5, 803), (1164, 787), (1164, 812), (1094.5, 840))", "PG_((1093.8, 
 _r("UN = PG_((1093.8, 830), (1170, 800), (1158, 830), (1158, 909), (1060, 909), (1093.8, 875))", "UN = PG_((1093.8, 700), (1160, 690), (1166, 812), (1093.8, 829))")
 _r("'University', UNI, UN)", "'University', UNI, max(parts(UN.difference(GR)), key=lambda z: z.area))"); exec(_v[:_v.index('# ---- the skeleton')])
 CREAM, FLD, GAR, HOU, WK1, WK2, PUB, STR, DRK, OLV, RVR = '#E5E3DA', '#DDD8AE', '#8E9560', '#DDB8A8', '#7C9AAD', '#A9C0CB', '#E9D3A0', '#992B2A', '#29100C', '#53461C', '#6E9DB5'
+for n in ZN:                                                                                                          # crumbs under 1,500 m2 join the neighbour they touch most
+    for z in [z for z in parts(ZN[n][1]) if z.area < 1500]:
+        m = max((k for k in ZN if k != n), key=lambda k: z.buffer(1).intersection(ZN[k][1]).area); print('crumb', n, round(z.area), '->', m)
+        ZN[n] = (ZN[n][0], ZN[n][1].difference(z.buffer(.01))); ZN[m] = (ZN[m][0], ZN[m][1].union(z.buffer(.02)).buffer(0))
 KEY = [('Fields', 'Fields', FLD, None), ('Gardens and green walks', 'Gardens and green walks', GAR, None), ('Homes', 'Homes', HOU, None), ('Student homes, cafés below', 'Student homes, cafés below', '#C78E7E', None), ('Offices, shops below', 'Offices, shops below', WK1, None),
        ('Labs', 'Labs', WK2, None), ('Hangars and old base, public', 'Old base, public', PUB, None), ('University', 'University', '#C9A050', None)]
 def hatch_(g, c, gap, ang, w):                                                                                        # thin hatching
