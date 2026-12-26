@@ -1,7 +1,7 @@
 """Editable Photoshop file of the programme map: every area, street, stop, word and near building is its own layer (plain pixel layers: Photoshop redrew live shapes and text wrongly on opening).
 Reads <dir>/skeleton_programme.html + layers.json (skeleton_programme_v4.py), writes <dir>/psd.json; programme_psd.js then writes the .psd (needs the npm packages ag-psd and @napi-rs/canvas).
 Buildings within NEAR metres of the base get a layer each; Photoshop stops at 8,000 layers, so the farther ones share layers by town, each building still its own path.
-usage: programme_psd.py <dir>; node programme_psd.js <dir> <out.psd>"""
+usage: programme_psd.py <dir> [--bubbles]; node programme_psd.js <dir> <out.psd>"""
 import sys, re, json, math
 from lxml import etree
 from shapely.geometry import Polygon, Point
@@ -90,8 +90,8 @@ for l in L:
     elif nm in ('Small streets', 'Main roads'): i = flat(t)[0]; ch = share(dict(i, rings_=[(r['p'][0], [r]) for r in i['rings']]), nm.lower())
     else:
         for i in flat(t):                                                                                            # areas are whole: no hole where another layer lies on top
-            if i['kind'] == 'shape' and i['fill'] and len(i['rings']) > 1: q = [Polygon(r['p']) for r in i['rings']]; i['rings'] = [r for r, z in zip(i['rings'], q) if not any(o is not z and o.contains(z.representative_point()) and o.area > z.area for o in q)]
-        if nm == 'Fields': t = [dict(flat(t)[0], rings=[dict(p=[list(q) for q in base.exterior.coords][:-1], closed=1)])]           # the fields lie under the whole base: moving a piece shows field, not white
+            if '--bubbles' not in sys.argv and i['kind'] == 'shape' and i['fill'] and len(i['rings']) > 1: q = [Polygon(r['p']) for r in i['rings']]; i['rings'] = [r for r, z in zip(i['rings'], q) if not any(o is not z and o.contains(z.representative_point()) and o.area > z.area for o in q)]
+        if nm == 'Fields' and '--bubbles' not in sys.argv: t = [dict(flat(t)[0], rings=[dict(p=[list(q) for q in base.exterior.coords][:-1], closed=1)])]           # the fields lie under the whole base: moving a piece shows field, not white
         if nm == 'Key':                                                                                              # one layer for each line of the key
             rows = {}
             for i in flat(t):
@@ -103,7 +103,7 @@ for l in L:
                 else: R.append([c, y, list(v)])
             t = [bl] + [dict(kind='many', items=v) for c, y, v in R]
         elif nm.startswith(('Metro', 'New metro')): t = [dict(kind='many', items=[i for i in flat(t) if i['kind'] != 'circle'])] + [i for i in flat(t) if i['kind'] == 'circle']
-        else: t = [dict(kind='many', items=flat(o)) if isinstance(o, list) and len(flat(o)) > 1 else o for o in (t[0] if len(t) == 1 and isinstance(t[0], list) and nm != 'Main street' else t)]
+        else: t = [dict(kind='many', items=flat(o)) if isinstance(o, list) and len(flat(o)) > 1 else o for o in (t[0] if len(t) == 1 and isinstance(t[0], list) and nm != 'Main street' and not ('--bubbles' in sys.argv and l['folder'][0] == '2') else t)]
         k = 0; s = SING.get(nm, nm)
         def name(i, k, many):
             if nm == 'Key' and i['kind'] == 'many': return next(q['text'] for q in i['items'] if q['kind'] == 'text')
