@@ -27,6 +27,7 @@ n = 'Labs'; ZN[n] = (LABS, ZN[n][1].difference(LN((1092, 559.5), (1109, 555.7)).
 n = 'Offices, shops below'; ZN[n] = (OFF, ZN[n][1].difference(LN((1150, rdB(1150)), (1174, 611.8), (1240, rdB(1240))).buffer(.05)))
 hb = U(HB); print('slivers', [(round(z.area), round((z.centroid.x - VX) / PXM), round((VY - z.centroid.y) / PXM)) for z in small]); print('old buildings outside the yellow area: %.0f of %.0f m2' % (hb.difference(ZN['Hangars and old base, public'][1]).area, hb.area))
 I = '2 Our plan, areas'; LAY[:] = [l for l in LAY if not l['folder'].startswith('0')]
+for i, l in enumerate(LAY): l['id'] = 'l%02d' % i                                                                 # ids stay unique after the town plans are gone
 for l in LAY: l['svg'] = l['svg'].replace('#E9E6E2', '#F1EEEB').replace('#DFDBD6', '#EBE8E4').replace('#C9C4BE', '#DCD8D3')
 RP2 = U([RP, U([RP, base]).buffer(45).buffer(-45).difference(base).intersection(RP.buffer(70)).intersection(box(VX, VY - 900 * PXM, VX + 1100 * PXM, VY))]).difference(base); 
 add(I, 'River park', F5(RP2, '#7FAE4E')); ORD = ('Fields', 'Homes', 'Student homes, cafés below', 'Labs', 'Offices, shops below', 'University', 'Gardens and green walks', 'Hangars and old base, public')
@@ -56,7 +57,7 @@ def lab(n, name, x, y, sz=40, r=0, c='#fff', tot=False, dy=0):
     return '<g transform="rotate(%.1f %.0f %.0f)">%s%s</g>' % (r, X, Y, ''.join(t_(s, Y + (i - len(rows) / 2 + .32) * sz * 1.12, 600, sz) for i, s in enumerate(rows)), t_(km(z.area), Y + (len(rows) / 2 + .32) * sz * 1.12, 400, sz))
 DK = '#3D4A17'; R_ = -12.8
 LBL = [('Fields', 'FIELDS', 985, 672, 66, 0, DK), ('Fields', 'FIELDS', 1042, 555, 44, 0, DK), ('Fields', 'FIELDS', 1040, 785, 44, 0, DK), ('Fields', 'FIELDS', 1176, 922, 30, 0, DK), ('Homes', 'HOMES', 860, 480, 44, R_), ('Homes', 'HOMES', 1010, 447, 44, R_), ('Homes', 'HOMES', 1250, 424, 38, 0), ('Homes', 'HOMES', 1274, 700, 38, -82),
-       ('Student homes, cafés below', 'STUDENT HOMES', 1252, 905, 34, -81), ('Labs', 'LABS', 1125, 428, 36, R_), ('Labs', 'LABS', 1137, 505, 38, R_), ('Labs', 'LABS', 1140, 588, 32, R_), ('Labs', 'LABS', 1110, 676, 26, 0), ('Labs', 'LABS', 1118, 765, 36, 0), ('Labs', 'LABS', 1217, 626, 26, R_),
+       ('Student homes, cafés below', 'STUDENT HOMES', 1252, 905, 34, -81), ('Labs', 'LABS', 1125, 428, 36, R_), ('Labs', 'LABS', 1137, 505, 38, R_), ('Labs', 'LABS', 1138.5, 588, 28, R_), ('Labs', 'LABS', 1110, 676, 26, 0), ('Labs', 'LABS', 1118, 765, 36, 0), ('Labs', 'LABS', 1217, 626, 26, R_),
        ('Offices, shops below', 'OFFICES', 1168, 418, 26, -83), ('Offices, shops below', 'OFFICES', 1201, 500, 28, -83), ('Offices, shops below', 'OFFICES', 1204, 570, 32, R_), ('Offices, shops below', 'OFFICES|SHOPS BELOW', 1202, 768, 27, 0), ('University', 'UNI', 1142, 886, 27, 0), ('Hangars and old base, public', 'OLD BASE|PUBLIC', 1277, 524, 40, 0, '#4A3205'), ('Gardens and green walks', 'GARDENS', 1234, 706, 38, 77, '#fff', True)]
 W_ = '4 Words'; add(W_, 'Names and areas', *[lab(*l) for l in LBL])
 print('labels outside their area:', [u for u in used_ if u[3]])
