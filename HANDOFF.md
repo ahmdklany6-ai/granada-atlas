@@ -1625,3 +1625,5 @@ White background (owner, 26 Dec): towns as pale grey buildings and streets; the 
 Same day: all fields are one area in one colour; "Roads outside that we join" follows real streets (shortest way on the street graph) from each joint to the towns.
 Same day: `programme_ai.py` turns that map into an Illustrator file (48 real layers, CMYK, words as outlines) and an SVG (exact colours, live words).
 Same day: whole layers: the areas run on under streets, train and squares (grown until they meet; the printed km2 are still the net blocks); every line is one group with its white edge and head; closed shapes in the .ai end on their first point (Illustrator bent the corners otherwise).
+
+- `tools/ex22_pages/walk_map.py` (26 Dec 2026): the walk Churriana → Alhendín round the base (5.8 km against 3.9 km straight) in the style of the folded sheet; same arguments as `sheet_maps.py`. Alhambra visitors 2024, official: 2,725,378 (Junta, Red de Espacios Culturales 2024, table by facility); 2,722,161 on the older boards came from the draft and is not confirmed.
