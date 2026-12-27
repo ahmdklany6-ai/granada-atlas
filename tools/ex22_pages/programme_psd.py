@@ -106,6 +106,7 @@ for l in L:
         else: t = [dict(kind='many', items=flat(o)) if isinstance(o, list) and len(flat(o)) > 1 else o for o in (t[0] if len(t) == 1 and isinstance(t[0], list) and nm != 'Main street' and not ('--bubbles' in sys.argv and l['folder'][0] == '2') else t)]
         k = 0; s = SING.get(nm, nm)
         def name(i, k, many):
+            if l.get('names') and len(l['names']) == len(t): return l['names'][k - 1]                                  # real street names, when the map gives them
             if nm == 'Key' and i['kind'] == 'many': return next(q['text'] for q in i['items'] if q['kind'] == 'text')
             if i['kind'] == 'text': return i['text']
             if i.get('blur'): return 'White behind the key'
