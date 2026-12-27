@@ -1,12 +1,12 @@
 """Unit 03, the programme map with its mixed areas in zebra stripes (owner, 27 Dec 2026): two colours where two uses share a building, the second one (shops, cafés) being the ground floor;
-shops also below the homes on the north side. Same arguments as skeleton_programme_v4.py, whose streets, areas and colours it keeps. The stripes are whole shapes on layers of their own."""
+shops also below the homes on the north side, west of the main street only (the corner next to Armilla is homes only). Same arguments as skeleton_programme_v4.py, whose streets, areas and colours it keeps. The stripes are whole shapes on layers of their own."""
 import os
 _m = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'skeleton_programme_v4.py')).read()
 def _q(a, b):
     global _m
     assert _m.count(a) == 1, (_m.count(a), a); _m = _m.replace(a, b)
 GROUND_ = os.environ.get('GROUND', '#F3E6C8')
-_q("KEY = [", """_n = [z for z in parts(ZN['Homes'][1]) if (VY - z.centroid.y) / PXM < 560]; ZN['Homes north'] = (ZN['Homes'][0], U(_n)); ZN['Homes'] = (ZN['Homes'][0], U([z for z in parts(ZN['Homes'][1]) if z not in _n]))
+_q("KEY = [", """_n = [z for z in parts(ZN['Homes'][1]) if (VY - z.centroid.y) / PXM < 560 and (z.centroid.x - VX) / PXM < 1190]; ZN['Homes north'] = (ZN['Homes'][0], U(_n)); ZN['Homes'] = (ZN['Homes'][0], U([z for z in parts(ZN['Homes'][1]) if z not in _n]))
 KEY = [""")
 _q("('Homes', 'Homes', HOU, None), ('Student homes, cafés below', 'Student homes, cafés below', '#C78E7E', None), ('Offices, shops below', 'Offices, shops below', WK1, None)",
    "('Homes', 'Homes', HOU, None), ('Homes north', 'Homes, shops below', HOU, GROUND_), ('Student homes, cafés below', 'Student homes, cafés below', '#C78E7E', GROUND_), ('Offices, shops below', 'Offices, shops below', WK1, GROUND_)")
