@@ -1655,3 +1655,4 @@ Then halved (28 Dec): 26 greenhouses of 58 × 13 m, 15 m apart in the rows and 3
 Then cut to 12 greenhouses (2 columns of 6) inside the square the owner drew, 0.05 km², on both the map and the principles board.
 
 **Building shapes (28 Dec 2026):** the owner found some of the six principles weak and wants to agree on the shapes of the buildings first. `building_shapes.py` draws three shapes for each of five uses on the same 100 × 80 m of land (A = the rows drawn so far, B = proposed, C = another option). After the choice: redraw `building_principles.py` with those shapes and new principles 4 and 5.
+The map of alternative 1 (greenhouses, no buildings) is in the owner's Map Studio as `alt1-v1`. The owner stopped the drawing of buildings: do not put buildings on this map until asked.
