@@ -12,8 +12,14 @@ D['fields'] = pl(U(cells_).difference(GH.buffer(1)), .3); D['greenhouses'] = [pl
 D['ribbons'] = dict(main=ribs([msl], 40), grass=ribs([msl], 16), cars=ribs([msl.parallel_offset(9.5, s) for s in ('left', 'right')], 3), bikes=ribs([msl.parallel_offset(12.2, s) for s in ('left', 'right')], 2.4), rails=ribs([msl.parallel_offset(o, s) for s in ('left', 'right') for o in (1.4, 2.8)], .35),
     cross=ribs(cr, 9), crosswalk=ribs(cr, 17), street=ribs(NT['car'].values(), 6.4), streetwalk=ribs(NT['car'].values(), 13), lanes=ribs(NT['lane'].values(), 8), fieldlanes=ribs(NT['field'].values(), 4), walks=ribs(wk, 5), water=ribs(NT['water'].values(), 3.2), train=ribs([LineString(T1)], 7, near))
 D['ponds'] = pl(U(list(NT['pond'].values()))); D['squares'] = pl(U(NT['squares'])); D['lawns'] = pl(U([g for k, n, q in GR_ for g in q['lawn']])); D['paths'] = pl(U([g for k, n, q in GR_ for g in q['path']])); D['pools'] = [z for k, n, q in GR_ for g in q['water'] for z in pl(g)]
-D['b'] = [dict(k=k, t=n, f=f, p=z) for k, n, q in GR_ for g, f in q['b'] for z in pl(g, .05)] + [dict(k='school', t='school', f=2, p=z) for g, n in PB for z in pl(g, .05)]; D['glass'] = [dict(t=n, p=z) for k, n, q in GR_ for g in q['glass'] for z in pl(g, .05)]
+D['b'] = [dict(k=k, t=n, f=f, p=z, g=i) for i, (k, n, q) in enumerate(GR_) for g, f in q['b'] for z in pl(g, .05)] + [dict(k='school', t='school', f=2, p=z) for g, n in PB for z in pl(g, .05)]; D['glass'] = [dict(t=n, p=z) for k, n, q in GR_ for g in q['glass'] for z in pl(g, .05)]
 D['old'] = [z for g in HG for z in pl(g, .3)]; D['bridge'] = pl(BRG)[0]; D['brick'] = pl(BRP)
+D['panels'] = []                                                                                                      # rows of solar panels on the flat roofs of every second big building, schematic
+for i, (k, n, q) in enumerate(GR_):
+    if n in TL.TT.BIG and i % 2 == 0:
+        for g, f in q['b']:
+            m = g.minimum_rotated_rectangle.exterior.coords; e = max(zip(m, m[1:]), key=lambda t: math.dist(*t)); an = math.degrees(math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0])); c = g.centroid; r = 75; ins = g.buffer(-4)
+            D['panels'] += [[f, z] for j in range(-10, 11) for z in pl(affinity.rotate(box(c.x - r, c.y + j * 7 - 1.7, c.x + r, c.y + j * 7 + 1.7), an, origin=c).intersection(ins)) if len(z[0]) > 5]
 _bb = U([b[0] for b in NB] + [g for g, _ in PB] + HG).buffer(5); D['trees'] = [[round(p.x - OX, 1), round(p.y - OY, 1), 1] for p in TR if not _bb.intersects(p)] + [[round(x - OX, 1), round(y - OY, 1), 0] for k, n, q in GR_ for x, y in q['tree']]
 import random; _r = random.Random(3); _no3 = U([_bb, msl.buffer(24)] + [l.buffer(9) for l in cr + wk + list(NT['car'].values()) + list(NT['lane'].values()) + list(NT['water'].values())] + list(NT['pond'].values()))
 for g, st in ((ZN['Gardens and green walks'][1].difference(_no3), 21), (RP2.difference(U([g.buffer(12) for g in WT])).difference(msl.buffer(24)), 24)):                                              # garden and park trees, schematic

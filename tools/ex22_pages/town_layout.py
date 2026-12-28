@@ -112,31 +112,34 @@ def build(A, main, cross, walks, hang, base, NT):
     for i, z in enumerate(ne): fill(z, 'home', -13, ([co, r1, w2, w1], [w22, w2, w1], [r2, r1])[i % 3], 23)
     for i, z in enumerate(ee): q = ([g1, co, r2, w2, w1], [w22, w2, w1], [r3, r2, r1, w1], [v4, w1])[i % 4]; print('east cell', i, round(z.area), q[0][0]); fill(z, 'home', 8, q, 23)
     for z in parts(A['Student homes, caf\u00e9s below']): fill(z, 'student', 10, [v6, v4, ('village', TT.put(V(4), 180, 0, 0), 0), ('house', TT.slab(36, 16, 3), 15), ('house', TT.slab(36, 16, 3), -20)], 17)
-    # the middle (owner, 28 Dec 2026: huge solid buildings, nothing open inside, like fingers): every finger is one closed block, from the street to the far side of its plot, side by side
-    def thick(z, kind, a, i, gap=20):
-        P = rotate(z.buffer(-3).difference(hard).difference(U(done).buffer(gap) if done else Point(0, 0).buffer(.1)), -a, origin=(0, 0))
-        def slot(x, w):                                                                                                                   # the longest free length of a finger of width w that starts at x
-            iv = sorted((b.bounds[1], b.bounds[3]) for b in parts(box(x, y0, x + w, y1).difference(q.buffer(.05)))); e_ = y0; o = (0, 0)
-            for p_, q_ in iv + [(y1, y1)]: o = max(o, (p_ - e_, e_)); e_ = max(e_, q_)
-            return o
-        for q in sorted([q for q in parts(P) if q.area > 1400], key=lambda q: -q.area):
-            x0, y0, x1, y1 = q.bounds; xs = np.arange(x0, x1, 2); best = {}                                                              # best row of fingers along the plot: most floor area
-            tab = {(k, w): slot(x, w) for k, x in enumerate(xs) for w in (34, 42, 50) if x + w <= x1}; f = [(0, None)] * (len(xs) + 60)
-            for k in range(len(xs) - 1, -1, -1):
-                f[k] = (f[k + 1][0], None)
-                for w in (34, 42, 50):
-                    n, y = tab.get((k, w), (0, 0))
-                    if n >= max(38, w * .95) and n * w > 1950: f[k] = max(f[k], (min(n, 150) * w - 250 + f[k + (w + gap) // 2][0], (w, n, y)), key=lambda t: t[0])
-            k = 0
-            while k < len(xs):
-                if not f[k][1]: k += 1; continue
-                w, n, y = f[k][1]; m = 2 if n > 165 else 1; h = (n - gap * (m - 1)) / m
-                for b in range(m): place(kind, 'finger', TT.T([(box(xs[k], y + b * (h + gap), xs[k] + w, y + b * (h + gap) + h), 4)]), a, 0, 0)
-                k += (w + gap) // 2
-    for i, z in enumerate(sorted(cells(parts(A['Offices, shops below']), cut), key=lambda z: z.centroid.y)): thick(z, 'office', 86.6, i)
-    for i, z in enumerate(sorted(cells(parts(A['Labs']), cut), key=lambda z: z.centroid.y)): thick(z, 'lab', 86.6, i)
-    U_ = [('pond house', TT.pondhouse(), 0), ('square', TT.square(), 0), ('five', TT.five(), 0), ('crescent', TT.crescent(50, 14), 0), ('slab', TT.slab(60, 15), 90)]
-    for i, z in enumerate(sorted(cells(parts(A['University']), cut), key=lambda z: z.centroid.y)): fill(z, 'uni', -10, U_[i % 4:4] + U_[:i % 4] + U_[4:] + [('ell', TT.ell(62, 48), 0), ('aitch', TT.aitch(58, 50), 0)], 18)
+    # the middle and the university (owner, 28 Dec 2026): big closed blocks, every one its own shape (TT.BIG); the fingers of version 6 are in the git history
+    seen = {}
+    def chunks(z, kind, a, i, gap=20, most=99):
+        P = rotate(z.buffer(-3).difference(hard).difference(U(done).buffer(gap) if done else Point(0, 0).buffer(.1)), -a, origin=(0, 0)); ms = rotate(main, -a, origin=(0, 0)); names = list(TT.BIG); n = 0; used = seen.setdefault(kind, {})
+        while n < most:
+            hit = None; ps = [q for q in parts(P) if q.area > 1900]
+            for A0 in (6500, 4800, 3400, 2500, 1900):                                                                                  # the largest size that still fits, the next shape of the list first
+                for nm in sorted(names[i % 7:] + names[:i % 7], key=lambda q: used.get(q, 0)):
+                    for w, d in sorted(((w, d) for w in range(125, 47, -8) for d in range(125, 47, -8) if max(w, d) / min(w, d) < 1.75), key=lambda t: -t[0] * t[1]):
+                        t = TT.BIG[nm](w, d); g = U([q for q, _ in t['b']])
+                        if not A0 <= g.area <= 9500: continue
+                        for q in ps:
+                            x0, y0, x1, y1 = q.bounds
+                            if x1 - x0 < w or y1 - y0 < d or q.area < g.area: continue
+                            pq = prep(q); hs = [(x, y) for x in np.arange(x0 + w / 2, x1 - w / 2 + .1, 5) for y in np.arange(y0 + d / 2, y1 - d / 2 + .1, 5) if pq.covers(translate(g, x, y))]
+                            if hs: x, y = min(hs, key=lambda h: (round(translate(g, *h).distance(ms) / 6), h[0])); hit = (nm, t, g, x, y); break
+                        if hit: break
+                    if hit: break
+                if hit: break
+            if not hit: break
+            nm, t, g, x, y = hit; used[nm] = used.get(nm, 0) + 1; p = rotate(Point(x, y), a, origin=(0, 0)); place(kind, nm, t, a, p.x, p.y); P = P.difference(translate(g, x, y).buffer(gap)); i = names.index(nm) + 1; n += 1
+        return i
+    i = 0
+    for z in sorted(cells(parts(A['Offices, shops below']), cut), key=lambda z: z.centroid.y): i = chunks(z, 'office', 86.6, i)
+    i = 2
+    for z in sorted(cells(parts(A['Labs']), cut), key=lambda z: z.centroid.y): i = chunks(z, 'lab', 86.6, i)
+    i = 0
+    for z in sorted(cells(parts(A['University']), cut), key=lambda z: z.centroid.y): fill(z, 'uni', -10, [('pond house', TT.pondhouse(), 0)] if i == 0 else [('crescent', TT.crescent(50, 14), 0)], 18, most=1); i = chunks(z, 'uni', -10, i)
     pub = []
     for n, x, y, a, t in (('School', 443385, 4110668, 12.6, TT.aitch(60, 50)), ('School', 443922, 4109516, -8, TT.ell(72, 58, 14))): q = TT.put(t, a, x, y); pub.append((U([g for g, _ in q['b']]), n)); print(n, 'over streets m2 %.0f' % pub[-1][0].intersection(hard).area)
     return out, pub

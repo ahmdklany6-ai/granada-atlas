@@ -41,6 +41,21 @@ def crescent(r=64, t=15, a=62): p = [(r * math.sin(math.radians(k)), r * math.co
 def square(w=54): q = rotate(box(-w / 2, -w / 2, w / 2, w / 2), 33, origin=(0, 0)); h = rotate(box(-10, -13, 10, 13), 33, origin=(0, 0)); return T([(q.difference(h), 4)], glass=[h])
 def five(r=31): q = Polygon([(r * math.cos(math.radians(k)) * 1.08, r * math.sin(math.radians(k))) for k in (100, 168, 238, 306, 18)]); h = scale(q, .34, .34, origin=(0, 0)); return T([(q.difference(h), 4)], glass=[h])
 def pondhouse(w=70, d=66): g = U([box(-w / 2, d / 2 - 15, w / 2 + 6, d / 2), Polygon([(-w / 2, d / 2), (-w / 2 + 15, d / 2), (-w / 2 + 20, -d / 2), (-w / 2 + 5, -d / 2)]), Polygon([(w / 2 - 15, d / 2), (w / 2, d / 2), (w / 2 - 5, -d / 2), (w / 2 - 20, -d / 2)])]); return T([(g, 4)], water=[box(-w / 2 + 25, -d / 2 + 6, w / 2 - 25, d / 2 - 21)])
+# ---- big closed blocks for the middle and the university (owner, 28 Dec 2026, after his aerial of Wageningen: some buildings huge, 70 to 125 m, each its own shape, not all thin and small). (w, d) is the room; parts of one building touch, 2 to 4 floors
+def _parts(ps, w, d):                                                                                                                # [(points in 0..1 or (x0, y0, x1, y1), floors)], a later part takes its place out of the earlier ones
+    o = []
+    for q, f in ps:
+        g = box(*q) if len(q) == 4 and not isinstance(q[0], tuple) else Polygon(q)
+        o = [(a.difference(g), n) for a, n in o] + [(g, f)]
+    return T([(translate(scale(a, w, d, origin=(0, 0)), -w / 2, -d / 2), n) for a, n in o if a.area > 1e-4])
+BIG = dict(
+    pentagon=lambda w, d: _parts([([(.16, 0), (.70, 0), (1, .40), (.62, 1), (0, .72)], 3), ([(.24, .12), (.62, .12), (.80, .40), (.57, .80), (.17, .62)], 4)], w, d),
+    kite=lambda w, d: _parts([([(.10, .10), (.80, 0), (1, .24), (.92, .86), (.70, 1), (.16, .94), (0, .70)], 4), ([(.34, .32), (.70, .28), (.66, .72), (.30, .68)], 3)], w, d),
+    plinth=lambda w, d: _parts([((0, 0, 1, 1), 2), ((.07, .10, .52, .90), 4), ((.72, .10, .93, .55), 3)], w, d),
+    ell=lambda w, d: _parts([([(0, 0), (1, 0), (1, .50), (.52, .50), (.52, 1), (0, 1)], 4), ((.52, .06, .92, .42), 3)], w, d),
+    cluster=lambda w, d: _parts([((.08, .06, .94, .90), 2), ((0, .52, .46, 1), 4), ((.56, .62, 1, .94), 3), ((.50, 0, .88, .36), 4), ((.02, .14, .30, .42), 3)], w, d),
+    twin=lambda w, d: _parts([((0, 0, .90, .47), 3), ((.10, .47, 1, 1), 4)], w, d),
+    wedge=lambda w, d: _parts([([(0, .12), (.78, 0), (1, .34), (1, 1), (.22, 1), (0, .78)], 4), ([(.40, .56), (1, .56), (1, 1), (.40, 1)], 2)], w, d))
 def put(t, a, x, y):
     f = lambda g: translate(rotate(g, a, origin=(0, 0)), x, y); return dict(b=[(f(g), n) for g, n in t['b']], tree=[(p.x, p.y) for p in (f(Point(*q)) for q in t['tree'])], **{k: [f(g) for g in t[k]] for k in ('path', 'lawn', 'glass', 'water')})
 def big(t, k):                                                                                                                       # the same group, k times larger
