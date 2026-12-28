@@ -15,7 +15,7 @@ lines = lambda g: [z for z in getattr(g, 'geoms', [g]) if z.geom_type == 'LineSt
 FIG = lambda x, y: (438560 + x * 8410 / 6500, 4112450 - y * 8410 / 6500)                                                              # pixel of the picture in the Map Studio (6500 wide) -> metres
 DRAWN = [[(3489, 1360), (3507, 1384), (3463, 1430), (3437, 1405)], [(3348, 1533), (3311.5, 1501), (3404.8, 1447), (3426, 1484)], [(3236.5, 1415), (3280, 1451.5), (3222, 1519.5), (3175.3, 1475.7)]]     # the three blocks he drew
 NSCH = box(443330, 4110500, 443440, 4110800); ESCH = rotate(box(443852, 4109442, 443998, 4109566), -8)                               # land of the schools
-WORDS = [(442085, 4110372, 170, 12.6), (443866, 4109655, 150, 0), (443338, 4110230, 120, 3), (443655, 4109330, 200, -82), (443262, 4109250, 230, -78)]                                               # room for the names
+WORDS = [(443866, 4109655, 150, 0), (443338, 4110230, 120, 3), (443655, 4109330, 200, -82), (443262, 4109250, 230, -78)]                                               # room for the names
 def dem(root):
     D = np.fromfile(os.path.join(root, 'data/terrain/dem_mdt25.bin'), '<i2').reshape(801, 801).astype(float); ox, oy, px, py = 435617.97455, 4123740.60597, 24.99529, 24.986007
     def z(x, y):
@@ -78,16 +78,36 @@ def build(A, main, cross, walks, hang, base, NT):
                 if hit: break
             if hit: place(kind, nm, t, a + da, *hit); n += 1; cnt[nm] = cnt.get(nm, 0) + 1; k = k % len(seq); k = k if cnt[nm] >= TOP.get(nm, 99) and (seq.pop(k), 1) else k + 1
             else: seq.pop(k % len(seq))
-    V, W = (lambda n: TT.big(TT.village(n), 1.27)), (lambda *q: TT.big(TT.villas(*q), 1.3)); kinds = [('patio', TT.patio(84, 44, 11)), ('green', TT.green(134, 58)), ('village', TT.big(TT.village(6), 1.14))]                    # his three outlines, three identities
-    for k, D in enumerate(DRAWN):
-        r = Polygon([FIG(*p) for p in D]).minimum_rotated_rectangle; c = list(r.exterior.coords); e = sorted(((math.dist(c[i], c[i + 1]), i) for i in range(4)), reverse=True)[0][1]; a = math.degrees(math.atan2(c[e + 1][1] - c[e][1], c[e + 1][0] - c[e][0])) % 180
-        place('home', kinds[k][0], kinds[k][1], a, r.centroid.x, r.centroid.y); print('drawn block', k, kinds[k][0], 'inside his outline %.0f %%' % (100 * foot(out[-1][2]).intersection(r).area / foot(out[-1][2]).area), 'on a street, m2 %.0f' % r.intersection(hard).area)
+    V, W = (lambda n: TT.big(TT.village(n), 1.27)), (lambda *q: TT.big(TT.villas(*q), 1.3))
     cells = lambda zs, cut: sorted([q for z in zs for q in parts(z.difference(cut)) if q.area > 1500], key=lambda q: q.centroid.x)
     cut = U([l.buffer(5) for l in list(NT['car'].values()) + list(NT['lane'].values()) + list(cross) + list(walks)] + [main.buffer(19)])
     v6, v4, r3, r2, r1, g1, w32, w22, w2, w1, co, pa = ('village', V(6), 0), ('village', V(4), 0), ('rows', TT.big(TT.rows(3), 1.2), 0), ('rows', TT.big(TT.rows(2, 64), 1.2), 0), ('rows', TT.big(TT.rows(1, 56), 1.2), 0), ('green', TT.big(TT.green(92, 62), 1.2), 0), ('villas', W(3, 2), 0), ('villas', W(2, 2), 0), ('villas', W(2, 1), 0), ('villas', W(1, 1), 0), ('corners', TT.big(TT.corners(), 1.15), 0), ('patio', TT.patio(), 0)
     turn = lambda t, a: (t[0], t[1], a)
-    N_ = [([v6, v4, r1, w1], 12), ([r3, r2, r1], 14), ([w32, w22, w2, w1], 24), ([g1, r2, r1], 12), ([co, pa, w2, w1], 28), ([v6, v4], 12), ([w22, w2, w1], 40), ([r2, r1], 40)]
-    for i, z in enumerate(cells(parts(A['Homes north']), cut)): q, a = N_[i % len(N_)]; print('north cell', i, round(z.centroid.x), round(z.area), q[0][0]); fill(z, 'home', a, q, 23)
+    # the north homes, in order (owner, 28 Dec 2026: two types only): two garden rows along the train, two staggered lines of free houses along the fields, a walk between, all parallel to the field street, evenly spaced between the lanes
+    P0 = (441503.5, 4110156.6); un = lambda g: translate(rotate(g, -12.1, origin=P0), -P0[0], -P0[1]); Z = un(U(parts(A['Homes north']))); FR = un(U(parts(A['Homes north'])).buffer(-2).difference(hard))
+    def runs(z, t, d, least):
+        x0, _, x1, _ = z.bounds; bad = box(x0, t - d / 2, x1, t + d / 2).difference(FR.intersection(z)); iv = sorted((q.bounds[0], q.bounds[2]) for q in parts(bad)); a = x0; o = []
+        for p, q in iv + [(x1, x1)]:
+            if p - a >= least: o.append((a, p))
+            a = max(a, q)
+        return o
+    for z in cells(parts(U(parts(A['Homes north']))), cut):
+        z = un(z); c = z.centroid.x; col = [(q.bounds[1], q.bounds[3]) for q in parts(FR.intersection(z).intersection(box(c - 15, -50, c + 15, 400)))]
+        if not col: continue
+        top = max(q[1] for q in col) - 14; low = min(q[0] for q in col) + 13; two = top - 40 - low - 46 > 40; x0, x1 = z.bounds[0], z.bounds[2]
+        for t, kind in ((top, 'rows'), (top - 40, 'rows'), (low, 'villas')) + (((low + 46, 'stagger'),) if two else ()):
+            w, d, gap = (66, 17, 16) if kind == 'rows' else (25, 21, 25)
+            for a, b in runs(z, t, d, 40 if kind == 'rows' else 25):
+                n = max(1, round((b - a + gap) / (w + gap))); L = (b - a - (n - 1) * gap) / n if kind == 'rows' else w; st = (b - a - n * L) / max(1, n - 1) if n > 1 else 0
+                if n > 1 and st < 14: n -= 1; st = (b - a - n * L) / max(1, n - 1) if n > 1 else 0
+                for i in range(n):
+                    x = a + L / 2 + i * (L + st) if n > 1 else (a + b) / 2
+                    g = TT.T([(TT.step(0, 0, 0, L, 13, max(2, round(L / 22)), 4), 4 if t == top else 3)]) if kind == 'rows' else TT.slab(w, d, 3)
+                    if kind == 'stagger' and i == n - 1: continue
+                    if kind == 'stagger': x += (w + st) / 2
+                    if kind == 'rows' and t == top - 40: g['path'] = [box(-L / 2 - 8, -22, L / 2 + 8, -18.5)]
+                    if kind == 'rows' and t == top: g['lawn'] = [box(-L / 2, -29, L / 2, -11)]; g['tree'] = [(q, -20) for q in np.arange(-L / 2 + 9, L / 2 - 5, 16)]
+                    p = Point(x, t); p = rotate(translate(p, *P0), 12.1, origin=P0); place('home', 'rows' if kind == 'rows' else 'villas', g, 12.1, p.x, p.y)
     E_ = [z for z in cells(parts(A['Homes']), cut)]; ne = [z for z in E_ if z.centroid.y > 4110350]; ee = sorted([z for z in E_ if z.centroid.y <= 4110350], key=lambda z: -z.centroid.y)
     for i, z in enumerate(ne): fill(z, 'home', -13, ([co, r1, w2, w1], [w22, w2, w1], [r2, r1])[i % 3], 23)
     for i, z in enumerate(ee): q = ([g1, co, r2, w2, w1], [w22, w2, w1], [r3, r2, r1, w1], [v4, w1])[i % 4]; print('east cell', i, round(z.area), q[0][0]); fill(z, 'home', 8, q, 23)
