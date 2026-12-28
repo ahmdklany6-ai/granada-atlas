@@ -16,7 +16,7 @@ D['b'] = [dict(k=k, t=n, f=f, p=z, g=i) for i, (k, n, q) in enumerate(GR_) for g
 D['old'] = [z for g in HG for z in pl(g, .3)]; D['bridge'] = pl(BRG)[0]; D['brick'] = pl(BRP)
 D['panels'] = []                                                                                                      # rows of solar panels on the flat roofs of every second big building, schematic
 for i, (k, n, q) in enumerate(GR_):
-    if n in TL.TT.BIG and i % 2 == 0:
+    if n in (*TL.TT.BIG, 'drawn') and i % 2 == 0:
         for g, f in q['b']:
             m = g.minimum_rotated_rectangle.exterior.coords; e = max(zip(m, m[1:]), key=lambda t: math.dist(*t)); an = math.degrees(math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0])); c = g.centroid; r = 75; ins = g.buffer(-4)
             D['panels'] += [[f, z] for j in range(-10, 11) for z in pl(affinity.rotate(box(c.x - r, c.y + j * 7 - 1.7, c.x + r, c.y + j * 7 + 1.7), an, origin=c).intersection(ins)) if len(z[0]) > 5]

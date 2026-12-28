@@ -5,7 +5,7 @@ The gaps are at least 24 m: at noon on 21 December (sun 29.4 degrees high at 37.
 import math, os, numpy as np
 from shapely.geometry import box, LineString, Point, Polygon
 from shapely.ops import unary_union as U, substring, nearest_points
-from shapely.affinity import rotate, translate
+from shapely.affinity import rotate, translate, scale
 import town_types as TT
 parts = lambda g: [z for z in getattr(g, 'geoms', [g]) if z.geom_type == 'Polygon' and z.area > 1]
 def soft(p):                                                                                                                         # corners rounded, ends kept
@@ -15,6 +15,12 @@ lines = lambda g: [z for z in getattr(g, 'geoms', [g]) if z.geom_type == 'LineSt
 FIG = lambda x, y: (438560 + x * 8410 / 6500, 4112450 - y * 8410 / 6500)                                                              # pixel of the picture in the Map Studio (6500 wide) -> metres
 DRAWN = [[(3489, 1360), (3507, 1384), (3463, 1430), (3437, 1405)], [(3348, 1533), (3311.5, 1501), (3404.8, 1447), (3426, 1484)], [(3236.5, 1415), (3280, 1451.5), (3222, 1519.5), (3175.3, 1475.7)]]     # the three blocks he drew
 NSCH = box(443330, 4110500, 443440, 4110800); ESCH = rotate(box(443852, 4109442, 443998, 4109566), -8)                               # land of the schools
+DRAWN8 = [                                                                                                                            # the buildings he drew on version 7 (picture pixels, straightened): (use, corners)
+    ('uni', [(3654, 2579), (3715, 2563), (3739, 2623), (3687, 2656)]), ('uni', [(3584, 2632), (3630, 2634), (3633, 2670), (3586, 2673)]), ('uni', [(3582, 2437), (3706, 2445), (3714, 2526), (3576, 2517)]), ('uni', [(3661, 2329), (3681, 2325), (3700, 2424), (3668, 2426)]),
+    ('office', [(3822, 2447), (3884, 2471), (3835, 2535), (3814, 2520)]), ('office', [(3915, 2476), (3978, 2463), (3996, 2516), (3987, 2539), (3919, 2498)]), ('office', [(3839, 2098), (3904, 2101), (3904, 2179), (3890, 2191)]), ('office', [(3904, 2587), (3923, 2566), (3955, 2556), (3986, 2584), (3984, 2628), (3925, 2637)]),
+    ('lab', [(3690, 1568), (3698, 1553), (3710, 1549), (3742, 1549), (3780, 1557), (3785, 1567), (3785, 1594), (3780, 1608), (3747, 1615), (3723, 1615), (3700, 1609), (3691, 1589)]), ('lab', [(3642, 1634), (3704, 1636), (3725, 1643), (3736, 1660), (3723, 1695), (3640, 1688)]), ('lab', [(3784, 1652), (3804, 1665), (3810, 1689), (3806, 1729), (3759, 1738), (3746, 1682)]),
+    ('office', [(3751, 1320), (3782, 1311), (3839, 1317), (3836, 1369), (3772, 1378)]), ('lab', [(3559, 1340), (3599, 1350), (3592, 1383), (3559, 1380)]), ('office', [(3865, 1646), (3913, 1654), (3903, 1710), (3862, 1707)])]
+CORNER8 = (3764, 1929), (3764, 1945), (3799, 1946)                                                                                    # and one corner to make square
 WORDS = [(443866, 4109655, 150, 0), (443338, 4110230, 120, 3), (443655, 4109330, 200, -82), (443262, 4109250, 230, -78)]                                               # room for the names
 def dem(root):
     D = np.fromfile(os.path.join(root, 'data/terrain/dem_mdt25.bin'), '<i2').reshape(801, 801).astype(float); ox, oy, px, py = 435617.97455, 4123740.60597, 24.99529, 24.986007
@@ -140,7 +146,22 @@ def build(A, main, cross, walks, hang, base, NT):
     for z in sorted(cells(parts(A['Labs']), cut), key=lambda z: z.centroid.y): i = chunks(z, 'lab', 86.6, i)
     i = 0
     for z in sorted(cells(parts(A['University']), cut), key=lambda z: z.centroid.y): fill(z, 'uni', -10, [('pond house', TT.pondhouse(), 0)] if i == 0 else [('crescent', TT.crescent(50, 14), 0)], 18, most=1); i = chunks(z, 'uni', -10, i)
-    pub = []
+    # version 8: his own shapes take the place of the blocks under them; the two brick lanes he crossed out leave the university
+    uz = U(parts(A['University']))
+    for k_, l in list(NT['lane'].items()):
+        if l.intersection(uz).length > 30: NT['lane'][k_] = (lambda d: max(getattr(d, 'geoms', [d]), key=lambda q: q.length))(l.difference(uz.buffer(2))); print('lane', k_, 'cut from %.0f to %.0f m' % (l.length, NT['lane'][k_].length))
+    free = U([main.buffer(20, cap_style=2)] + [c.buffer(9) for c in cross] + [l.buffer(8, cap_style=2) for l in NT['car'].values()] + [l.buffer(5, cap_style=2) for l in NT['lane'].values()] + [w.buffer(5) for w in walks] + [w.buffer(4) for w in NT['water'].values()] + [q.buffer(2) for q in NT['squares']])
+    mine = [(k_, Polygon([FIG(*c) for c in p_]).buffer(0)) for k_, p_ in DRAWN8]; whole = lambda q: U([g.buffer(.02, join_style=2) for g, _ in q['b']]); c3 = Polygon([FIG(*c) for c in CORNER8]); keep = []
+    for k_, nm, q in out:
+        g = whole(q)
+        if k_ in ('office', 'lab', 'uni') and any(g.intersection(m).area > .2 * g.area for _, m in mine): print('replaced', k_, nm, round(g.area)); continue
+        if k_ == 'office' and g.distance(c3) < 3 and nm != 'corner': g = max(parts(g.union(c3.buffer(1.5, join_style=2)).buffer(6, join_style=2).buffer(-6, join_style=2).difference(free)), key=lambda z: z.area); q = TT.T([(g, 4)]); nm = 'drawn'; print('corner', round(g.area))
+        keep.append((k_, nm, q))
+    rest = U([whole(q) for _, _, q in keep]).buffer(10)
+    for k_, m in mine:
+        g = max(parts(m.difference(free).difference(rest)), key=lambda z: z.area); h = scale(g, .62, .62, origin=(g.centroid.x, g.centroid.y)); r = g.minimum_rotated_rectangle.exterior.coords; thin = min(math.dist(r[0], r[1]), math.dist(r[1], r[2])) < 62
+        print('drawn', k_, 'asked m2', round(m.area), 'built', round(g.area)); keep.append((k_, 'drawn', TT.T([(g, 4)] if thin or not g.contains(h) else [(g.difference(h), 3), (h, 4)])))
+    out = keep; pub = []
     for n, x, y, a, t in (('School', 443385, 4110668, 12.6, TT.aitch(60, 50)), ('School', 443922, 4109516, -8, TT.ell(72, 58, 14))): q = TT.put(t, a, x, y); pub.append((U([g for g, _ in q['b']]), n)); print(n, 'over streets m2 %.0f' % pub[-1][0].intersection(hard).area)
     return out, pub
 def bridge(walk):                                                                                                                    # the building on columns over the green walk, where he put the pin
