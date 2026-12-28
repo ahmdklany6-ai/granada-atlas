@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>البديل 1 بثلاث أبعاد</title>
+<meta name="claude:search" content="A 3D model of a planning proposal, alternative 1: homes, labs, offices, university, fields, streets and water channels on a former air base. A person turns, zooms and jumps between ready views. White houses with tile roofs on green ground. Also called a massing model or bird's-eye view.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#DCE8EA;color:#29100C;font:16px/1.4 "IBM Plex Sans Arabic","IBM Plex Sans Hebrew","IBM Plex Sans",Tahoma,Arial,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.bar{position:fixed;inset-inline:0;bottom:0;padding:10px 12px 14px;display:flex;gap:8px;overflow-x:auto;justify-content:safe center}
+button{font:inherit;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:#fff;color:#29100C;white-space:nowrap;cursor:pointer;flex:none;box-shadow:0 1px 5px #29100c33}
+button[aria-pressed=true]{background:#992B2A;color:#fff}button:focus-visible{outline:3px solid #1B3557;outline-offset:2px}
+.top{position:fixed;top:12px;inset-inline:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}.top>*{pointer-events:auto}
+h1{font-size:22px;margin:0;padding:8px 14px;background:#fff;border-radius:8px;box-shadow:0 1px 5px #29100c33}.lang{display:flex;gap:4px}.lang button{padding:0 12px}
+#w{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;pointer-events:none}
+</style></head><body>
+<canvas id="c"></canvas><div class="top"><h1 id="t"></h1><div class="lang" id="l"></div></div><div class="bar" id="v"></div><div id="w"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+const L = { ar: ['البديل 1، ثلاث أبعاد', 'جاري التحميل…', 'ما اشتغل العرض على هاد الجهاز', 'كل القاعدة', 'البيوت الشمالية', 'مساكن الطلاب', 'الشارع الرئيسي', 'المختبرات', 'الجامعة', 'القاعدة القديمة'],
+  he: ['חלופה 1, תלת־ממד', 'טוען…', 'התצוגה לא עובדת במכשיר הזה', 'כל הבסיס', 'הבתים בצפון', 'מעונות סטודנטים', 'הרחוב הראשי', 'מעבדות', 'האוניברסיטה', 'הבסיס הישן'],
+  en: ['Alternative 1 in 3D', 'Loading…', 'The 3D view does not work on this device', 'Whole base', 'North homes', 'Student homes', 'Main street', 'Labs', 'University', 'Old base'] };
+// camera x, height, y north -> target x, y north
+const V = { all: [-900, 1500, -2350, 80, 120], north: [-1150, 330, -40, -640, 640], students: [590, 260, -1330, 850, -960], main: [452, 34, -700, 492, -330], labs: [-120, 270, 130, 330, 590], uni: [-60, 260, -900, 310, -540], old: [520, 330, 180, 930, 560] };
+let lang = 'ar'; try { lang = localStorage.getItem('alt3d.lang') || 'ar'; } catch (e) {}
+if (!L[lang]) lang = 'ar'; let cur = 'all', state = 1; const $ = i => document.getElementById(i);
+function ui() { const s = L[lang]; document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; $('t').textContent = s[0]; $('w').textContent = state ? s[state] : '';
+  $('l').replaceChildren(...[['ar', 'عربي'], ['he', 'עברית'], ['en', 'English']].map(([k, n]) => btn(n, k === lang, () => { lang = k; try { localStorage.setItem('alt3d.lang', k); } catch (e) {} ui(); })));
+  $('v').replaceChildren(...Object.keys(V).map((k, i) => btn(s[3 + i], k === cur, () => { cur = k; go(k); ui(); }))); }
+function btn(t, on, f) { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', on); b.onclick = f; return b; }
+let go = () => {}; ui();
+const F = 3.3, ring = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push(new THREE.Vector2(a[i], a[i + 1])); return o; };
+const shp = p => { const s = new THREE.Shape(ring(p[0])); s.holes = p.slice(1).map(h => new THREE.Path(ring(h))); return s; };
+const flat = (ps, y) => { const g = mergeGeometries(ps.map(p => new THREE.ShapeGeometry(shp(p)))); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); return g; };
+function walls(ps, u = 3.6) { // ps: [polygon, y0, y1]; windows by texture, one cell per 3.6 m and floor
+  const P = [], N = [], T = [];
+  for (const [p, y0, y1, fl] of ps) p.forEach((r, k) => { let q = ring(r); if ((THREE.ShapeUtils.area(q) > 0) !== (k === 0)) q = q.reverse(); q.forEach((a, i) => { const b = q[(i + 1) % q.length], d = Math.hypot(b.x - a.x, b.y - a.y); if (d < .02) return; const n = d < 2 ? 0 : Math.max(1, Math.round(d / u)), nx = (b.y - a.y) / d, nz = (b.x - a.x) / d, m = fl ?? Math.round((y1 - y0) / F);
+    const A = [a.x, y0, -a.y, 0, 0], B = [b.x, y0, -b.y, n, 0], C = [b.x, y1, -b.y, n, m], D = [a.x, y1, -a.y, 0, m]; for (const v of [A, B, C, A, C, D]) { P.push(v[0], v[1], v[2]); N.push(nx, 0, nz); T.push(n ? v[3] : .02, v[4]); } }); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); return g; }
+function hip(p, y) { // tile roof on a plain rectangle
+  let q = ring(p[0]); if (THREE.ShapeUtils.area(q) < 0) q = q.reverse(); const d = (a, b) => a.distanceTo(b); if (d(q[0], q[1]) > d(q[1], q[2])) q = [q[1], q[2], q[3], q[0]];
+  const c = q[0].clone().add(q[1]).add(q[2]).add(q[3]).multiplyScalar(.25); q = q.map(v => v.clone().sub(c).multiplyScalar(1 + .7 / v.distanceTo(c)).add(c)); const w = d(q[0], q[1]) / 2, m1 = q[0].clone().lerp(q[1], .5), m2 = q[2].clone().lerp(q[3], .5), l = d(m1, m2), r1 = m1.clone().lerp(m2, Math.min(.5, w / l)), r2 = m2.clone().lerp(m1, Math.min(.5, w / l)), h = y + Math.min(3.2, w * .42);
+  const v = (a, z) => [a.x, z, -a.y], t = [v(q[0], y), v(q[1], y), v(r1, h), v(q[1], y), v(q[2], y), v(r2, h), v(q[1], y), v(r2, h), v(r1, h), v(q[2], y), v(q[3], y), v(r2, h), v(q[3], y), v(q[0], y), v(r1, h), v(q[3], y), v(r1, h), v(r2, h)];
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.flat(), 3)); g.computeVertexNormals(); return g; }
+function tex(f, w = 64, h = 64) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+const win = (wall, col, wide) => tex((x, w, h) => { x.fillStyle = wall; x.fillRect(0, 0, w * 2, h * 2); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = i * 64, Y = j * 64, open = (i + j) % 2; x.fillStyle = open ? '#4A4643' : col; x.fillRect(X + (wide ? 8 : 21), Y + 13, wide ? 48 : 22, 40); if (open && !wide) { x.fillStyle = col; x.fillRect(X + 12, Y + 13, 9, 40); x.fillRect(X + 43, Y + 13, 9, 40); x.strokeStyle = '#29100C'; x.lineWidth = 2; x.strokeRect(X + 10, Y + 38, 44, 15); } } }, 128, 128);
+const arch = tex((x, w, h) => { x.fillStyle = '#F4EAD6'; x.fillRect(0, 0, w, h); x.fillStyle = '#A07F4E'; x.beginPath(); x.moveTo(9, h); x.lineTo(9, 30); x.arc(32, 30, 23, Math.PI, 0); x.lineTo(55, h); x.fill(); });
+async function start() {
+  const D = await (await fetch('town.json')).json();
+  const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, logarithmicDepthBuffer: false, preserveDrawingBuffer: true }); R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.NoToneMapping;
+  const S = new THREE.Scene(); S.background = new THREE.Color('#DCE8EA'); S.fog = new THREE.Fog('#DCE8EA', 4600, 9500); const cam = new THREE.PerspectiveCamera(38, 1, 4, 9000), O = new OrbitControls(cam, R.domElement); O.maxPolarAngle = 1.53; O.minDistance = 40; O.maxDistance = 4500; O.zoomToCursor = true;
+  S.add(new THREE.HemisphereLight('#FFFFFF', '#C9C2A0', 1.9)); const sun = new THREE.DirectionalLight('#FFF1DA', 2.3); sun.position.set(-1100, 1500, -(-1300)); sun.target.position.set(150, 0, 0); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -2000, right: 2000, top: 1700, bottom: -1700, near: 100, far: 5000 }); sun.shadow.mapSize.set(8192, 8192); sun.shadow.bias = -.0004; sun.shadow.normalBias = 1.2; S.add(sun, sun.target);
+  const mat = (c, o) => new THREE.MeshLambertMaterial({ color: c, ...o }), ground = (g, m, sh = 1, rc = 1) => { const k = new THREE.Mesh(g, m); k.castShadow = !!sh; k.receiveShadow = !!rc; S.add(k); return k; };
+  let y = 0; const lay = (ps, c, m) => { if (!ps || !ps.length) return; y += .03; ground(flat(ps, y), m || mat(c), 0); };
+  const gnd = new THREE.Mesh(new THREE.CircleGeometry(9000, 48), mat('#EDEAE0')); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -1; S.add(gnd);
+  lay(D.around, '#E9E5D8'); lay(D.roads, '#F8F6F0'); lay(D.riverpark, '#A9B27A'); lay(D.base, '#E2DCC0'); const Z = D.zones;
+  const zc = { 'Gardens and green walks': '#9DAA68', 'Homes': '#DAD5AE', 'Homes north': '#DAD5AE', 'Student homes, cafés below': '#DAD5AE', 'Offices, shops below': '#EADFC6', 'Labs': '#D5DCCB', 'Hangars and old base, public': '#EADDB9', 'University': '#E3D8B0', 'Schools': '#EACBA8' };
+  for (const k in Z) if (k !== 'Fields') lay(Z[k], zc[k] || '#DAD5AE');
+  const crop = ['#CFCB8C', '#C3C67F', '#D8CE98', '#B7BF76'].map(c => { const t = tex((x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = '#7F8B4426'; x.fillRect(0, 0, w, 26); }); t.repeat.set(1 / 9, 1 / 9); t.rotation = .21; return t; });
+  y += .03; crop.forEach((t, i) => { const f = D.fields.filter((_, j) => j % 4 === i); if (f.length) ground(flat(f, y), new THREE.MeshLambertMaterial({ map: t }), 0); });
+  const B = D.ribbons; lay(D.ghground, '#C9D9D0'); lay(B.train, '#C9C2B6'); lay(D.lawns, '#A5B36B'); lay(D.paths, '#F3E8CE'); lay(B.fieldlanes, '#E6DDBB'); lay(B.walks, '#F0DFB9'); lay(B.lanes, '#C98A6B'); lay(D.brick, '#CF9678'); lay(B.streetwalk, '#F1E9D8'); lay(B.crosswalk, '#F1E9D8'); lay(B.street, '#B3AAA2'); lay(B.cross, '#A79C94'); lay(D.squares, '#D9A58C'); lay(D.river, '#6E9DB5'); lay(B.water, '#6FA6C4'); lay(D.ponds, '#6FA6C4'); lay(D.pools, '#6FA6C4');
+  lay(B.main, '#F1E7D2'); lay(B.bikes, '#992B2A'); lay(B.cars, '#A79C94'); lay(B.grass, '#A5B36B'); lay(B.rails, '#4C4640');
+  { // buildings stand on the top layer
+  const W = new THREE.Group(); W.position.y = y; S.add(W); const add = (g, m, sh = 1, rc = 1) => { const k = ground(g, m, sh, rc); W.add(k); return k; };
+  const kinds = { home: [win('#FBF6EC', '#5E8F62'), win('#F3DFC4', '#7C9AAD'), win('#EFD0BB', '#74543A')], student: [win('#FBF6EC', '#6C9A4E'), win('#F6EBDA', '#992B2A')], office: [win('#F7F0E2', '#4F7F98')], lab: [win('#EDF2F2', '#8FB7C8', 1)], uni: [win('#D9A083', '#F3E6C8')], school: [win('#F7E3C2', '#C5702F')] };
+  const G = {}, tiles = [], roofs = { a: [], b: [], l: [] }, shops = []; const push = (k, v) => (G[k] ??= []).push(v);
+  D.b.forEach((b, i) => { const H = b.f * F, n = kinds[b.k].length, j = b.k === 'home' ? (b.t === 'villas' ? 2 * (i % 2) : i % 2) : i % n, shop = b.k === 'office' || (b.k === 'home' && b.t === 'rows' && b.f === 4) || (b.k === 'student' && i % 5 === 0); push(b.k + ':' + j, [b.p, shop ? F : 0, H]); if (shop) shops.push([b.p, 0, F, 1]);
+    const r4 = b.p.length === 1 && b.p[0].length === 8; if ((b.k === 'home' || b.k === 'student') && r4) tiles.push(hip(b.p, H)); else { const top = b.k === 'home' || b.k === 'student' || b.k === 'uni' || b.k === 'school' ? 'a' : b.k === 'lab' ? 'l' : 'b'; roofs[top].push([b.p, H]); } });
+  for (const k in G) { const [a, j] = k.split(':'); add(walls(G[k]), mat('#fff', { map: kinds[a][j] })); } if (shops.length) add(walls(shops, 4.2), mat('#fff', { map: arch }));
+  const tile = mat('#C06F50', { side: THREE.DoubleSide }); add(mergeGeometries(tiles), tile); for (const [k, c] of [['a', '#C06F50'], ['b', '#E4D8BE'], ['l', '#CBD8DA']]) if (roofs[k].length) add(mergeGeometries(roofs[k].map(([p, h]) => flat([p], h))), mat(c));
+  const glass = new THREE.MeshLambertMaterial({ color: '#BBD9E2', transparent: true, opacity: .82 }), box = (p, a, b, m) => { add(walls([[p, a, b, 1]]), m); add(flat([p], b), m); }; D.glass.forEach(g => box(g.p, g.t === 'hall' ? 6.6 : g.t === 'village' || g.t === 'ribs' ? 3.4 : 0, g.t === 'hall' ? 8.2 : g.t === 'village' || g.t === 'ribs' ? 6.2 : 11, glass)); D.greenhouses.forEach(g => box(g, 0, 4, glass));
+  add(walls(D.old.map(p => [p, 0, 7, 2])), mat('#fff', { map: win('#EAD6A4', '#7A5A1E') })); add(mergeGeometries(D.old.map(p => flat([p], 7))), mat('#C79A4C'));
+  { const p = D.bridge, q = ring(p[0]); add(walls([[p, 5, 5 + 2 * F]]), mat('#fff', { map: kinds.lab[0] })); add(flat([p], 5 + 2 * F), mat('#CBD8DA')); const u = flat([p], 5); add(u, mat('#F7F0E2', { side: THREE.DoubleSide })); const cs = []; const e = d3 => d3, a = q[0], long = q[0].distanceTo(q[1]) > q[1].distanceTo(q[2]) ? [q[1], q[3]] : [q[3], q[1]]; for (let i = 0; i < 8; i++) for (const s of [.12, .5, .88]) { const x = a.x + (long[0].x - a.x) * (i + .5) / 8 + (long[1].x - a.x) * s, z = a.y + (long[0].y - a.y) * (i + .5) / 8 + (long[1].y - a.y) * s, c = new THREE.CylinderGeometry(.45, .45, 5, 8); c.translate(x, 2.5, -z); cs.push(c); } add(mergeGeometries(cs), mat('#FBF6EC')); }
+  add(walls(D.town.map(([f, p]) => [p, 0, Math.min(f, 12) * F, 1])), mat('#F4F1EA')); add(mergeGeometries(D.town.map(([f, p]) => flat([p], Math.min(f, 12) * F))), mat('#FBF9F4'));
+  // trees
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), n = D.trees.length, crown = new THREE.IcosahedronGeometry(1, 1), I = new THREE.InstancedMesh(crown, mat('#fff', { flatShading: true }), n), K = new THREE.InstancedMesh(new THREE.CylinderGeometry(.28, .35, 1, 5), mat('#6B5232'), n), C = ['#75863F', '#8C9A54', '#667A3B'].map(c => new THREE.Color(c));
+  D.trees.forEach(([x, z, k], i) => { const r = (k === 1 ? 2.9 : k ? 3.4 : 2.4) * (.85 + (i * 37 % 30) / 100), h = 2.2 + r; M.compose(new THREE.Vector3(x, h + r * .45, -z), Q, new THREE.Vector3(r, r * 1.1, r)); I.setMatrixAt(i, M); I.setColorAt(i, C[i % 3]); M.compose(new THREE.Vector3(x, h / 2, -z), Q, new THREE.Vector3(1, h, 1)); K.setMatrixAt(i, M); }); I.castShadow = I.receiveShadow = true; W.add(I, K);
+  // the train on the main street
+  const m = ring(D.main), a = m[0], b = m[1], dx = b.x - a.x, dz = b.y - a.y, len = Math.hypot(dx, dz), navy = mat('#1B3557'), pane = mat('#CFE0E4'); for (const [t, s] of [[.38, 1], [.56, -1], [.76, 1], [.93, -1]]) { const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(34, 3.1, 2.65), navy), w = new THREE.Mesh(new THREE.BoxGeometry(32, 1.1, 2.75), pane); body.position.y = 2; w.position.y = 2.5; body.castShadow = true; g.add(body, w); g.position.set(a.x + dx * t - dz / len * 2.1 * s, 0, -(a.y + dz * t + dx / len * 2.1 * s)); g.rotation.y = Math.atan2(dz, dx); W.add(g); }
+  }
+  let run = 0; const draw = () => { run = 0; O.update(); const d = cam.position.distanceTo(O.target); cam.near = Math.max(1.5, Math.min(cam.position.y, d) * .12); cam.updateProjectionMatrix(); R.render(S, cam); }, ask = () => { run ||= requestAnimationFrame(draw); }; O.addEventListener('change', ask);
+  go = k => { const v = V[k]; let [x, h, z, tx, tz] = v; if (k === 'all' && innerWidth < innerHeight) { x = tx + (x - tx) * 1.8; z = tz + (z - tz) * 1.8; h *= 1.8; } cam.position.set(x, h, -z); O.target.set(tx, 0, -tz); O.update(); ask(); };
+  const size = () => { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ask(); }; addEventListener('resize', size); size(); window.__view = v => { cam.position.set(v[0], v[1], -v[2]); O.target.set(v[3], v[5] || 0, -v[4]); O.update(); R.render(S, cam); }; go(cur); state = 0; ui(); window.__ready = 1;
+}
+start().catch(e => { console.error(e); state = 2; ui(); });
+</script></body></html>
