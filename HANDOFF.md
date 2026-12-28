@@ -1656,3 +1656,10 @@ Then cut to 12 greenhouses (2 columns of 6) inside the square the owner drew, 0.
 
 **Building shapes (28 Dec 2026):** the owner found some of the six principles weak and wants to agree on the shapes of the buildings first. `building_shapes.py` draws three shapes for each of five uses on the same 100 × 80 m of land (A = the rows drawn so far, B = proposed, C = another option). After the choice: redraw `building_principles.py` with those shapes and new principles 4 and 5.
 The map of alternative 1 (greenhouses, no buildings) is in the owner's Map Studio as `alt1-v1`. The owner stopped the drawing of buildings: do not put buildings on this map until asked.
+
+**Alternative 1, version 2: streets, water, buildings (28 Dec 2026, owner's seven notes in the Map Studio).** The owner now asked for buildings on this map, so the earlier "no buildings on it" no longer holds.
+`tools/ex22_pages/town_layout.py` (geometry) + `skeleton_town.py` (the map, on top of `skeleton_greenhouses.py`, same graphic language and arguments) + `street_sections.py` (four street sections).
+- Homes: the three blocks the owner drew keep their place and angle; the rest follow, gaps of 27 m, patios with two gates (summer wind W/NW, ERA5 file in `data/climate`; winter noon shadow of 4 floors = 23 m).
+- A school in the east homes; in the north block a school is ADDED and the labs stay (owner's words, no kindergarten or clinic); a building on columns over the green walk.
+- Water by gravity, checked on MDT25: 1 from the Dilar at the south tip (720 m) along the green walk, 2 branch through the east gardens to a pond, 3 overflow back to the river, 4 along the north homes to the river (671 m), cuts up to 1.7 m. Schematic; the river's flow and water rights are NOT checked.
+- Map Studio: `alt1-v2`, beside `alt1-v1`. The Photoshop/Illustrator files are not updated yet.

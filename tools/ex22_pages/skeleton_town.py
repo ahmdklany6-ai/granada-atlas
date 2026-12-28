@@ -1,0 +1,40 @@
+"""Unit 03, the map of alternative 1 with streets, water, buildings, schools (owner's notes, 28 Dec 2026; geometry in town_layout.py). Everything of skeleton_greenhouses.py stays, in the same graphic language. Same arguments."""
+import os, sys
+_d = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _d)
+_h = open(os.path.join(_d, 'skeleton_greenhouses.py')).read(); assert _h.rstrip().endswith('exec(_g)'); exec(_h.rstrip()[:-len('exec(_g)')])
+assert _g.count('exec(_m)') == 1
+_g = _g.replace('exec(_m)', r'''
+_q("KEY = [", """import town_layout as TL
+_p = U([ZN['Labs'][1].intersection(TL.NSCH), ZN['Homes'][1].intersection(TL.ESCH)]); ZN['Labs'] = (ZN['Labs'][0], ZN['Labs'][1].difference(_p)); ZN['Homes'] = (ZN['Homes'][0], ZN['Homes'][1].difference(_p)); ZN['Schools'] = ('#D9A9A0', _p)
+KEY = [""")
+_q("('University', 'University', '#C9A050', None)]", "('University', 'University', '#C9A050', None), ('Schools', 'Schools', '#D98C5F', None)]")
+_q("('Labs', 1135, 508, 48, -12.8)", "('Labs', 1136.3, 527.9, 44, 3), ('School', 1149, 444, 34, -12.8), ('School', 1279, 717, 34, 0)")
+_q("('Homes', 862, 484, 54, -12.8)", "('Homes', 838.3, 494.2, 48, -12.6)")
+_q("('Student homes', 1252, 905", "('Student homes', 1222, 907")
+_q("('Offices', 1208, 745, 50, 78)", "('Offices', 1211.7, 742.0, 46, 82)"); _q("('University', 1121, 771, 44, 77)", "('University', 1118.2, 761.0, 42, 78)")
+_q("('Homes', 1275, 700, 48, -81)", "('Homes', 1261.8, 664.7, 44, 0)")
+_q("add(W_, 'Names', *[TX(*a)", "add(W_, 'Names', *[TX(*a).replace('<text ', '<text paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"10\" stroke-linejoin=\"round\" ')")
+_q("add(A, 'Cross streets'", """AR = {k: v[1] for k, v in ZN.items()}; NT = TL.net(AR, msl, cr, wk, HG, base, [g for g in river]); NB, GLS, PB = TL.build(AR, msl, cr, wk, HG, base, NT); BRG, BRP = TL.bridge(wk[0])
+_z = TL.dem('.'); import numpy as np
+for k, l in NT['water'].items():
+    h = [_z(*l.interpolate(t).coords[0]) for t in np.arange(0, l.length, 20)] + [_z(*l.coords[-1])]; bed = np.minimum.accumulate(np.array(h)); print('water', k, 'length %.0f m' % l.length, 'from %.1f to %.1f m' % (h[0], h[-1]), 'deepest cut %.1f m' % (np.array(h) - bed).max(), 'over old buildings m2 %.0f' % l.buffer(3).intersection(U(HG)).area)
+print('streets km %.1f' % (sum(l.length for l in NT['car'].values()) / 1000), 'lanes km %.1f' % (sum(l.length for l in NT['lane'].values()) / 1000), 'field lanes km %.1f' % (sum(l.length for l in NT['field'].values()) / 1000), 'streets over old buildings', {k: round(l.buffer(5).intersection(U(HG)).area) for k, l in NT['car'].items() if l.buffer(5).intersects(U(HG))})
+print('buildings', {k: (sum(1 for b in NB if b[1] == k), round(sum(b[0].area for b in NB if b[1] == k))) for k in sorted({b[1] for b in NB})}); _bu = [b[0] for b in NB] + [g for g, _ in PB]; print('overlap m2 %.0f' % (sum(g.area for g in _bu) - U(_bu).area))
+BC = {'office': '#2F536A', 'home': '#A5604F', 'lab': '#4F7F98', 'student': '#7E3A2C', 'uni': '#8A6418'}; BRK = '#B8674A'; SOFT = '#FBF6EA'; FLN = '#A09A5C'
+def trees(ls, off, gap, r, no): return [q for l in ls for sd in (-off, off) for t in np.arange(gap / 2, l.length, gap) for a, b in [(l.interpolate(t), l.interpolate(min(l.length, t + 1)))] if a.distance(b) > .5 for q in [Point(a.x - (b.y - a.y) / a.distance(b) * sd, a.y + (b.x - a.x) / a.distance(b) * sd)] if not no.intersects(q)]
+_no = U([g.buffer(4) for g in _bu] + [l.buffer(6) for l in list(NT['car'].values()) + list(cr)] + [l.buffer(4) for l in list(NT['lane'].values()) + list(NT['field'].values()) + list(NT['water'].values())] + [msl.buffer(26)] + HG)
+TR = trees([msl.intersection(base)], 33, 24, 5, _no) + trees(NT['car'].values(), 11, 27, 4, _no); print('trees', len(TR))
+add(A, 'Field lanes', L5(list(NT['field'].values()), FLN, 6)); add(A, 'Squares', *[F5(g, SOFT, BRK, 4) for g in NT['squares']]); add(A, 'Brick lanes', L5(list(NT['lane'].values()), SOFT, 12), L5(list(NT['lane'].values()), BRK, 7)); add(A, 'New streets', L5(list(NT['car'].values()), SOFT, 19), L5(list(NT['car'].values()), '#74362D', 9))
+add(A, 'Water', L5(list(NT['water'].values()), SOFT, 17), L5(list(NT['water'].values()), RVR, 11), *[F5(p, RVR, SOFT, 4) for p in NT['pond'].values()])
+add(A, 'Trees', *['<circle cx="%.0f" cy="%.0f" r="5" fill="#6F7F3C"/>' % q5(p.x, p.y) for p in TR]); add(A, 'Old buildings that stay', *[F5(z, '#A67C2E') for g in HG for z in parts(g)])
+add(A, 'New buildings', *[F5(g, BC[k], SOFT, 3) for g, k, *_x in NB]); add(A, 'Glass between the labs', *[F5(g, '#DCEBEE', '#4F7F98', 2) for g in GLS]); add(A, 'Schools, buildings', *[F5(g, '#A64B22', SOFT, 3) for g, n in PB]); add(A, 'Brick ground under the building', F5(BRP, '#D9A58C', BRK, 4))
+add(A, 'Cross streets'""")
+_q("add(A, 'Main street'", """add(A, 'Building on columns', F5(BRG, BC['lab'], SOFT, 4), ''.join('<circle cx="%.0f" cy="%.0f" r="3.4" fill="%s"/>' % (*q5(*[(1 - t) * a_ + t * b_ for a_, b_ in zip(*[[(BRG.exterior.coords[i][k] * (1 - v) + BRG.exterior.coords[j][k] * v) for k in (0, 1)] for i, j in ((0, 3), (1, 2))])]), SOFT) for t in (.08, .25, .42, .58, .75, .92) for v in (.22, .78)))
+_num = lambda n, t: (lambda p: '<circle cx="%.0f" cy="%.0f" r="30" fill="#fff" stroke="%s" stroke-width="7"/><text x="%.0f" y="%.0f" font-size="42" font-weight="600" text-anchor="middle" fill="#3F7088">%d</text>' % (*p, RVR, p[0], p[1] + 15, n))(q5(*NT['water'][n].interpolate(t, True).coords[0]))
+add(A, 'Water direction', L5([LineString([(c.x - 9 * ux - 7 * uy * s, c.y - 9 * uy + 7 * ux * s) for s in (1,)] + [(c.x + 5 * ux, c.y + 5 * uy)] + [(c.x - 9 * ux + 7 * uy, c.y - 9 * uy - 7 * ux)]) for l in NT['water'].values() for t in np.arange(70, l.length - 30, 130) for c, e in [(l.interpolate(t), l.interpolate(t + 6))] for ux, uy in [((e.x - c.x) / 6, (e.y - c.y) / 6)]], '#1B3557', 4))
+add(A, 'Water numbers', *[_num(n, t) for n, t in ((1, .20), (2, .30), (3, .62), (4, .60))])
+add(A, 'Main street'""")
+_q("(ln(DRK, 7), 'Base boundary')", "(ln(DRK, 7), 'Base boundary'), (ln('#74362D', 11), 'New street'), (ln('#B8674A', 9), 'Brick lane, no cars'), (ln('#A09A5C', 8), 'Field lane'), (ln(RVR, 12), 'Water channel, 1 to 4')")
+_q("(ah('#74362D', 8), 'Cross street')", "(ah('#74362D', 8), 'Cross street')")
+exec(_m)''')
+exec(_g)
