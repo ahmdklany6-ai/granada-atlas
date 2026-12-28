@@ -1649,3 +1649,4 @@ Same day: whole layers: the areas run on under streets, train and squares (grown
 
 **Fields on the principles board (28 Dec 2026, owner request):** `building_principles.py` now draws plots of grain, vegetables, fruit trees, poplars and greenhouses, with trees along the walks, the main street and in the gardens. Rules: greenhouses beside the labs and the university (0.15 km² of plots), poplars within 150 m of the river (0.26), fruit trees beside the homes (0.17), grain (0.44) and vegetables (0.30) in the middle. The plots are schematic, not a survey.
 Changed by the owner the same day: the greenhouses only in one place, in the middle of the west fields (0.09 km²), and the south field all trees (fruit trees, poplars by the river). Now grain 0.47, vegetables 0.25, fruit trees 0.25, poplars 0.26 km².
+Then halved (28 Dec): 26 greenhouses of 58 × 13 m, 15 m apart in the rows and 32 m between the columns, on 0.07 km².

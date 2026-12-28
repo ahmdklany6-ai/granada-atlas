@@ -53,7 +53,7 @@ foot = sum(g.area for g, _, _ in B); print(len(B), 'buildings, footprint km2', r
 gr = U([GA, FI, park]); s100 = sum(g.area for g, _, _ in B if g.distance(gr) < 150) / foot; print('footprint within 150 m of a garden or the fields', round(s100, 2)); wv = [min(g.distance(o) for o, _, _ in B if o is not g) for g, _, k in B if k == 'office']; print('fields share', round(FI.area / base.area, 3), 'gardens', round(GA.area / base.area, 3))
 # ---- the fields (owner, 28 Dec): plots of different crops, trees and greenhouses, each kind where it makes sense: the greenhouses in one place in the middle of the fields (marked by the owner),
 # poplars along the river, fruit trees beside the homes and in the whole south field (marked by the owner), grain and vegetables in the middle. The plots are schematic.
-FF = FI.difference(U([c.buffer(9) for c in cross] + [w.buffer(11) for w in walks] + [main.buffer(20)])); c0 = FI.centroid; gx, gy = 442528, 4110000; GH = rotate(box(gx - 200, gy - 118, gx + 200, gy + 118), nA, origin=(gx, gy)).intersection(FF)
+FF = FI.difference(U([c.buffer(9) for c in cross] + [w.buffer(11) for w in walks] + [main.buffer(20)])); c0 = FI.centroid; gx, gy = 442530, 4110022; GH = rotate(box(gx - 139, gy - 131, gx + 139, gy + 131), nA, origin=(gx, gy)).intersection(FF)
 r0 = rotate(FF.difference(GH.buffer(4, join_style=2)), -nA, origin=c0); x0, y0, x1, y1 = r0.bounds; PLOT = []; SO = max(parts(FI), key=lambda z: (z.centroid.x - z.centroid.y))
 xs = [x0]; k = 0
 while xs[-1] < x1: xs.append(xs[-1] + (150, 190, 130, 170)[k % 4]); k += 1
@@ -65,7 +65,7 @@ for a, xa in enumerate(xs[:-1]):
             if g.area < 1500: continue
             c = g.centroid; k = 'poplar' if c.distance(river) < 150 else 'fruit' if c.distance(HO) < 130 or SO.contains(c) else ('grain', 'veg', 'grain2')[(a * 2 + b) % 3]; PLOT.append((g, k))
         y += dy; b += 1
-PLOT += [(g, 'green') for w in (rotate(box(gx - 200, gy - 118, gx - 4, gy + 118), nA, origin=(gx, gy)), rotate(box(gx + 4, gy - 118, gx + 200, gy + 118), nA, origin=(gx, gy))) for g in parts(w.intersection(GH))]
+PLOT += [(g, 'green') for g in parts(GH)]
 FC = {'grain': '#D9CB86', 'grain2': '#E3D9A6', 'veg': '#A9B665', 'fruit': '#C9CB9A', 'poplar': '#B5BC86', 'green': '#DDE3D6'}; ROW = {'grain': '#C4B369', 'veg': '#7F8F43'}
 TREE, GLASS, FUR = [], [], []                                                                              # x, y, kind; greenhouse polygons; furrow lines
 def grid(g, sx, sy, off=6):
@@ -73,17 +73,8 @@ def grid(g, sx, sy, off=6):
     return [rotate(p, nA, origin=c0) for p in P if z.contains(p)]
 for g, k in PLOT:
     if k in ('fruit', 'poplar'): TREE += [(p.x, p.y, k) for p in (grid(g, 21, 21) if k == 'fruit' else grid(g, 17, 24))]
-    if k == 'green':
-        z = rotate(g.buffer(-7), -nA, origin=c0); a0, b0, a1, b1 = z.bounds; y = b0
-        while y < b1:
-            x = a0
-            while x < a1:
-                q = box(x, y, x + 58, y + 13)
-                if z.contains(q): GLASS.append(rotate(q, nA, origin=c0))
-                elif z.intersection(q).area > .6 * q.area:
-                    w = z.intersection(box(x, y, x + 58, y + 13)); w = box(*w.bounds); GLASS += [rotate(w, nA, origin=c0)] if z.contains(w.buffer(-.5)) and w.bounds[3] - w.bounds[1] > 12 else []
-                x += 65
-            y += 21
+    if k == 'green':                                                                                      # 3 columns of 9, with wide gaps (owner: half as many, further apart)
+        GLASS += [rotate(q, nA, origin=(gx, gy)) for i in range(3) for j in range(9) for q in [box(gx - 119 + i * 90, gy - 118.5 + j * 28, gx - 61 + i * 90, gy - 105.5 + j * 28)] if g.contains(rotate(q, nA, origin=(gx, gy)))]
     if k in ROW:
         z = rotate(g.buffer(-5), -nA, origin=c0); a0, b0, a1, b1 = z.bounds
         for y in np.arange(b0 + 4, b1, 9 if k == 'veg' else 13): q = z.intersection(LineString([(a0, y), (a1, y)])); FUR += [(rotate(q, nA, origin=c0), k)] if q.length > 12 else []
@@ -161,7 +152,7 @@ def scene(v, n, close):
             cc = {'office': '#7C9AAD', 'homes_shop': '#E7C6B9', 'student': '#E7C6B9'}[k]; g0 = 4.8 if close else 7; lev = [sol(RED, g0), sol(cc, h, g0)]
         L.append((g, lev, ew))
     gc = '#F1F8FA' if n == 1 else '#EEF1EE'
-    for g in GLASS: L.append((g, [sol(gc, 4.5 if close else 9)], ('#6F93A3' if n == 1 else '#B9BDB6', .8 if close else .4)))
+    for g in GLASS: L.append((g, [sol(gc, 4.5 if close else 5.5)], ('#6F93A3' if n == 1 else '#B9BDB6', .8 if close else .4)))
     v.solids(L); v.trees(n, close)
     if close: v.o.append('</g>')
 ALLEY = U([OF, LA, UN, HO, ST, OL]).buffer(-3).difference(U([main.buffer(16)] + [c.buffer(6) for c in cross]))
@@ -183,7 +174,7 @@ TXT = {
   ('שומרים על הבסיס הישן<br>ובונים סביבו', '31 המבנים הישנים נשארים ונפתחים לציבור.')],
   ['2 קומות', '3', '4', '5'], 'הגבהים בציור הרחב ×3. הבניינים החדשים סכמטיים.')}[LANG]
 hc = lambda gs: U(gs).centroid; hx, hy = hc(hang).x, hc(hang).y; mp = lambda t: main_in.interpolate(t, normalized=True)
-CL = {1: (442640, 4109880, 470), 2: (mp(.05).x + 40, mp(.05).y - 40, 520), 3: (mp(.33).x, mp(.33).y - 30, 230), 4: (mp(.45).x + 60, mp(.45).y, 330), 5: (mp(.5).x + 160, mp(.5).y + 30, 560), 6: (hx, hy, 480)}
+CL = {1: (442570, 4109960, 330), 2: (mp(.05).x + 40, mp(.05).y - 40, 520), 3: (mp(.33).x, mp(.33).y - 30, 230), 4: (mp(.45).x + 60, mp(.45).y, 330), 5: (mp(.5).x + 160, mp(.5).y + 30, 560), 6: (hx, hy, 480)}
 CW, OH, DW, DH = 1040, 600, 560, 310; cells = ''
 for n in range(1, 7):
     b = base.bounds; v = V(1, CX, CY, 0, 0, 3); q_ = [v.p(*c[:2]) for c in base.exterior.coords]; ax, bx_, ay, by_ = [f(q[i] for q in q_) for i in (0, 1) for f in (min, max)]; sc = min((CW - 24) / (bx_ - ax), (OH - 60) / (by_ - ay)); v.k = sc; v.w = CW - (ax + bx_) * sc; v.h = OH + 34 - (ay + by_) * sc; scene(v, n, False)
