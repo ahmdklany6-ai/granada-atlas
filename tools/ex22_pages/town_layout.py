@@ -112,10 +112,44 @@ def build(A, main, cross, walks, hang, base, NT):
     for i, z in enumerate(ne): fill(z, 'home', -13, ([co, r1, w2, w1], [w22, w2, w1], [r2, r1])[i % 3], 23)
     for i, z in enumerate(ee): q = ([g1, co, r2, w2, w1], [w22, w2, w1], [r3, r2, r1, w1], [v4, w1])[i % 4]; print('east cell', i, round(z.area), q[0][0]); fill(z, 'home', 8, q, 23)
     for z in parts(A['Student homes, caf\u00e9s below']): fill(z, 'student', 10, [v6, v4, ('village', TT.put(V(4), 180, 0, 0), 0), ('house', TT.slab(36, 16, 3), 15), ('house', TT.slab(36, 16, 3), -20)], 17)
-    m = 86.6; O_ = [('bent', TT.bent(), 0), ('fingers', TT.fingers(), 0), ('ell', TT.ell(), 90), ('courts', TT.courts(), 0), ('slab', TT.slab(72, 16), 0), ('aitch', TT.aitch(), 0), ('ell', TT.ell(56, 44), 180), ('slab', TT.slab(44, 16), 0)]
-    for i, z in enumerate(sorted(cells(parts(A['Offices, shops below']), cut), key=lambda z: (z.centroid.x > main.interpolate(main.project(z.centroid)).x, z.centroid.y))): fill(z, 'office', m, O_[i % 6:6] + O_[:i % 6] + O_[6:], 17)
-    L_ = [('ribs', TT.ribs(), 0), ('bean', TT.bean(), 0), ('hall', TT.hall(), 0), ('fingers', TT.fingers(82, 54), 0), ('slab', TT.slab(56, 15, 3), 0), ('hall', TT.hall(50, 34), 0)]
-    for i, z in enumerate(sorted(cells(parts(A['Labs']), cut), key=lambda z: z.centroid.y)): fill(z, 'lab', 178 if i % 2 else m, L_[i % 4:4] + L_[:i % 4] + L_[4:], 17)
+    # the middle (owner, 28 Dec 2026: big buildings with fingers, no small ones): one long body along the street in every block, wide fingers from it to the green side; where the block is deep the body stands in the middle and has fingers on both sides
+    def comb(z, kind, a, side, i, both, again=4):
+        """a: direction of the body; side: +1 when the street is on the +v side; both: body in the middle."""
+        more = False; P = rotate(z.buffer(-3).difference(hard).difference(U(done).buffer(17) if done else Point(0, 0).buffer(.1)), -a, origin=(0, 0)); S_, F_, G_ = 18, 17, 24
+        for q in sorted([q for q in parts(P) if q.area > 1100], key=lambda q: -q.area):
+            pq = prep(q.buffer(.05)); x0, y0, x1, y1 = q.bounds; best = None
+            for v in np.arange(y0, y1 - S_ + 1, 2):                                                                                       # the longest straight body, near the street or in the middle
+                iv = sorted((b.bounds[0], b.bounds[2]) for b in parts(box(x0, v, x1, v + S_).difference(q.buffer(.05)))); e_ = x0; fr_ = []
+                for p_, q_ in iv + [(x1, x1)]: fr_ += [(e_, p_)] if p_ > e_ else []; e_ = max(e_, q_)
+                for lo, hi in fr_:
+                    off = abs(v + S_ / 2 - (y0 + y1) / 2) if both else (y1 - v - S_ if side > 0 else v - y0); sc = min(hi - lo, 175) - off * (.7 if both else .9)
+                    if hi - lo > 46 and (best is None or sc > best[0]): best = (sc, v, lo, hi)
+            if not best: continue
+            _, v, lo, hi = best; more = True; k = max(1, round((hi - lo + 22) / 190)); W_ = (hi - lo - 22 * (k - 1)) / k
+            for b in range(k):
+                l = lo + b * (W_ + 22); n = max(2, round((W_ + G_) / (F_ + G_))); st = (W_ - F_) / (n - 1); g = [box(l, v, l + W_, v + S_)]; tr, lw, gl = [], [], []
+                for sd in ((-1, 1) if both else (-side,)):
+                    ends = []
+                    for f in range(n):
+                        x = l + f * st; r = 0
+                        while r < 78 and pq.covers(box(x, v - r - 2, x + F_, v) if sd < 0 else box(x, v + S_, x + F_, v + S_ + r + 2)): r += 2
+                        r -= (0, 10, 4)[(f + i) % 3] if r > 34 else 0; ends.append(r if r >= 12 else 0)
+                        if ends[-1]: g.append(box(x, v - r, x + F_, v + .1) if sd < 0 else box(x, v + S_ - .1, x + F_, v + S_ + r))
+                    for f in range(n - 1):                                                                                                # gardens between the fingers, a glass hall in one of them
+                        h = min(ends[f], ends[f + 1]); xa, xb = l + f * st + F_, l + (f + 1) * st
+                        if h < 14 or xb - xa < 10: continue
+                        yy = lambda p_, q_: box(xa + p_[0], v - q_[1], xb - p_[0], v - q_[0]) if sd < 0 else box(xa + p_[0], v + S_ + q_[0], xb - p_[0], v + S_ + q_[1]); hall = (f + i) % 3 == 1
+                        if hall: gl.append(yy((0, 0), (0, min(h - 4, 16))))
+                        t0 = 20 if hall else 4
+                        if h - t0 > 8: lw.append(yy((4, 0), (t0, h - 2))); tr += [((xa + xb) / 2 + (-1) ** e * 3, (v - d if sd < 0 else v + S_ + d)) for e, d in enumerate(np.arange(t0 + 5, h - 3, 11))]
+                if U(g).area < 1700: continue                                                                                             # nothing small
+                place(kind, 'two-sided comb' if both else 'comb', TT.T([(U(g), 4)], lawn=lw, glass=gl, tree=tr), a, 0, 0)
+        if more and again: comb(z, kind, a, side, i + 1, both, again - 1)
+    st_ = lambda z: main.interpolate(main.project(z.centroid)).x
+    for i, z in enumerate(sorted(cells(parts(A['Offices, shops below']), cut), key=lambda z: (z.centroid.x > st_(z), z.centroid.y))):                          # +v points west in the frame of the street
+        east = z.centroid.x > st_(z); comb(z, 'office', 86.6, 1 if east else -1, i, False)
+    for i, z in enumerate(sorted(cells(parts(A['Labs']), cut), key=lambda z: z.centroid.y)):
+        q = rotate(z, -86.6, origin=(0, 0)).bounds; comb(z, 'lab', 86.6, 1, i, q[3] - q[1] > 85)
     U_ = [('pond house', TT.pondhouse(), 0), ('square', TT.square(), 0), ('five', TT.five(), 0), ('crescent', TT.crescent(50, 14), 0), ('slab', TT.slab(60, 15), 90)]
     for i, z in enumerate(sorted(cells(parts(A['University']), cut), key=lambda z: z.centroid.y)): fill(z, 'uni', -10, U_[i % 4:4] + U_[:i % 4] + U_[4:] + [('ell', TT.ell(62, 48), 0), ('aitch', TT.aitch(58, 50), 0)], 18)
     pub = []

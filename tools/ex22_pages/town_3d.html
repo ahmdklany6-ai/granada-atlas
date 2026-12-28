@@ -22,7 +22,7 @@ const L = { ar: ['البديل 1، ثلاث أبعاد', 'جاري التحمي�
   he: ['חלופה 1, תלת־ממד', 'טוען…', 'התצוגה לא עובדת במכשיר הזה', 'כל הבסיס', 'הבתים בצפון', 'מעונות סטודנטים', 'הרחוב הראשי', 'מעבדות', 'האוניברסיטה', 'הבסיס הישן'],
   en: ['Alternative 1 in 3D', 'Loading…', 'The 3D view does not work on this device', 'Whole base', 'North homes', 'Student homes', 'Main street', 'Labs', 'University', 'Old base'] };
 // camera x, height, y north -> target x, y north
-const V = { all: [-900, 1500, -2350, 80, 120], north: [-1150, 330, -40, -640, 640], students: [590, 260, -1330, 850, -960], main: [452, 34, -700, 492, -330], labs: [-120, 270, 130, 330, 590], uni: [-60, 260, -900, 310, -540], old: [520, 330, 180, 930, 560] };
+const V = { all: [-900, 1500, -2350, 80, 120], north: [-1150, 330, -40, -640, 640], students: [590, 260, -1330, 850, -960], main: [300, 330, -800, 610, -170], labs: [40, 300, 20, 430, 560], uni: [-60, 260, -900, 310, -540], old: [520, 330, 180, 930, 560] };
 let lang = 'ar'; try { lang = localStorage.getItem('alt3d.lang') || 'ar'; } catch (e) {}
 if (!L[lang]) lang = 'ar'; let cur = 'all', state = 1; const $ = i => document.getElementById(i);
 function ui() { const s = L[lang]; document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; $('t').textContent = s[0]; $('w').textContent = state ? s[state] : '';
@@ -63,7 +63,7 @@ async function start() {
   lay(B.main, '#F1E7D2'); lay(B.bikes, '#992B2A'); lay(B.cars, '#A79C94'); lay(B.grass, '#A5B36B'); lay(B.rails, '#4C4640');
   { // buildings stand on the top layer
   const W = new THREE.Group(); W.position.y = y; S.add(W); const add = (g, m, sh = 1, rc = 1) => { const k = ground(g, m, sh, rc); W.add(k); return k; };
-  const kinds = { home: [win('#FBF6EC', '#5E8F62'), win('#F3DFC4', '#7C9AAD'), win('#EFD0BB', '#74543A')], student: [win('#FBF6EC', '#6C9A4E'), win('#F6EBDA', '#992B2A')], office: [win('#F7F0E2', '#4F7F98')], lab: [win('#EDF2F2', '#8FB7C8', 1)], uni: [win('#D9A083', '#F3E6C8')], school: [win('#F7E3C2', '#C5702F')] };
+  const kinds = { home: [win('#FBF6EC', '#5E8F62'), win('#F3DFC4', '#7C9AAD'), win('#EFD0BB', '#74543A')], student: [win('#FBF6EC', '#6C9A4E'), win('#F6EBDA', '#992B2A')], office: [win('#F7F0E2', '#4F7F98'), win('#EBC9AE', '#4F7F98'), win('#D9A083', '#F3E6C8'), win('#F3DFB8', '#6C9A4E')], lab: [win('#EDF2F2', '#8FB7C8', 1), win('#DCE6E4', '#5F93AB', 1)], uni: [win('#D9A083', '#F3E6C8')], school: [win('#F7E3C2', '#C5702F')] };
   const G = {}, tiles = [], roofs = { a: [], b: [], l: [] }, shops = []; const push = (k, v) => (G[k] ??= []).push(v);
   D.b.forEach((b, i) => { const H = b.f * F, n = kinds[b.k].length, j = b.k === 'home' ? (b.t === 'villas' ? 2 * (i % 2) : i % 2) : i % n, shop = b.k === 'office' || (b.k === 'home' && b.t === 'rows' && b.f === 4) || (b.k === 'student' && i % 5 === 0); push(b.k + ':' + j, [b.p, shop ? F : 0, H]); if (shop) shops.push([b.p, 0, F, 1]);
     const r4 = b.p.length === 1 && b.p[0].length === 8; if ((b.k === 'home' || b.k === 'student') && r4) tiles.push(hip(b.p, H)); else { const top = b.k === 'home' || b.k === 'student' || b.k === 'uni' || b.k === 'school' ? 'a' : b.k === 'lab' ? 'l' : 'b'; roofs[top].push([b.p, H]); } });
