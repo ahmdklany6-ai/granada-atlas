@@ -1653,3 +1653,5 @@ Then halved (28 Dec): 26 greenhouses of 58 × 13 m, 15 m apart in the rows and 3
 
 **Greenhouses on the programme map of alternative 1 (28 Dec 2026):** `skeleton_greenhouses.py` = `skeleton_mixed.py` + the 26 greenhouses of the principles board (0.07 km², inside the fields, a key row of their own; the areas of the key do not change). This is now the current map; `programme_one_by_one.js` cuts it into 19 pictures and the whole.
 Then cut to 12 greenhouses (2 columns of 6) inside the square the owner drew, 0.05 km², on both the map and the principles board.
+
+**Building shapes (28 Dec 2026):** the owner found some of the six principles weak and wants to agree on the shapes of the buildings first. `building_shapes.py` draws three shapes for each of five uses on the same 100 × 80 m of land (A = the rows drawn so far, B = proposed, C = another option). After the choice: redraw `building_principles.py` with those shapes and new principles 4 and 5.
