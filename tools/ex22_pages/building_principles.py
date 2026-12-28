@@ -53,7 +53,7 @@ foot = sum(g.area for g, _, _ in B); print(len(B), 'buildings, footprint km2', r
 gr = U([GA, FI, park]); s100 = sum(g.area for g, _, _ in B if g.distance(gr) < 150) / foot; print('footprint within 150 m of a garden or the fields', round(s100, 2)); wv = [min(g.distance(o) for o, _, _ in B if o is not g) for g, _, k in B if k == 'office']; print('fields share', round(FI.area / base.area, 3), 'gardens', round(GA.area / base.area, 3))
 # ---- the fields (owner, 28 Dec): plots of different crops, trees and greenhouses, each kind where it makes sense: the greenhouses in one place in the middle of the fields (marked by the owner),
 # poplars along the river, fruit trees beside the homes and in the whole south field (marked by the owner), grain and vegetables in the middle. The plots are schematic.
-FF = FI.difference(U([c.buffer(9) for c in cross] + [w.buffer(11) for w in walks] + [main.buffer(20)])); c0 = FI.centroid; gx, gy = 442530, 4110022; GH = rotate(box(gx - 139, gy - 131, gx + 139, gy + 131), nA, origin=(gx, gy)).intersection(FF)
+FF = FI.difference(U([c.buffer(9) for c in cross] + [w.buffer(11) for w in walks] + [main.buffer(20)])); c0 = FI.centroid; gx, gy = 442497, 4110042; GH = rotate(box(gx - 106, gy - 112, gx + 106, gy + 112), nA, origin=(gx, gy)).intersection(FF)
 r0 = rotate(FF.difference(GH.buffer(4, join_style=2)), -nA, origin=c0); x0, y0, x1, y1 = r0.bounds; PLOT = []; SO = max(parts(FI), key=lambda z: (z.centroid.x - z.centroid.y))
 xs = [x0]; k = 0
 while xs[-1] < x1: xs.append(xs[-1] + (150, 190, 130, 170)[k % 4]); k += 1
@@ -73,8 +73,8 @@ def grid(g, sx, sy, off=6):
     return [rotate(p, nA, origin=c0) for p in P if z.contains(p)]
 for g, k in PLOT:
     if k in ('fruit', 'poplar'): TREE += [(p.x, p.y, k) for p in (grid(g, 21, 21) if k == 'fruit' else grid(g, 17, 24))]
-    if k == 'green':                                                                                      # 3 columns of 9, with wide gaps (owner: half as many, further apart)
-        GLASS += [rotate(q, nA, origin=(gx, gy)) for i in range(3) for j in range(9) for q in [box(gx - 119 + i * 90, gy - 118.5 + j * 28, gx - 61 + i * 90, gy - 105.5 + j * 28)] if g.contains(rotate(q, nA, origin=(gx, gy)))]
+    if k == 'green':                                                                                      # 2 columns of 6 inside the square drawn by the owner
+        GLASS += [rotate(q, nA, origin=(gx, gy)) for i in range(2) for j in range(6) for q in [box(gx - 79 + i * 100, gy - 91.5 + j * 34, gx - 21 + i * 100, gy - 78.5 + j * 34)] if g.contains(rotate(q, nA, origin=(gx, gy)))]
     if k in ROW:
         z = rotate(g.buffer(-5), -nA, origin=c0); a0, b0, a1, b1 = z.bounds
         for y in np.arange(b0 + 4, b1, 9 if k == 'veg' else 13): q = z.intersection(LineString([(a0, y), (a1, y)])); FUR += [(rotate(q, nA, origin=c0), k)] if q.length > 12 else []
@@ -174,7 +174,7 @@ TXT = {
   ('שומרים על הבסיס הישן<br>ובונים סביבו', '31 המבנים הישנים נשארים ונפתחים לציבור.')],
   ['2 קומות', '3', '4', '5'], 'הגבהים בציור הרחב ×3. הבניינים החדשים סכמטיים.')}[LANG]
 hc = lambda gs: U(gs).centroid; hx, hy = hc(hang).x, hc(hang).y; mp = lambda t: main_in.interpolate(t, normalized=True)
-CL = {1: (442570, 4109960, 330), 2: (mp(.05).x + 40, mp(.05).y - 40, 520), 3: (mp(.33).x, mp(.33).y - 30, 230), 4: (mp(.45).x + 60, mp(.45).y, 330), 5: (mp(.5).x + 160, mp(.5).y + 30, 560), 6: (hx, hy, 480)}
+CL = {1: (442540, 4109985, 300), 2: (mp(.05).x + 40, mp(.05).y - 40, 520), 3: (mp(.33).x, mp(.33).y - 30, 230), 4: (mp(.45).x + 60, mp(.45).y, 330), 5: (mp(.5).x + 160, mp(.5).y + 30, 560), 6: (hx, hy, 480)}
 CW, OH, DW, DH = 1040, 600, 560, 310; cells = ''
 for n in range(1, 7):
     b = base.bounds; v = V(1, CX, CY, 0, 0, 3); q_ = [v.p(*c[:2]) for c in base.exterior.coords]; ax, bx_, ay, by_ = [f(q[i] for q in q_) for i in (0, 1) for f in (min, max)]; sc = min((CW - 24) / (bx_ - ax), (OH - 60) / (by_ - ay)); v.k = sc; v.w = CW - (ax + bx_) * sc; v.h = OH + 34 - (ay + by_) * sc; scene(v, n, False)
