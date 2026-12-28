@@ -1,11 +1,12 @@
 """Unit 03: streets, water and buildings of alternative 1 (owner's notes in the Map Studio, 28 Dec 2026). EPSG:25830, metres; everything schematic.
 Learned from Adlershof (small blocks, a lane every 100-150 m, glass labs between solid wings) and Wageningen (a ditch beside every field lane, brick campus street), made the Granada way: patio blocks, arcades, squares, acequias.
-The north homes stand at the angle of the three blocks the owner drew, the others with the long side to the south, so that the winter sun gets in; every patio has two gates and every row has gaps, so that the summer wind (ERA5 2015-2024: 74 % of summer daytime hours from the W and NW) blows through.
+The north homes stand at the angle of the three blocks the owner drew, the others with the long side to the south, so that the winter sun gets in; the rows and houses leave gaps, so that the summer wind (ERA5 2015-2024: 74 % of summer daytime hours from the W and NW) blows through.
 The gaps are at least 24 m: at noon on 21 December (sun 29.4 degrees high at 37.15 N) a building of 4 floors, 13.2 m, throws a shadow of 23.4 m. Water runs by gravity, checked on MDT25. No building has more than 4 floors."""
 import math, os, numpy as np
 from shapely.geometry import box, LineString, Point, Polygon
 from shapely.ops import unary_union as U, substring, nearest_points
 from shapely.affinity import rotate, translate
+import town_types as TT
 parts = lambda g: [z for z in getattr(g, 'geoms', [g]) if z.geom_type == 'Polygon' and z.area > 1]
 def soft(p):                                                                                                                         # corners rounded, ends kept
     for _ in range(3): p = [p[0]] + [tuple((1 - t) * a[k] + t * b[k] for k in (0, 1)) for a, b in zip(p, p[1:]) for t in (.25, .75)] + [p[-1]]
@@ -55,45 +56,51 @@ def net(A, main, cross, walks, hang, base, river):
     pond = {1: rotate(box(-34, -20, 34, 20), 12.6), 2: rotate(box(-38, -20, 38, 20), 12.6)}; pond = {k: translate(g, *W[k].coords[-1]) for k, g in pond.items()}
     sq = [translate(rotate(box(-30, -32, 30, 32), -3.4), *mx(y, 52)) for y in (4109120, 4109770, 4110392)]                           # squares at the three stops
     return dict(car=car, lane=lane, field=fl, water=W, pond=pond, squares=sq)
-def shape_(kind, w, d, dep):
-    q = box(-w / 2, -d / 2, w / 2, d / 2); glass = []
-    if kind == 'lab':
-        g = [box(-w / 2, -d / 2, w / 2, -d / 2 + 14)]; t = 15; k = 3 if w > 70 else 2; st = (w - t) / (k - 1); g += [box(-w / 2 + i * st, -d / 2, -w / 2 + i * st + t, d / 2) for i in range(k)]
-        glass = [box(-w / 2 + i * st + t, -d / 2 + 14, -w / 2 + (i + 1) * st, d / 2 - 12) for i in range(k - 1)]; g = U(g)
-    elif kind in ('student', 'uni'): g = q.difference(box(-w / 2 + dep, -d / 2 + dep, w / 2 - dep, d / 2 + 1))
-    else:
-        g = q.difference(q.buffer(-dep, join_style=2)) if min(w, d) > 2 * dep + 11 else q
-        if g.area < q.area - 5: g = g.difference(box(-5, -d / 2 - 1, 5, -d / 2 + dep + 1)).difference(box(-5, d / 2 - dep - 1, 5, d / 2 + 1))            # a gate on both sides: the wind goes through the patio
-    return g, glass
 def build(A, main, cross, walks, hang, base, NT):
-    hard = U([main.buffer(20, cap_style=2)] + [c.buffer(12) for c in cross] + [l.buffer(10, cap_style=2) for l in NT['car'].values()] + [l.buffer(6, cap_style=2) for l in NT['lane'].values()] + [w.buffer(9) for w in walks] + [w.buffer(5) for w in NT['water'].values()] + [h.buffer(12) for h in hang] + [s.buffer(4) for s in NT['squares']] + [p.buffer(6) for p in NT['pond'].values()] + [bridge(walks[0])[k].buffer(8) for k in (0, 1)])
-    hard = U([hard] + [translate(rotate(box(-w / 2, -22, w / 2, 22), a), x, y) for x, y, w, a in WORDS]); out = []; done = []; glass = []; PUB = []
-    def put(kind, x, y, ang, w, d, dep):
-        g, gl = shape_(kind, w, d, dep); f = lambda s: translate(rotate(s, ang, origin=(0, 0)), x, y); out.append((f(g), kind, w, d)); glass.extend(f(z) for z in gl)
-    def fill(z, ang, sizes, gap, kind, dep, edge=5, step=5):
-        free = z.buffer(-edge).difference(hard); c = z.centroid; fr = rotate(free, -ang, origin=c)
-        for w, d in sizes:
-            x0, y0, x1, y1 = fr.bounds
-            for y in np.arange(y0 + d / 2, y1 - d / 2 + 1, step):
-                for x in np.arange(x0 + w / 2, x1 - w / 2 + 1, step):
-                    if not fr.covers(box(x - w / 2, y - d / 2, x + w / 2, y + d / 2)): continue
-                    r = rotate(box(x - w / 2, y - d / 2, x + w / 2, y + d / 2), ang, origin=c)
-                    if any(r.distance(o) < gap for o in done if abs(o.centroid.x - r.centroid.x) < 190): continue
-                    done.append(r); p = r.centroid; put(kind, p.x, p.y, ang, w, d, dep)
-    for k, D in enumerate(DRAWN):                                                                                                    # his own blocks first, squared
-        r = Polygon([FIG(*p) for p in D]).minimum_rotated_rectangle; c = list(r.exterior.coords); e = sorted(((math.dist(c[i], c[i + 1]), i) for i in range(4)), reverse=True)[0][1]; a = math.degrees(math.atan2(c[e + 1][1] - c[e][1], c[e + 1][0] - c[e][0])) % 180; w, d = sorted((math.dist(c[0], c[1]), math.dist(c[1], c[2])), reverse=True)
-        r = r if not r.intersects(hard) else r; print('drawn block', k, 'angle %.0f' % a, '%.0f x %.0f m' % (w, d), 'on a street, m2 %.0f' % r.intersection(hard).area); done.append(r); put('home', r.centroid.x, r.centroid.y, a, w, d, 12)
-    fill(A['Homes north'], 40, ((96, 56), (74, 50), (52, 40)), 27, 'home', 12)
-    ob = [z for z in parts(A['Offices, shops below'])]; mA = 86.6
-    for z in ob: fill(z, mA, ((104, 84), (92, 62), (72, 50), (50, 40)), 24, 'office', 15, 3)
-    for z in parts(A['Labs']): fill(z, mA + 90 if z.centroid.x < 443560 else mA - 90, ((84, 74), (72, 58), (52, 46)), 24, 'lab', 15)
-    for z in parts(A['University']): fill(z, mA + 0, ((110, 88), (84, 62), (60, 44)), 26, 'uni', 16)
-    for z in parts(A['Homes']): fill(z, -14 if z.centroid.y > 4110350 else 9, ((92, 54), (70, 48), (48, 38)), 27, 'home', 12)
-    for z in parts(A['Student homes, cafés below']): fill(z, 12, ((96, 46), (72, 44), (50, 40)), 27, 'student', 12)
-    PUB += [('School', 443385, 4110668, 12.6, 78, 62), ('School', 443922, 4109516, -8, 74, 62)]
+    """Every area its own type (town_types.py). Returns the groups [(kind, name of the type, group)] and the schools."""
+    from shapely.prepared import prep
+    hard = U([main.buffer(20, cap_style=2)] + [c.buffer(11) for c in cross] + [l.buffer(9, cap_style=2) for l in NT['car'].values()] + [l.buffer(6, cap_style=2) for l in NT['lane'].values()] + [w.buffer(8) for w in walks] + [w.buffer(5) for w in NT['water'].values()] + [h.buffer(12) for h in hang] + [s.buffer(4) for s in NT['squares']] + [p.buffer(6) for p in NT['pond'].values()] + [bridge(walks[0])[k].buffer(8) for k in (0, 1)] + [translate(rotate(box(-w / 2, -22, w / 2, 22), a), x, y) for x, y, w, a in WORDS])
+    out = []; done = []; cnt = {}; TOP = {'five': 1, 'square': 1, 'bean': 2, 'crescent': 1, 'pond house': 1, 'courts': 2}                    # the special ones stay special
+    foot = lambda t: U([g for g, _ in t['b']]).convex_hull
+    def place(kind, name, t, a, x, y): q = TT.put(t, a, x, y); out.append((kind, name, q)); done.append(foot(q))
+    def fill(z, kind, a, seq, gap, step=6, most=99):
+        """The types of seq in turn, each at the first place where it fits; a type that fits nowhere leaves the list."""
+        fr = z.buffer(-3).difference(hard); pf = prep(fr); seq = [q for q in seq if cnt.get(q[0], 0) < TOP.get(q[0], 99)]; k = 0; n = 0
+        while seq and n < most:
+            nm, t, da = seq[k % len(seq)]; h = rotate(foot(t), a + da, origin=(0, 0)); x0, y0, x1, y1 = fr.bounds; hx0, hy0, hx1, hy1 = h.bounds; hit = None
+            c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a)); D = math.hypot(x1 - x0, y1 - y0) / 2; mx, my = (x0 + x1) / 2, (y0 + y1) / 2; near = [d for d in done if d.distance(z) < 90]
+            for u in np.arange(-D, D, step):
+                for v in np.arange(-D, D, step):
+                    x, y = mx + u * c - v * s_, my + u * s_ + v * c
+                    if x + hx0 < x0 or x + hx1 > x1 or y + hy0 < y0 or y + hy1 > y1: continue
+                    g = translate(h, x, y)
+                    if pf.covers(g) and all(g.distance(d) >= gap for d in near): hit = (x, y); break
+                if hit: break
+            if hit: place(kind, nm, t, a + da, *hit); n += 1; cnt[nm] = cnt.get(nm, 0) + 1; k = k % len(seq); k = k if cnt[nm] >= TOP.get(nm, 99) and (seq.pop(k), 1) else k + 1
+            else: seq.pop(k % len(seq))
+    V, W = (lambda n: TT.big(TT.village(n), 1.27)), (lambda *q: TT.big(TT.villas(*q), 1.3)); kinds = [('patio', TT.patio(84, 44, 11)), ('green', TT.green(134, 58)), ('village', TT.big(TT.village(6), 1.14))]                    # his three outlines, three identities
+    for k, D in enumerate(DRAWN):
+        r = Polygon([FIG(*p) for p in D]).minimum_rotated_rectangle; c = list(r.exterior.coords); e = sorted(((math.dist(c[i], c[i + 1]), i) for i in range(4)), reverse=True)[0][1]; a = math.degrees(math.atan2(c[e + 1][1] - c[e][1], c[e + 1][0] - c[e][0])) % 180
+        place('home', kinds[k][0], kinds[k][1], a, r.centroid.x, r.centroid.y); print('drawn block', k, kinds[k][0], 'inside his outline %.0f %%' % (100 * foot(out[-1][2]).intersection(r).area / foot(out[-1][2]).area), 'on a street, m2 %.0f' % r.intersection(hard).area)
+    cells = lambda zs, cut: sorted([q for z in zs for q in parts(z.difference(cut)) if q.area > 1500], key=lambda q: q.centroid.x)
+    cut = U([l.buffer(5) for l in list(NT['car'].values()) + list(NT['lane'].values()) + list(cross) + list(walks)] + [main.buffer(19)])
+    v6, v4, r3, r2, r1, g1, w32, w22, w2, w1, co, pa = ('village', V(6), 0), ('village', V(4), 0), ('rows', TT.big(TT.rows(3), 1.2), 0), ('rows', TT.big(TT.rows(2, 64), 1.2), 0), ('rows', TT.big(TT.rows(1, 56), 1.2), 0), ('green', TT.big(TT.green(92, 62), 1.2), 0), ('villas', W(3, 2), 0), ('villas', W(2, 2), 0), ('villas', W(2, 1), 0), ('villas', W(1, 1), 0), ('corners', TT.big(TT.corners(), 1.15), 0), ('patio', TT.patio(), 0)
+    turn = lambda t, a: (t[0], t[1], a)
+    N_ = [([v6, v4, r1, w1], 12), ([r3, r2, r1], 14), ([w32, w22, w2, w1], 24), ([g1, r2, r1], 12), ([co, pa, w2, w1], 28), ([v6, v4], 12), ([w22, w2, w1], 40), ([r2, r1], 40)]
+    for i, z in enumerate(cells(parts(A['Homes north']), cut)): q, a = N_[i % len(N_)]; print('north cell', i, round(z.centroid.x), round(z.area), q[0][0]); fill(z, 'home', a, q, 23)
+    E_ = [z for z in cells(parts(A['Homes']), cut)]; ne = [z for z in E_ if z.centroid.y > 4110350]; ee = sorted([z for z in E_ if z.centroid.y <= 4110350], key=lambda z: -z.centroid.y)
+    for i, z in enumerate(ne): fill(z, 'home', -13, ([co, r1, w2, w1], [w22, w2, w1], [r2, r1])[i % 3], 23)
+    for i, z in enumerate(ee): q = ([g1, co, r2, w2, w1], [w22, w2, w1], [r3, r2, r1, w1], [v4, w1])[i % 4]; print('east cell', i, round(z.area), q[0][0]); fill(z, 'home', 8, q, 23)
+    for z in parts(A['Student homes, caf\u00e9s below']): fill(z, 'student', 10, [v6, v4, ('village', TT.put(V(4), 180, 0, 0), 0), ('house', TT.slab(36, 16, 3), 15), ('house', TT.slab(36, 16, 3), -20)], 17)
+    m = 86.6; O_ = [('bent', TT.bent(), 0), ('fingers', TT.fingers(), 0), ('ell', TT.ell(), 90), ('courts', TT.courts(), 0), ('slab', TT.slab(72, 16), 0), ('aitch', TT.aitch(), 0), ('ell', TT.ell(56, 44), 180), ('slab', TT.slab(44, 16), 0)]
+    for i, z in enumerate(sorted(cells(parts(A['Offices, shops below']), cut), key=lambda z: (z.centroid.x > main.interpolate(main.project(z.centroid)).x, z.centroid.y))): fill(z, 'office', m, O_[i % 6:6] + O_[:i % 6] + O_[6:], 17)
+    L_ = [('ribs', TT.ribs(), 0), ('bean', TT.bean(), 0), ('hall', TT.hall(), 0), ('fingers', TT.fingers(82, 54), 0), ('slab', TT.slab(56, 15, 3), 0), ('hall', TT.hall(50, 34), 0)]
+    for i, z in enumerate(sorted(cells(parts(A['Labs']), cut), key=lambda z: z.centroid.y)): fill(z, 'lab', 178 if i % 2 else m, L_[i % 4:4] + L_[:i % 4] + L_[4:], 17)
+    U_ = [('pond house', TT.pondhouse(), 0), ('square', TT.square(), 0), ('five', TT.five(), 0), ('crescent', TT.crescent(50, 14), 0), ('slab', TT.slab(60, 15), 90)]
+    for i, z in enumerate(sorted(cells(parts(A['University']), cut), key=lambda z: z.centroid.y)): fill(z, 'uni', -10, U_[i % 4:4] + U_[:i % 4] + U_[4:] + [('ell', TT.ell(62, 48), 0), ('aitch', TT.aitch(58, 50), 0)], 18)
     pub = []
-    for n, x, y, a, w, d in PUB: g, _ = shape_('home', w, d, 13 if w > 60 else 11); pub.append((translate(rotate(g, a, origin=(0, 0)), x, y), n)); print(n, 'over streets m2 %.0f' % pub[-1][0].intersection(hard).area, 'over buildings %.0f' % sum(pub[-1][0].intersection(o).area for o in done))
-    return out, glass, pub
+    for n, x, y, a, t in (('School', 443385, 4110668, 12.6, TT.aitch(60, 50)), ('School', 443922, 4109516, -8, TT.ell(72, 58, 14))): q = TT.put(t, a, x, y); pub.append((U([g for g, _ in q['b']]), n)); print(n, 'over streets m2 %.0f' % pub[-1][0].intersection(hard).area)
+    return out, pub
 def bridge(walk):                                                                                                                    # the building on columns over the green walk, where he put the pin
     x, y = FIG(3632.6, 1913.5); p = walk.interpolate(walk.project(Point(x, y))); q = walk.interpolate(walk.project(Point(x, y)) + 5); a = math.degrees(math.atan2(q.y - p.y, q.x - p.x)); f = lambda w, d: translate(rotate(box(-d / 2, -w / 2, d / 2, w / 2), a, origin=(0, 0)), p.x, p.y)
     return f(118, 24), f(80, 104)
