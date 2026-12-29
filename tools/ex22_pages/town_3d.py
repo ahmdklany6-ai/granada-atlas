@@ -13,6 +13,16 @@ D['ribbons'] = dict(main=ribs([msl], 40), grass=ribs([msl], 16), cars=ribs([msl.
     cross=ribs(cr, 9), crosswalk=ribs(cr, 17), street=ribs(NT['car'].values(), 6.4), streetwalk=ribs(NT['car'].values(), 13), lanes=ribs(NT['lane'].values(), 8), fieldlanes=ribs(NT['field'].values(), 4), walks=ribs(wk, 5), water=ribs(NT['water'].values(), 3.2), train=ribs([LineString(T1)], 7, near))
 D['ponds'] = pl(U(list(NT['pond'].values()))); D['squares'] = pl(U(NT['squares'])); D['lawns'] = pl(U([g for k, n, q in GR_ for g in q['lawn']])); D['paths'] = pl(U([g for k, n, q in GR_ for g in q['path']])); D['pools'] = [z for k, n, q in GR_ for g in q['water'] for z in pl(g)]
 D['b'] = [dict(k=k, t=n, f=f, p=z, g=i) for i, (k, n, q) in enumerate(GR_) for g, f in q['b'] for z in pl(g, .05)] + [dict(k='school', t='school', f=2, p=z) for g, n in PB for z in pl(g, .05)]; D['glass'] = [dict(t=n, p=z) for k, n, q in GR_ for g in q['glass'] for z in pl(g, .05)]
+# floors: the owner stacked blocks in Rhino, one block = one floor (town_floors.json, 29 Dec 2026). First floor 5 m, the others by use; a building he did not touch keeps its number of floors
+FH = dict(office=4.0, lab=4.2, uni=4.0, home=3.2, student=3.2, school=3.6, columns=4.2); D['colh'] = 5; FL = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'town_floors.json')))
+_pg = lambda a: Polygon(list(zip(a[::2], a[1::2]))); lev = lambda k, n, z0=0: [round(z0 + (5 if z0 == 0 else FH[k]) * (i > 0) + FH[k] * max(0, i - 1), 1) for i in range(n + 1)]
+_low = [(_pg(o['p']), o) for o in FL if o['first'] == 0]; _new = []
+for o in FL:
+    g = _pg(o['p']); z0 = 0 if o['first'] == 0 else max(lev(q['k'], q['n'])[-1] for h, q in _low if h.intersects(g))
+    if o['k'] == 'columns': D['bridgez'] = [5 + FH['columns'] * i for i in range(o['n'] + 1)]
+    else: _new.append(dict(k=o['k'], t='stack', f=o['n'], p=[o['p']], z=lev(o['k'], o['n'], z0)))
+_was = len(D['b']); D['b'] = [b for b in D['b'] if not any(h.intersection(Polygon(list(zip(b['p'][0][::2], b['p'][0][1::2])))).area > .5 * Polygon(list(zip(b['p'][0][::2], b['p'][0][1::2]))).area for h, q in _low if q['k'] != 'columns')]
+print('stacks', len(_new), 'take the place of', _was - len(D['b'])); D['b'] = [{**b, 'z': lev(b['k'], b['f'])} for b in D['b']] + _new
 D['old'] = [z for g in HG for z in pl(g, .3)]; D['bridge'] = pl(BRG)[0]; D['brick'] = pl(BRP); D['columns'] = [[round(p.x - OX, 1), round(p.y - OY, 1)] for p in BRC]
 D['panels'] = []                                                                                                      # rows of solar panels on the flat roofs of every second big building, schematic
 for i, (k, n, q) in enumerate(GR_):

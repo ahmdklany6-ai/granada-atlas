@@ -1706,3 +1706,5 @@ Estimates in it: flat ground; 3.3 m a floor; old buildings that stay 7 m; town b
 **Version 20 (29 Dec 2026):** the columns show only in 3D (owner); on the map the building on columns is a plain white shape with its brick edge, no dots, no legend line.
 
 **3D files (29 Dec 2026):** `town_model_files.py` writes town.json as Rhino (.3dm, 45 layers, every building a closed solid), GLB and DAE (SketchUp). Metres, Z up; 0,0 = 443000, 4109700 in EPSG:25830; the ground is flat (no relief), surfaces lie .06 m over each other.
+
+**Version 21, 3D only (29 Dec 2026):** floors from the owner's Rhino file (not in the repo): one stacked block = one floor (`town_floors.json`). First floor 5 m, the others office 4, lab 4.2, university 4, homes 3.2, school 3.6 m; the columns are 5 m and carry 2 floors. Untouched buildings keep their number of floors. Two offices are joined from the third floor by three floors of homes over the brick lane. Highest: two offices of 16 floors, 65 m. Thin lines mark the floors. The Rhino file now has one solid per floor.

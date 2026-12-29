@@ -22,7 +22,7 @@ const L = { ar: ['البديل 1، ثلاث أبعاد', 'جاري التحمي�
   he: ['חלופה 1, תלת־ממד', 'טוען…', 'התצוגה לא עובדת במכשיר הזה', 'כל הבסיס', 'הבתים בצפון', 'מעונות סטודנטים', 'הרחוב הראשי', 'מעבדות', 'האוניברסיטה', 'הבסיס הישן', 'הבניין על העמודים'],
   en: ['Alternative 1 in 3D', 'Loading…', 'The 3D view does not work on this device', 'Whole base', 'North homes', 'Student homes', 'Main street', 'Labs', 'University', 'Old base', 'Building on columns'] };
 // camera x, height, y north -> target x, y north
-const V = { all: [-900, 1500, -2350, 80, 120], north: [-1150, 330, -40, -640, 640], students: [590, 260, -1330, 850, -960], main: [300, 330, -800, 610, -170], labs: [40, 300, 20, 430, 560], uni: [-60, 260, -900, 310, -540], old: [520, 330, 180, 930, 560], columns: [193, 13, 236, 262, 318] };
+const V = { all: [-900, 1500, -2350, 80, 120], north: [-1150, 330, -40, -640, 640], students: [590, 260, -1330, 850, -960], main: [300, 330, -800, 610, -170], labs: [40, 300, 20, 430, 560], uni: [-60, 260, -900, 310, -540], old: [520, 330, 180, 930, 560], columns: [188, 11, 222, 262, 312] };
 let lang = 'ar'; try { lang = localStorage.getItem('alt3d.lang') || 'ar'; } catch (e) {}
 if (!L[lang]) lang = 'ar'; let cur = 'all', state = 1; const $ = i => document.getElementById(i);
 function ui() { const s = L[lang]; document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; $('t').textContent = s[0]; $('w').textContent = state ? s[state] : '';
@@ -64,8 +64,11 @@ async function start() {
   { // buildings stand on the top layer
   const W = new THREE.Group(); W.position.y = y; S.add(W); const add = (g, m, sh = 1, rc = 1) => { const k = ground(g, m, sh, rc); W.add(k); return k; };
   // plain white blocks: no windows, no tiles, no panels (owner, 29 Dec 2026)
-  const WH = mat('#FFFFFF'), block = (ps) => { add(walls(ps.map(([p, a, b]) => [p, a, b, 1])), WH); add(mergeGeometries(ps.map(([p, a, b]) => flat([p], b))), WH); }; block(D.b.map(b => [b.p, 0, b.f * F])); block(D.old.map(p => [p, 0, 7])); block([[D.bridge, 8, 8 + 2 * F]]); add(flat([D.bridge], 8), mat('#FFFFFF', { side: THREE.DoubleSide })); // the building on columns
-  add(mergeGeometries(D.columns.map(([x, z]) => { const c = new THREE.CylinderGeometry(.75, .75, 8, 12); c.translate(x, 4, -z); return c; })), new THREE.MeshBasicMaterial({ color: '#FFFDF6' }));
+  const WH = mat('#FFFFFF'), block = (ps) => { add(walls(ps.map(([p, a, b]) => [p, a, b, 1])), WH); add(mergeGeometries(ps.map(([p, a, b]) => flat([p], b))), WH); }; block(D.b.map(b => [b.p, b.z[0], b.z.at(-1)])); block(D.old.map(p => [p, 0, 7])); block([[D.bridge, D.bridgez[0], D.bridgez.at(-1)]]); add(flat([D.bridge], D.bridgez[0]), mat('#FFFFFF', { side: THREE.DoubleSide })); // the building on columns
+  { const P = []; for (const [p, z] of [...D.b.map(b => [b.p, b.z]), [D.bridge, D.bridgez]]) for (const r of p) { let q = ring(r); const o = THREE.ShapeUtils.area(q) > 0 ? .06 : -.06; const m = q.map((a, i) => { const u = q[(i + q.length - 1) % q.length], v = q[(i + 1) % q.length], n1 = new THREE.Vector2(a.y - u.y, u.x - a.x).normalize(), n2 = new THREE.Vector2(v.y - a.y, a.x - v.x).normalize(); return a.clone().add(n1.add(n2).multiplyScalar(o)); }); // one thin line per floor
+    for (const h of z.slice(1, -1)) m.forEach((a, i) => { const b = m[(i + 1) % m.length]; P.push(a.x, h, -a.y, b.x, h, -b.y); }); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); W.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#A79F90' }))); }
+  add(mergeGeometries(D.columns.map(([x, z]) => { const c = new THREE.CylinderGeometry(.75, .75, D.colh, 12); c.translate(x, D.colh / 2, -z); return c; })), new THREE.MeshBasicMaterial({ color: '#FFFDF6' }));
   const glass = new THREE.MeshLambertMaterial({ color: '#BBD9E2', transparent: true, opacity: .82 }); D.greenhouses.forEach(g => { add(walls([[g, 0, 4, 1]]), glass); add(flat([g], 4), glass); });
   add(walls(D.town.map(([f, p]) => [p, 0, Math.min(f, 12) * F, 1])), mat('#F4F1EA')); add(mergeGeometries(D.town.map(([f, p]) => flat([p], Math.min(f, 12) * F))), mat('#FBF9F4'));
   // trees
