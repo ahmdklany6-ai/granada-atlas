@@ -71,6 +71,9 @@ def net(A, main, cross, walks, hang, base, river):
     a3 = off(w3, 15); c3 = sorted(a3.coords, key=lambda q: -q[0]); W[3] = LineString([q1.interpolate(q1.project(Point(c3[0]))).coords[0], *c3, near(c3[-1])])
     W[4] = LineString([s1, edge(150, -22), near(edge(-60, 30))])
     pond = {1: rotate(box(-34, -20, 34, 20), 12.6), 2: rotate(box(-38, -20, 38, 20), 12.6)}; pond = {k: translate(g, *W[k].coords[-1]) for k, g in pond.items()}
+    if V10:                                                                                                                          # owner, 29 Dec 2026: channel 3 goes; channel 2 waters the east park and comes back to channel 1 beside the cross street, so no water stands still
+        c1 = cross[1]; x0 = lambda q: q[0]; t = [q for q in max(lines(c1.parallel_offset(17, 'right')), key=lambda z: z.length).coords]; t = LineString(sorted(t)); far = t.intersection(LineString([(443770, 4109700), (443770, 4110100)])); j = t.intersection(W[1]); j = min(getattr(j, 'geoms', [j]), key=lambda q: -q.x) if not j.is_empty else nearest_points(W[1], t)[0]
+        W[2] = LineString(list(soft([st[1], (443712, 4109060), (443755, 4109200), (443706, 4109420), (443706, 4109610), (443765, 4109760), (far.x, far.y)]).coords) + list(substring(t, t.project(j), t.project(far)).coords)[::-1][1:]); W[2] = LineString(list(W[2].coords)[:-1] + [(j.x, j.y)]); W = {1: W[1], 2: W[2], 3: W[4]}; pond = {1: pond[1]}
     sq = [translate(rotate(box(-30, -32, 30, 32), -3.4), *mx(y, 52)) for y in (4109120, 4109770, 4110392)]                           # squares at the three stops
     return dict(car=car, lane=lane, field=fl, water=W, pond=pond, squares=sq)
 def build(A, main, cross, walks, hang, base, NT):
