@@ -58,6 +58,6 @@ for g, f in tw:
     if far.intersects(g) and not base.buffer(-5).intersects(g) and g.area > 25: o.append(F(g, mix('#DCCDBB', fd_(g) * .9, '#FFFFFF')) + (edge(g.boundary, '#BBA997', .9, .3) if fd_(g) < .12 else ''))
 o.append(F(rp, '#C3D590') + F(riv.intersection(base.buffer(300)), '#8DBBD6')); ground(base, 0); h = town(base, use); woods(U([base, rp]), h, 27, 8); o.append(edge(base.boundary, '#6E1A1C', 3)); up()
 head(5, 'The whole plan', INK, [(None, 'Air base, 3.71 km²'), (None, 'About 200 new buildings'), (None, 'Up to 16 floors'), ('#DCCDBB', 'The town around it')])
-nx, ny, k_ = 2700, 4085, 330; n_ = (nx + SCL * RY * k_, ny - SCL * KY * RX * k_); d_ = math.dist((nx, ny), n_); ux, uy = (n_[0] - nx) / d_, (n_[1] - ny) / d_        # north, lying on the ground
+nx, ny, k_ = 270, 4090, 330; n_ = (nx + SCL * RY * k_, ny - SCL * KY * RX * k_); d_ = math.dist((nx, ny), n_); ux, uy = (n_[0] - nx) / d_, (n_[1] - ny) / d_        # north, lying on the ground
 o.append(ink([(nx, ny), n_], INK, 4) + pf([n_, (n_[0] - ux * 34 - uy * 13, n_[1] - uy * 34 + ux * 13), (n_[0] - ux * 34 + uy * 13, n_[1] - uy * 34 - ux * 13)], INK) + T(n_[0] - 26, n_[1] - 10, 'N', 40, INK, 600))
 open(sys.argv[3], 'w').write('<!doctype html><meta charset="utf-8"><style>%s@page{size:594mm 841mm;margin:0}body{margin:0}svg{display:block;width:594mm;height:841mm;font-family:Plex}</style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">%s</svg>' % (ff, W, H, ''.join(o)))
