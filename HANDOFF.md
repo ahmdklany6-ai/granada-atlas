@@ -1711,4 +1711,4 @@ Estimates in it: flat ground; 3.3 m a floor; old buildings that stay 7 m; town b
 
 **Version 22, 3D only (29 Dec 2026):** all 12 greenhouses have the gable roof the owner modelled: walls 4 m, ridge along the length at 9.5 m; new view button.
 
-**Plain land-use style (29 Dec 2026):** `town_plain.py` draws the same plan (version 20, nothing moved) with striped mixed uses, 35 numbered areas and a boxed legend, 640 x 640 mm at 1:5,000. Yellow and orange are ours (#C9A050, #E7CF95, #D98C5F). The thin lines in the fields are only a drawing of the rows.
+**Plain land-use style (29 Dec 2026):** `town_plain.py` draws the same plan (version 20, nothing moved) with striped mixed uses, 35 numbered areas and a boxed legend, 750 x 750 mm at 1:5,000. Since the evening of 29 Dec the streets and green walks are again the arrows of the main map in their colours; `BUILD=0` leaves the new buildings out. Yellow and orange are ours (#C9A050, #E7CF95, #D98C5F). The thin lines in the fields are only a drawing of the rows.

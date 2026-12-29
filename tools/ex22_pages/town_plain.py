@@ -1,11 +1,12 @@
 """Unit 03, alternative 1 in the plain land-use style (striped blocks, numbered areas, boxed legend; owner, 29 Dec 2026). The plan itself is skeleton_town.py, nothing moves here.
-Usage: python3 town_plain.py <geometry pickle of a skeleton_town.py run> <its skeleton_programme.html> <out.html>. One unit = 1 m; the page is 640 x 640 mm, 1:5,000. FONT_DIR as in the other scripts; BUILD=0 leaves the new buildings out."""
+Usage: python3 town_plain.py <geometry pickle of a skeleton_town.py run> <its skeleton_programme.html> <out.html>. One unit = 1 m; the page is 750 x 750 mm, 1:5,000. The streets and the green walks are the drawn arrows of the main map, in its colours (owner). FONT_DIR as in the other scripts; BUILD=0 leaves the new buildings out."""
 import sys, os, re, pickle, math, base64, collections
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely.ops import unary_union as U, linemerge, substring
 from shapely import affinity
 G = pickle.load(open(sys.argv[1], 'rb')); SRC = re.split(r'(?=<g id="l\d\d">)', open(sys.argv[2]).read())[1:]
-X0, Y1, W = 441290, 4110985, 3200; FR = box(X0, Y1 - W, X0 + W, Y1); BUILD = os.environ.get('BUILD', '1') == '1'
+X0, Y1, W = 441015, 4111425, 3750;                     # wide enough for both ends of the main street
+FR = box(X0, Y1 - W, X0 + W, Y1); BUILD = os.environ.get('BUILD', '1') == '1'
 parts = lambda g: [z for z in getattr(g, 'geoms', [g]) if z.geom_type == 'Polygon' and z.area > .5]; lines = lambda g: [z for z in getattr(g, 'geoms', [g]) if z.geom_type == 'LineString' and z.length > .5]
 base, ZN, NT, cr, wk, msl, WT = (G[k] for k in ('base', 'ZN', 'NT', 'cr', 'wk', 'msl', 'WT'))
 P = lambda c, e='': 'M' + 'L'.join('%.1f %.1f' % (p[0] - X0, Y1 - p[1]) for p in c) + e
@@ -40,34 +41,27 @@ rows = [affinity.rotate(LineString([(c.x - 2600, c.y + d), (c.x + 2600, c.y + d)
 add('Greenhouses', F(G['GL'], '#CFE0E8', 'stroke="#7FA6BF" stroke-width="2"'))
 add('Squares', F(NT['squares'] + ([G['BRP']] if BUILD else []), '#F6DCC4'))
 # ---- streets, water, walks
-car, lane, wat = (list(NT[q].values()) for q in ('car', 'lane', 'water')); add('Lanes_no_cars', F([U([l.buffer(4) for l in lane]).intersection(base)], '#fff')); add('Small_streets', F([U([l.buffer(7) for l in car]).intersection(base)], '#fff'))
+car, lane, wat = (list(NT[q].values()) for q in ('car', 'lane', 'water')); old = lambda n, *g: add(n, '<g transform="translate(%.2f %.2f)">%s</g>' % (-QX - X0, Y1 - QY, ''.join(re.sub(r'^<g id="l\d\d">', '<g>', SRC[k_]) for k_ in g)))      # drawn layers of the main map, as they are
+old('Brick_lanes', 26); old('Small_streets', 27)
 add('Water_canals', L(wat, '#fff', 13), L(wat, WAT, 8.5)); add('Water_pool', F(NT['pond'].values(), WAT, 'stroke="#5E8CB4" stroke-width="4"'))
-add('Bikes_and_walking', L(wk, GREEN, 8, 'stroke-linecap="round"'))
 if BUILD:
     drop = {}; B = [b[0] for b in G['NB']] + [g for g, _ in G['PB']]; add('New_buildings', F(B + [G['BRG']], '#FFFFFF', 'stroke="#5A5450" stroke-width="1.6" stroke-linejoin="round"'))
 add('Old_base_buildings', F(G['HG'], YEL, 'stroke="#8F6C22" stroke-width="1.6"'))
 add('Base_boundary', '<path d="%s" fill="none" stroke="#6B6560" stroke-width="4.5" stroke-dasharray="22 13"/>' % P(base.exterior.coords, 'Z'))
-case = lambda ls: L(ls, INK, 23, 'stroke-linecap="square"') + L(ls, '#fff', 18, 'stroke-linecap="square"') + L(ls, '#6E6A66', 14, 'stroke-linecap="square"') + L(ls, '#E9E6E0', 1.8, 'stroke-dasharray="9 7"'); add('Cross_streets', case(cr))
 # ---- rails
 dd = lambda i: [LineString(q) for d in re.findall(r' d="([^"]+)"', SRC[i]) for q in rd(d) if len(q) > 1]; train = dd(45) + dd(46); MSF = msl.intersection(FR); train = [t.difference(msl.buffer(3)) for t in train]
 met = {i: [LineString(q) for d in re.findall(r'<path d="([^"]+)"', SRC[i]) for q in rd(d, mv) if len(q) > 1] for i in (22, 23)}; NAVY = '#1D3A5F'
 add('New_metro_line', L([l for v in met.values() for l in v], '#fff', 17), L([l for v in met.values() for l in v], NAVY, 11)); add('New_train', L(train, '#fff', 17), L(train, INK, 11))
-add('Main_street_with_train', L([msl], RED, 40), L([msl], '#fff', 34), L([msl], RED, 28), L([msl], '#fff', 2.4, 'stroke-dasharray="13 9"'))
-bars = []; TR_ = U([l for t in train for l in lines(t)])
-for l in cr:
-    x = l.intersection(TR_)
-    for p in getattr(x, 'geoms', [x]):
-        if p.geom_type == 'Point' and p.within(FR): d = l.project(p); u, v = l.interpolate(max(0, d - 6)), l.interpolate(min(l.length, d + 6)); t = math.atan2(v.y - u.y, v.x - u.x); bars += [LineString([(p.x - s * math.sin(t) - 20 * math.cos(t), p.y + s * math.cos(t) - 20 * math.sin(t)), (p.x - s * math.sin(t) + 20 * math.cos(t), p.y + s * math.cos(t) + 20 * math.sin(t))]) for s in (-18, -9, 0, 9, 18)]
-add('Crossings', L(bars, '#fff', 8), L(bars, RED, 4.6)); print('crossings', len(bars) // 5)
+old('Green_walks', 40); old('Cross_streets', 39); old('Main_street', 44); old('Train_on_the_main_street', 47)
 cir = lambda p, r, c, w: '<circle cx="%.1f" cy="%.1f" r="%s" fill="#fff" stroke="%s" stroke-width="%s"/>' % (p[0] - X0, Y1 - p[1], r, c, w); ms_ = [w_(*mv(float(a), float(b))) for a, b in re.findall(r'cx="([\d.-]+)" cy="([\d.-]+)"', SRC[23])]
-ts = [w_(a, b) for a, b in s0]; snap = G['snap']; ts = [q for q in ts if min(p.distance(Point(q)) for p in snap) > 5]; add('Stops', *[cir(q, 10, NAVY, 5) for q in ms_], *[cir(q, 11, INK, 5) for q in ts], *[cir((p.x, p.y), 15, RED, 6) for p in snap])
+ts = [w_(a, b) for a, b in s0]; snap = G['snap']; ts = [q for q in ts if min(p.distance(Point(q)) for p in snap) > 5]; add('Stops', *[cir(q, 10, NAVY, 5) for q in ms_], *[cir(q, 11, INK, 5) for q in ts], *[cir((p.x, p.y), 24, '#1B3557', 11) for p in snap])
 # ---- numbers and words
 T = lambda x, y, s, f, w=500, a='middle', c=INK, h=1: '<text x="%.1f" y="%.1f" font-size="%s" font-weight="%d" text-anchor="%s" fill="%s"%s>%s</text>' % (x, y, f, w, a, c, ' stroke="#fff" stroke-width="8" stroke-linejoin="round" paint-order="stroke"' if h else '', s)
 cut = U([msl.buffer(22)] + [l.buffer(9) for l in cr] + [l.buffer(6) for l in wk]); lanes_ = U([l.buffer(6) for l in lane]); A = []      # an area = what lies between the big streets and the green walks
 for n in NAME:
     for z in parts(ZN[n][1].difference(U([cut, lanes_]) if n == 'Homes north' else cut)):
         if z.buffer({'Schools': -8, 'Labs': -27}.get(n, -20)).area > (150 if n != 'Gardens and green walks' else 3000): A.append((n, z))
-A.sort(key=lambda t: (round((Y1 - t[1].centroid.y) / 130), t[1].centroid.x)); wd = []; taken = [box(p.x - 24, p.y - 22, p.x + 215, p.y + 22) for p in snap] + [box(w_(a, b)[0] - 20, w_(a, b)[1] - 20, w_(a, b)[0] + 20, w_(a, b)[1] + 20) for a, b in s0]; BB = U(B + [G['BRG']] + G['HG']) if BUILD else U(G['HG']); avoid = U([msl.buffer(24)] + [l.buffer(12) for l in cr] + [l.buffer(5) for l in wk + wat])
+A.sort(key=lambda t: (round((Y1 - t[1].centroid.y) / 130), t[1].centroid.x)); wd = []; taken = [box(p.x - 30, p.y - 26, p.x + 235, p.y + 22) for p in snap] + [box(w_(a, b)[0] - 20, w_(a, b)[1] - 20, w_(a, b)[0] + 20, w_(a, b)[1] + 20) for a, b in s0]; BB = U(B + [G['BRG']] + G['HG']) if BUILD else U(G['HG']); avoid = U([msl.buffer(36)] + [l.buffer(12) for l in cr] + [l.buffer(5) for l in wk + wat])
 for i, (n, z) in enumerate(A):                                                                                     # each name goes where it covers the fewest buildings and lines
     t = NAME[n]; hw_ = max(len(q) for q in t) * 6.6 + 4; up, dn = 30, 8 + 28 * len(t); best = None; x0, y0, x1, y1 = z.bounds; C = z.centroid
     for a in range(int(x0), int(x1), 9):
@@ -78,15 +72,14 @@ for i, (n, z) in enumerate(A):                                                  
     _, a, b, q = best; taken.append(q); x, y = a - X0, Y1 - b; wd.append(T(x, y, i + 1, 33, 700) + ''.join(T(x, y + 30 + 28 * j, v, 26) for j, v in enumerate(t)))
 print([(i - len(taken) + len(A) + 1, j - len(taken) + len(A) + 1, round(a.intersection(b).area)) for i, a in enumerate(taken) for j, b in enumerate(taken[:i]) if a.intersection(b).area > 1]); print(len(A), 'areas', collections.Counter(n for n, z in A), 'names over each other m2', round(sum(a.intersection(b).area for i, a in enumerate(taken) for b in taken[:i])))
 add('Numbers_and_names', *wd); FC = fl.representative_point()
-add('Words', T(1330, 1560, 'Fields', 36, 600), *[T(p.x - X0 + 34, Y1 - p.y + 9, s, 25, 600, 'start') for p, s in zip(snap, ('North stop', 'Centre stop', 'South stop'))], *[T(x, y, s, 26, 500, 'middle', '#7D7972') for x, y, s in ((880, 215, 'Churriana'), (2940, 90, 'Armilla'), (290, 1670, 'Las Gabias'), (3010, 1780, 'Ogíjares'), (1740, 3080, 'Alhendín'))], T(1250, 2380, 'Río Dílar', 26, 500, 'middle', '#4F789C'), T(2130, 2900, 'River park', 26, 600, 'middle', '#3F7A3E'))
+add('Words', T(1605, 2000, 'Fields', 36, 600), *[T(p.x - X0 + 46, Y1 - p.y + 9, s, 25, 600, 'start') for p, s in zip(snap, ('North stop', 'Centre stop', 'South stop'))], *[T(x, y, s, 26, 500, 'middle', '#7D7972') for x, y, s in ((1155, 655, 'Churriana'), (3215, 530, 'Armilla'), (565, 2110, 'Las Gabias'), (3285, 2220, 'Ogíjares'), (2015, 3520, 'Alhendín'))], T(1525, 2820, 'Río Dílar', 26, 500, 'middle', '#4F789C'), T(2405, 3340, 'River park', 26, 600, 'middle', '#3F7A3E'))
 # ---- legend
 K = [('b', PINK, 'Homes'), ('b', 'url(#hs)', 'Homes, shops below'), ('b', 'url(#ss)', 'Student homes, cafés below'), ('b', 'url(#os)', 'Offices, shops below'), ('b', BLUE, 'Labs'), ('b', YEL, 'University'), ('b', ORA, 'Schools'), ('b', YEL2, 'Old base, public'), ('b', PARK, 'Park, river park'), ('b', FIELD, 'Fields'), ('b', '#CFE0E8', 'Greenhouses'), ('b', '#F6DCC4', 'Square')] + ([('n', '#fff', 'New buildings')] if BUILD else []) + \
-    [('m', '', 'Main street with train'), ('c', '', 'Cross street'), ('t', '', 'New train along the edge'), ('v', '', 'New metro line'), ('s', '', 'Small streets, lanes'), ('g', '', 'Bikes and walking, no cars'), ('w', '', 'Water canal and pool'), ('d', '', 'Base boundary'), ('x', '', 'Street crosses the train')]
+    [('m', '', 'Main street with train'), ('c', '', 'Cross street'), ('g', '', 'Green walk'), ('s', '', 'New street'), ('l', '', 'Brick lane, no cars'), ('f', '', 'Field lane'), ('t', '', 'New train along the edge'), ('v', '', 'New metro line'), ('w', '', 'Water canal and pool'), ('d', '', 'Base boundary')]
 lx, lh = 48, 57; ly = W - 48 - len(K) * lh - 44; s = '<rect x="%d" y="%d" width="640" height="%d" fill="#fff" stroke="%s" stroke-width="2.5"/>' % (lx, ly, len(K) * lh + 44, INK)
 for i, (k_, c, t) in enumerate(K):
-    x, y = lx + 40, ly + 52 + i * lh; ln = lambda c, w, x_='': '<path d="M%d %dh46" stroke="%s" stroke-width="%s" %s/>' % (x, y, c, w, x_)
-    s += {'b': (striped([box(x + X0, Y1 - y - 14, x + 46 + X0, Y1 - y + 14)], c, 5, 6.5) if c in STR else '') + '<rect x="%d" y="%d" width="46" height="28" fill="%s" stroke="%s" stroke-width="2"/>' % (x, y - 14, 'none' if c in STR else c, INK), 'n': '<rect x="%d" y="%d" width="46" height="28" fill="#fff" stroke="#5A5450" stroke-width="2"/>' % (x, y - 14), 'm': ln(RED, 14) + ln('#fff', 2, 'stroke-dasharray="8 6"'), 'c': ln(INK, 18) + ln('#fff', 14) + ln('#6E6A66', 10) + ln('#E9E6E0', 1.6, 'stroke-dasharray="6 5"'), 't': ln(INK, 11), 'v': ln(NAVY, 11),
-          's': '<rect x="%d" y="%d" width="46" height="11" fill="#fff" stroke="#8A8580" stroke-width="1.6"/>' % (x, y - 5), 'g': ln(GREEN, 9), 'w': ln(WAT, 11), 'd': ln('#6B6560', 5, 'stroke-dasharray="16 8"'), 'x': ''.join('<path d="M%d %dv28" stroke="%s" stroke-width="5"/>' % (x + 3 + 10 * j, y - 14, RED) for j in range(5))}[k_] + T(x + 66, y + 11, t, 32, 400, 'start', INK, 0)
+    x, y = lx + 40, ly + 52 + i * lh; ar = lambda c, w, x_='': '<path d="M%d %dh45" stroke="%s" stroke-width="%s" %s/><path d="M%d %dl14 12l-14 12" fill="none" stroke="%s" stroke-width="%s"/>' % (x, y, c, w, x_, x + 32, y - 12, c, w * .9); ln = lambda c, w, x_='': '<path d="M%d %dh46" stroke="%s" stroke-width="%s" %s/>' % (x, y, c, w, x_)
+    s += {'b': (striped([box(x + X0, Y1 - y - 14, x + 46 + X0, Y1 - y + 14)], c, 5, 6.5) if c in STR else '') + '<rect x="%d" y="%d" width="46" height="28" fill="%s" stroke="%s" stroke-width="2"/>' % (x, y - 14, 'none' if c in STR else c, INK), 'n': '<rect x="%d" y="%d" width="46" height="28" fill="#fff" stroke="#5A5450" stroke-width="2"/>' % (x, y - 14), 'm': ar(RED, 12), 'c': ar('#74362D', 6), 'g': ar('#53461C', 4.5, 'stroke-dasharray="11 7"'), 's': ln('#74362D', 9), 'l': ln('#B8674A', 7), 'f': ln('#B9AB7C', 6), 't': ln(INK, 11), 'v': ln(NAVY, 11), 'w': ln(WAT, 11), 'd': ln('#6B6560', 5, 'stroke-dasharray="16 8"')}[k_] + T(x + 66, y + 11, t, 32, 400, 'start', INK, 0)
 add('Legend', s); sx, sy = W - 60, W - 60; add('Scale', '<path d="M%d %dv-14M%d %dv-14M%d %dh-500" stroke="%s" stroke-width="4"/>' % (sx, sy, sx - 500, sy, sx, sy, INK), T(sx - 250, sy - 16, '500 m', 26, 500), T(sx - 540, sy - 62, 'N', 26, 600), '<path d="M%d %dv-52M%d %dl-12 16M%d %dl12 16" fill="none" stroke="%s" stroke-width="4"/>' % (sx - 540, sy, sx - 540, sy - 52, sx - 540, sy - 52, INK))
 ff = ''.join("@font-face{font-family:Plex;font-weight:%d;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open('%s/IBMPlexSans-%s.ttf' % (os.environ['FONT_DIR'], n), 'rb').read()).decode()) for w, n in ((400, 'Regular'), (500, 'Medium'), (600, 'SemiBold')))
-open(sys.argv[3], 'w').write('<!doctype html><meta charset="utf-8"><style>%s@page{size:640mm 640mm;margin:0}body{margin:0}svg{display:block;width:640mm;height:640mm;font-family:Plex}</style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">%s</svg>' % (ff, W, W, ''.join(o)))
+open(sys.argv[3], 'w').write('<!doctype html><meta charset="utf-8"><style>%s@page{size:750mm 750mm;margin:0}body{margin:0}svg{display:block;width:750mm;height:750mm;font-family:Plex}</style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">%s</svg>' % (ff, W, W, ''.join(o)))
