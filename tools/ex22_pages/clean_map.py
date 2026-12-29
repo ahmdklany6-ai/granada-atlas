@@ -5,7 +5,7 @@ Open data of the atlas: OSM land use, parks, rivers, rail; stops of the southern
 BW=<dir> (owner, 29 Dec: "in the black and white style of the presentation, with the textures"): the same subjects over the
 presentation's plan (base_plan.py: LIGHTER=1 ROADS_BLACK=1 RIVER_TONE=white ROADS_K=.4 RES=.635, its base_plan.png and pnoa_*.png in <dir>),
 at 1:7,500, the ground the stored aerial photo covers: fields as lines along the parcel, closer where the photo is darker, orchards
-as rows of dots, the park as trees, the river white between black banks; only the light rail keeps its two colours.
+as rows of dots, the park flat green, the river blue, the light rail in its two colours.
 NOWORDS=1 leaves out all words and the legend.
 usage: BAU=<bau.json> FONT_DIR=<IBM Plex Sans> python3 tools/ex22_pages/clean_map.py <out.html>"""
 import os, sys, json, glob, base64
@@ -19,6 +19,7 @@ if BW: k, X0, Y1 = 5 / 7.5, 440150, 4111890
 X1, Y0 = X0 + W / k, Y1 - H / k      # 1 unit = 0.2 mm = 2 m
 FR = box(X0, Y0, X1, Y1).buffer(40); PAGE = box(X0, Y0, X1, Y1)
 RED, BLUE, WATER, GREEN, OLIVE, INK = '#992B2A', '#4A6B80', '#8FB4C6', '#8E9F52', '#5F6B2E', '#29100C'
+PARKG, AQUA = '#7F9440', '#6FAECB'                       # BW map: the owner asked for a flat green park and a marked river (30 Dec)
 FIELD, TREES, EDGE, BLD = '#F0E3B4', '#DDD9A6', '#FFFFFF', '#E6E3DF'
 load = lambda f: json.load(open(os.path.join(VEC, f)))['features']
 
@@ -121,17 +122,16 @@ if BW:
     svg = [G('Plan', '<image href="data:image/jpeg;base64,%s" width="%d" height="%d" preserveAspectRatio="none"/>' % (base64.b64encode(b_.getvalue()).decode(), W, H)),
            G('Fields', '<path d="%s" stroke="%s" stroke-width=".9" stroke-opacity=".5" fill="none"/>' % (''.join(v for q in fp for v in lines(q)), K), edge(fp)),
            G('Orchards', '<path d="%s" stroke="%s" stroke-width="3.6" stroke-opacity=".62" stroke-linecap="round" fill="none"/>' % (''.join(dots(q, 9) for q in tp), K), edge(tp)),
-           G('River', stroke(rv, K, 24), stroke(rv, '#fff', 17)),
-           G('Park', fill([par], '#fff', 'stroke="%s" stroke-width="3"' % K), '<path d="%s" stroke="%s" stroke-width="6.5" stroke-linecap="round" fill="none"/>' % (dots(par.geoms[0], 14) + dots(par.geoms[1], 14), K)),
-           G('Base_boundary', stroke([base], K, 7)), G('Light_rail', stroke([l1, ext, join], '#fff', 24), stroke([l1], BLUE, 13), stroke([ext, join], RED, 13)), *[q.replace('#4C7F98', K).replace('#46501F', K) for q in svg[7:]]]
+           G('River', stroke(rv, '#fff', 30), stroke(rv, AQUA, 21)),
+           G('Park', stroke([par], '#fff', 6), fill([par], PARKG)),
+           G('Base_boundary', stroke([base], K, 7)), G('Light_rail', stroke([l1, ext, join], '#fff', 24), stroke([l1], BLUE, 13), stroke([ext, join], RED, 13)), *[q.replace('#4C7F98', '#2F7398').replace('#46501F', '#56682A') for q in svg[7:]]]
 # legend, scale and north on a white strip in the corner
-lx, ly = 90, H - 90; rows = [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('w', INK, 'River'), ('p', INK, 'Park'), ('f', INK, 'Fields'), ('t', INK, 'Orchards'), ('o', INK, 'Air base')] if BW else [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('r', WATER, 'River'), ('b', GREEN, 'Park'), ('b', FIELD, 'Fields'), ('b', TREES, 'Orchards'), ('o', INK, 'Air base')]
+lx, ly = 90, H - 90; rows = [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('w', AQUA, 'River'), ('b', PARKG, 'Park'), ('f', INK, 'Fields'), ('t', INK, 'Orchards'), ('o', INK, 'Air base')] if BW else [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('r', WATER, 'River'), ('b', GREEN, 'Park'), ('b', FIELD, 'Fields'), ('b', TREES, 'Orchards'), ('o', INK, 'Air base')]
 top = ly - 62 * len(rows) - 100; leg = '<rect x="-20" y="%d" width="780" height="%d" fill="#fff"/>' % (top - 30, H - top + 90)
 for i, (t, c, n) in enumerate(rows):
     y = top + 40 + 62 * i
     leg += {'l': '<path d="M%d %dh90" stroke="%s" stroke-width="10"/><circle cx="%d" cy="%d" r="13" fill="#fff" stroke="%s" stroke-width="7"/>' % (lx, y, c, lx + 45, y, c), 'r': '<path d="M%d %dh90" stroke="%s" stroke-width="13"/>' % (lx, y, c),
-            'w': '<path d="M%d %dh90m0 17h-90" stroke="%s" stroke-width="3.5"/>' % (lx, y - 8, c),
-            'p': '<rect x="%d" y="%d" width="88" height="36" fill="#fff" stroke="%s" stroke-width="3"/><path d="%s" stroke="%s" stroke-width="6.5" stroke-linecap="round"/>' % (lx + 1, y - 18, c, ''.join('M%d %dh0' % (lx + 9 + 12 * i_, y - 10 + 10 * j_) for i_ in range(7) for j_ in range(3)), c),
+            'w': '<path d="M%d %dh90" stroke="%s" stroke-width="21"/>' % (lx, y, c),
             'f': '<path d="%s" stroke="%s" stroke-width="1.4"/><rect x="%d" y="%d" width="88" height="36" fill="none" stroke="%s" stroke-width="1.6"/>' % (''.join('M%d %dh88' % (lx + 1, y - 12 + 6 * j_) for j_ in range(5)), c, lx + 1, y - 18, c),
             't': '<path d="%s" stroke="%s" stroke-width="4" stroke-linecap="round"/><rect x="%d" y="%d" width="88" height="36" fill="none" stroke="%s" stroke-width="1.6"/>' % (''.join('M%d %dh0' % (lx + 8 + 9 * i_, y - 10 + 10 * j_) for i_ in range(9) for j_ in range(3)), c, lx + 1, y - 18, c),
             'b': '<rect x="%d" y="%d" width="90" height="38" fill="%s"/>' % (lx, y - 19, c), 'o': '<rect x="%d" y="%d" width="86" height="34" fill="none" stroke="%s" stroke-width="5"/>' % (lx + 2, y - 17, c)}[t] + T(lx + 120, y + 11, n, 32, INK, 400)
