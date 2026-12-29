@@ -4,13 +4,16 @@ _d = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _d)
 _h = open(os.path.join(_d, 'skeleton_greenhouses.py')).read(); assert _h.rstrip().endswith('exec(_g)'); exec(_h.rstrip()[:-len('exec(_g)')])
 assert _g.count('exec(_m)') == 1
 _g = _g.replace('exec(_m)', r'''
+if os.environ.get('SOUTH'):                                                                                               # draft (owner, 29 Dec 2026): the main street goes down to the bridge that is there today at the south tip; the green walk takes the old line to the river
+    _q("ms = LineString([g_((msx_(258), 258)), g_((1164, 812)), g_((988, 1062))]); br = g_((1096, 909.5))", """_sb = [(443490, 4108935), (443560, 4108760), (443618, 4108600), (443680, 4108415), (443745, 4108225), (443787, 4108100)]; ms = LineString([g_((msx_(258), 258)), g_((1164, 812))] + _sb + [(443712, 4108014), (443565, 4107805)]); br = _sb[-1]; tail = [q for q in tail if px_(q)[1] > 1050]""")
+    _q("((1166, 818), (1200, 836), (1207, 880), (1201, 930), (1205, 972))", "((1160, 818), (1128, 863), (1100, 902))")
 _q("KEY = [", """import town_layout as TL
 _p = U([ZN['Labs'][1].intersection(TL.NSCH), ZN['Homes'][1].intersection(TL.ESCH)]); ZN['Labs'] = (ZN['Labs'][0], ZN['Labs'][1].difference(_p)); ZN['Homes'] = (ZN['Homes'][0], ZN['Homes'][1].difference(_p)); ZN['Schools'] = ('#D9A9A0', _p)
 KEY = [""")
 _q("('University', 'University', '#C9A050', None)]", "('University', 'University', '#C9A050', None), ('Schools', 'Schools', '#D98C5F', None)]")
 _q("('Labs', 1135, 508, 48, -12.8)", "('Labs', 1136.3, 527.9, 44, 3), ('School', 1149, 444, 34, -12.8), ('School', 1279, 717, 34, 0)")
 _q("('Homes', 862, 484, 54, -12.8)", "('Homes', 845.4, 533.2, 48, -12.1)")
-_q("('Student homes', 1252, 905", "('Student homes', 1222, 907")
+_q("('Student homes', 1252, 905", "('Student homes', 1230, 868" if os.environ.get('SOUTH') else "('Student homes', 1222, 907")
 _q("('Offices', 1208, 745, 50, 78)", "('Offices', 1211.7, 742.0, 46, 82)"); _q("('University', 1121, 771, 44, 77)", "('University', 1118.2, 761.0, 42, 78)")
 _q("('Homes', 1275, 700, 48, -81)", "('Homes', 1261.8, 664.7, 44, 0)")
 _q("add(W_, 'Names', *[TX(*a)", "add(W_, 'Names', *[TX(*a).replace('<text ', '<text paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"10\" stroke-linejoin=\"round\" ')")
