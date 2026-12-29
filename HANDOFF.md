@@ -1704,3 +1704,5 @@ Estimates in it: flat ground; 3.3 m a floor; old buildings that stay 7 m; town b
 **Version 19 (29 Dec 2026):** the building on columns has the L shape the owner drew on version 18 (`BR18`): 16,472 m2, over the green walk and the brick lane, with 80 columns on a grid of about 14 m (schematic), brick ground under it, two floors lifted 8 m in 3D (schematic). The columns show on the map, in the legend and in 3D (its own view button).
 
 **Version 20 (29 Dec 2026):** the columns show only in 3D (owner); on the map the building on columns is a plain white shape with its brick edge, no dots, no legend line.
+
+**3D files (29 Dec 2026):** `town_model_files.py` writes town.json as Rhino (.3dm, 45 layers, every building a closed solid), GLB and DAE (SketchUp). Metres, Z up; 0,0 = 443000, 4109700 in EPSG:25830; the ground is flat (no relief), surfaces lie .06 m over each other.
