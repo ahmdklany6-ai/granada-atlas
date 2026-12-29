@@ -50,7 +50,7 @@ _num = lambda n, t: (lambda p: '<circle cx="%.0f" cy="%.0f" r="30" fill="#fff" s
 add(A, 'Water direction', L5([LineString([(c.x - 9 * ux - 7 * uy * s, c.y - 9 * uy + 7 * ux * s) for s in (1,)] + [(c.x + 5 * ux, c.y + 5 * uy)] + [(c.x - 9 * ux + 7 * uy, c.y - 9 * uy - 7 * ux)]) for l in NT['water'].values() for t in np.arange(70, l.length - 30, 130) for c, e in [(l.interpolate(t), l.interpolate(t + 6))] for ux, uy in [((e.x - c.x) / 6, (e.y - c.y) / 6)]], '#1B3557', 4))
 add(A, 'Water numbers', *[_num(n, t) for n, t in (((1, .20), (2, .30), (3, .60)) if TL.V10 else ((1, .20), (2, .30), (3, .62), (4, .60)))])
 add(A, 'Main street'""")
-_q("(ln(DRK, 7), 'Base boundary')", "(ln(DRK, 7), 'Base boundary'), (ln('#74362D', 11), 'New street'), (ln('#B8674A', 9), 'Brick lane, no cars'), (ln('#A09A5C', 8), 'Field lane'), (ln(RVR, 12), 'Water channel, 1 to 3'), ('<rect y="-36" width="100" height="42" fill="#fff" stroke="#4F7F98" stroke-width="4"/>' + ''.join('<circle cx="%d" cy="%d" r="4.5" fill="#24384A"/>' % (x, y) for x in (16, 39, 61, 84) for y in (-24, -7)), 'Building on columns, square below')")
+_q("(ln(DRK, 7), 'Base boundary')", "(ln(DRK, 7), 'Base boundary'), (ln('#74362D', 11), 'New street'), (ln('#B8674A', 9), 'Brick lane, no cars'), (ln('#A09A5C', 8), 'Field lane'), (ln(RVR, 12), 'Water channel, 1 to 3'), ('<rect y=\"-36\" width=\"100\" height=\"42\" fill=\"#fff\" stroke=\"#4F7F98\" stroke-width=\"4\"/>' + ''.join('<circle cx=\"%d\" cy=\"%d\" r=\"4.5\" fill=\"#24384A\"/>' % (x, y) for x in (16, 39, 61, 84) for y in (-24, -7)), 'Building on columns')")
 _q("(ah('#74362D', 8), 'Cross street')", "(ah('#74362D', 8), 'Cross street')")
 exec(_m)''')
 exec(_g)
