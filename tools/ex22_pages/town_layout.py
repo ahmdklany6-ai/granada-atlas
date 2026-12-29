@@ -20,6 +20,8 @@ DRAWN8 = [                                                                      
     ('office', [(3822, 2447), (3884, 2471), (3835, 2535), (3814, 2520)]), ('office', [(3915, 2476), (3978, 2463), (3996, 2516), (3987, 2539), (3919, 2498)]), ('office', [(3839, 2098), (3904, 2101), (3904, 2179), (3890, 2191)]), ('office', [(3904, 2587), (3923, 2566), (3955, 2556), (3986, 2584), (3984, 2628), (3925, 2637)]),
     ('lab', [(3690, 1568), (3698, 1553), (3710, 1549), (3742, 1549), (3780, 1557), (3785, 1567), (3785, 1594), (3780, 1608), (3747, 1615), (3723, 1615), (3700, 1609), (3691, 1589)]), ('lab', [(3642, 1634), (3704, 1636), (3725, 1643), (3736, 1660), (3723, 1695), (3640, 1688)]), ('lab', [(3784, 1652), (3804, 1665), (3810, 1689), (3806, 1729), (3759, 1738), (3746, 1682)]),
     ('office', [(3751, 1320), (3782, 1311), (3839, 1317), (3836, 1369), (3772, 1378)]), ('lab', [(3559, 1340), (3599, 1350), (3592, 1383), (3559, 1380)]), ('office', [(3865, 1646), (3913, 1654), (3903, 1710), (3862, 1707)])]
+V10 = os.environ.get('SOUTH', '1') == '1'                                                                                               # 0 = version 8
+DRAWN10 = [('uni', [(443300, 4109117), (443362, 4109148), (443400, 4109056), (443333, 4109021)]), ('office', [(443621, 4109097), (443640, 4109130), (443698, 4109130), (443708, 4109057), (443650, 4109049)])]   # two more shapes he drew, on version 9 (metres)
 CORNER8 = (3764, 1929), (3764, 1945), (3799, 1946)                                                                                    # and one corner to make square
 WORDS = [(443866, 4109655, 150, 0), (443338, 4110230, 120, 3), (443655, 4109330, 200, -82), (443262, 4109250, 230, -78)]                                               # room for the names
 def dem(root):
@@ -44,7 +46,7 @@ def net(A, main, cross, walks, hang, base, river):
         a, b = mx(y, -330), mx(y, 210); lane['b%d' % k] = LineString([(max(443176, a[0]), y + 18), (b[0], y - 12)])
     for k, (x, y) in enumerate(((441964, 4110465), (442215, 4110524), (442471, 4110600))):
         t = np.dot(np.array([x, y]) - P0, u); lane['n%d' % k] = LineString([(x, y), edge(t, -7)])
-    lane['e0'] = LineString([(443770, 4109185), (443993, 4109102)]); lane['e1'] = LineString([(443740, 4109372), (444035, 4109352)])
+    lane['e0'] = LineString([(443775, 4109185), (443986, 4109169)] if V10 else [(443770, 4109185), (443993, 4109102)]); lane['e1'] = LineString([(443740, 4109372), (444035, 4109352)])
     fl = {}; F = A['Fields'].buffer(3)                                                                                              # field lanes, each with a ditch
     for k, s in enumerate((230, 520, 800, 1290)):
         a, b = np.array(edge(s, -7)), np.array(edge(s, -7)) - n * 2600; fl['f%d' % k] = LineString([a, b])
@@ -151,7 +153,7 @@ def build(A, main, cross, walks, hang, base, NT):
     for k_, l in list(NT['lane'].items()):
         if l.intersection(uz).length > 30: NT['lane'][k_] = (lambda d: max(getattr(d, 'geoms', [d]), key=lambda q: q.length))(l.difference(uz.buffer(2))); print('lane', k_, 'cut from %.0f to %.0f m' % (l.length, NT['lane'][k_].length))
     free = U([main.buffer(20, cap_style=2)] + [c.buffer(9) for c in cross] + [l.buffer(8, cap_style=2) for l in NT['car'].values()] + [l.buffer(5, cap_style=2) for l in NT['lane'].values()] + [w.buffer(5) for w in walks] + [w.buffer(4) for w in NT['water'].values()] + [q.buffer(2) for q in NT['squares']])
-    mine = [(k_, Polygon([FIG(*c) for c in p_]).buffer(0)) for k_, p_ in DRAWN8]; whole = lambda q: U([g.buffer(.02, join_style=2) for g, _ in q['b']]); c3 = Polygon([FIG(*c) for c in CORNER8]); keep = []
+    mine = [(k_, Polygon([FIG(*c) for c in p_]).buffer(0)) for k_, p_ in DRAWN8]; new = [(k_, Polygon(p_)) for k_, p_ in DRAWN10] if V10 else []; mine = [m for m in mine if not any(m[1].intersection(n).area > .2 * m[1].area for _, n in new)] + new; whole = lambda q: U([g.buffer(.02, join_style=2) for g, _ in q['b']]); c3 = Polygon([FIG(*c) for c in CORNER8]); keep = []
     for k_, nm, q in out:
         g = whole(q)
         if k_ in ('office', 'lab', 'uni') and any(g.intersection(m).area > .2 * g.area for _, m in mine): print('replaced', k_, nm, round(g.area)); continue
