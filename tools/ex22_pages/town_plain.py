@@ -38,7 +38,7 @@ fs = NT['car']['field street']; uy = min(parts(ZN['University'][1]), key=lambda 
 fl = ZN['Fields'][1]; f0 = NT['field']['f1']; a = math.degrees(math.atan2(f0.coords[-1][1] - f0.coords[0][1], f0.coords[-1][0] - f0.coords[0][0])); c = base.centroid; hold = U([l.buffer(16) for l in list(NT['field'].values()) + cr + wk])
 rows = [affinity.rotate(LineString([(c.x - 2600, c.y + d), (c.x + 2600, c.y + d)]), a, origin=c).intersection(fl).difference(hold) for d in range(-2400, 2400, 58)]; add('Field_rows', L(rows, '#D3CDA2', 1.8)); add('Field_lanes', L(NT['field'].values(), '#B9AB7C', 5))
 add('Greenhouses', F(G['GL'], '#CFE0E8', 'stroke="#7FA6BF" stroke-width="2"'))
-add('Squares', F(NT['squares'] + [G['BRP']], '#F6DCC4'))
+add('Squares', F(NT['squares'] + ([G['BRP']] if BUILD else []), '#F6DCC4'))
 # ---- streets, water, walks
 car, lane, wat = (list(NT[q].values()) for q in ('car', 'lane', 'water')); add('Lanes_no_cars', F([U([l.buffer(4) for l in lane]).intersection(base)], '#fff')); add('Small_streets', F([U([l.buffer(7) for l in car]).intersection(base)], '#fff'))
 add('Water_canals', L(wat, '#fff', 13), L(wat, WAT, 8.5)); add('Water_pool', F(NT['pond'].values(), WAT, 'stroke="#5E8CB4" stroke-width="4"'))
