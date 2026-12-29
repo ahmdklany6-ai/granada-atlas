@@ -42,13 +42,6 @@ for q in D['old']:
     if crop.contains(P(q).centroid): put(P(q), 0, 9, mix(OLD, .2, '#FFFFFF'), OLD, '#6B4E17', 1, 2.4)
 put(A([D['bridge']]), D['bridgez'][0], D['bridgez'][-1], '#FFFFFF', '#F3E9DD', '#9A8576', .9)
 for q in D['greenhouses']: put(P(q), 0, 9, '#DDEFF5', '#A9CFDE', '#5C93AB', .9, 1.8)
-# short arrows from work buildings to the nearest green
-for b in D['b']:
-    g = P(b['p'])
-    if b['k'] not in ('office', 'lab', 'uni') or b['z'][0] > 1 or not crop.contains(g.centroid): continue
-    from shapely.ops import nearest_points
-    p, q = nearest_points(g, gz)
-    if 22 < p.distance(q) < 71 and LineString([p, q]).distance(msl) > 45: k = (p.distance(q) + 26) / p.distance(q); o.append(arrow(LineString([p, (p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k)]), 8, '#2F5A26', 2.8, False))
 o += [s for _, s in sorted(st, key=lambda t: -t[0])]
 o += [ic('train', *p, 120) for p in D['stops']]
 gt = lambda x, y, a, s, z, c, w=700, h='#fff': GT(x, y, a, s, z, c, w, 'middle', 2).replace('<text', '<text style="paint-order:stroke;stroke:%s;stroke-width:%spx;stroke-linejoin:round"' % (h, 9))
@@ -67,7 +60,7 @@ p1 = G_(120, a1) + tower(-60, 120, 84, 15, TALL, w1) + tower(34, 120, 74, 9, TAL
 w2, a2 = shade(SHOP, .8), shade(SHOP, .45); d2 = '#A9561F'
 p2 = B_(-240, -240, 480, 180, a2) + ''.join(B_(-205 + i * 84, y, 50, 40, w2) for i in range(5) for y in (-190, -122)) + B_(-240, -60, 480, 16, d2) + ''.join(B_(-215 + i * 146, -38, 118, 158, '#fff') for i in range(3)) + ''.join('<path d="M%d -44h42l-5 34h-42z" fill="%s"/>' % (-240 + i * 42, d2 if i % 2 else '#fff') for i in range(12)) + G_(120, a2) + pp(FP.person(-130, 152, 1.45, bag=INK), d2) + pp(FP.person(-20, 152, 1.45, pose='stand', dress=True, hs='bun'), d2) + pp(FP.person(34, 152, 1.45, True, 'stand', cup=True), d2) + pp(FP.person(140, 152, 1.45, True), d2)
 d3 = '#8A6418'; w3, a3 = shade(HOME, .75), HOME
-p3 = G_(110, shade(HOME, .35)) + roof(-205, 110, 236, 190, d3, w3) + ''.join(roof(x, y, 62, 62, '#C8932B', w3) for x, y in ((62, 110), (146, 110))) + ''.join(pp(FP.tree(x, 116, 1.3), '#A98435') for x in (48, 136, 214)) + pp(FP.person(-70, 196, 1.0), d3) + pp(FP.person(92, 168, 1.15, pose='walk', flip=True), d3) + pp(FP.child(130, 168, 1.15, flip=True), d3)
+p3 = G_(110, shade(HOME, .35)) + roof(-205, 110, 236, 190, d3, w3) + ''.join(roof(x, y, 62, 62, '#C8932B', w3) for x, y in ((62, 110), (146, 110))) + ''.join(pp(FP.tree(x, 116, 1.3), '#A98435') for x in (48, 136, 214)) + pp(FP.person(-70, 206, .95), d3) + pp(FP.person(92, 168, 1.15, pose='walk', flip=True), d3) + pp(FP.child(130, 168, 1.15, flip=True), d3)
 w4, a4 = shade(ROW, .75), shade(ROW, .45); d4 = '#8E3F2E'
 p4 = G_(90, a4) + pp(FP.tram(-330, 92, 1.0, length=250), d4) + ''.join(B_(-222 + i * 42, 34, 31, 18, w4) for i in range(3)) + ''.join(roof(x, 90, 58, 118 + (i % 2) * 10, ROW, w4) for i, x in enumerate((-66, -8, 50))) + ''.join(roof(x, 90, 46, 60, d4, w4) for x in (140,)) + ''.join('<path d="M-240 %dh480" stroke="%s" stroke-width="7"/>' % (y, shade(ROW, .2)) for y in (122, 146, 170, 194)) + pp(FP.tree(212, 94, 1.3), d4)
 d5 = '#3F6A2C'; a5 = shade(GRN, .35)
