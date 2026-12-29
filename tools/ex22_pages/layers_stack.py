@@ -38,7 +38,7 @@ def bands(g, w, gap):                                                         # 
     t = affinity.rotate(g, -45, origin=(0, 0)); x0, y0, x1, y1 = t.bounds; m = w + gap
     return affinity.rotate(U([box(x0 - 1, k * m, x1 + 1, k * m + w) for k in range(math.floor(y0 / m) - 1, math.ceil(y1 / m) + 1)]).intersection(t), 45, origin=(0, 0))
 def head(i, s, rows, dy=-215):
-    """the name of a layer at the left, and what it holds. A row is (sign, words): sign None = plain words, a colour = a small square, (kind, colour, ...) = stripes, a line, a dashed or dotted line, a star or a ring"""
+    """the name of a layer at the left, and what it holds. A row is (sign, words): sign None = plain words, a colour = a small square, (kind, colour, ...) = stripes, a line, a dashed or dotted line, a star, a ring or three bars"""
     y = LV[i] + dy; o.append(T(150, y, s, 70, INK, 600, 'start')); y += 64; sign = any(q for q, t in rows)
     for q, t in rows:
         k, c = (q[0], q[1]) if isinstance(q, tuple) else ('sq', q)
@@ -49,6 +49,7 @@ def head(i, s, rows, dy=-215):
         if q and k in ('line', 'dash', 'dot'): o.append('<path d="M150 %.1fh30" stroke="%s" stroke-width="%s" %s/>' % (y - 12, c, 6 if k == 'line' else 4.5, {'line': '', 'dash': dash(8, 5), 'dot': dash(.1, 7.4) + ' stroke-linecap="round"'}[k]))
         if q and k == 'star': o.append(star(165, y - 12, 13, c, 4))
         if q and k == 'ring': o.append('<circle cx="165" cy="%.1f" r="9" fill="#fff" stroke="%s" stroke-width="4"/>' % (y - 12, c))
+        if q and k == 'bars': o.append(''.join('<path d="M%d %.1fv24" stroke="%s" stroke-width="4.5"/>' % (156 + 9 * j, y - 24, c) for j in range(3)))
         o.append(T(196 if sign else 152, y, t, 37, '#4A3A33', 400, 'start')); y += 50
 # ---- the uses, in the colours of the land-use map: words, roof, wall, line, stripes on the roof (colour, width, gap in metres)
 PINK, BRICK, BLUEM, YELM, ORAM, YEL2, PARKC, FIELDC, WATC, NAVY_ = '#F1D3CC', '#B65E58', '#A9C0D8', '#C9A050', '#D98C5F', '#E7CF95', '#B9C07D', '#EDEDD6', '#8DB2D2', '#1B3557'
