@@ -1,0 +1,170 @@
+{
+ "view": [
+  -1453,
+  2340,
+  -3866,
+  95,
+  -230
+ ],
+ "items": [
+  {
+   "id": "north",
+   "title": "Dense rows by the train, open homes by the fields",
+   "text": "Two rows stand between the train and the other homes.",
+   "view": [
+    -1150,
+    190,
+    400,
+    -860,
+    730
+   ],
+   "at": [
+    -560,
+    16,
+    790
+   ],
+   "key": [
+    [
+     "#B8473A",
+     "Rows"
+    ],
+    [
+     "#F2D27C",
+     "Separate homes"
+    ]
+   ]
+  },
+  {
+   "id": "height",
+   "title": "High by the stops, low by the homes",
+   "text": "81% of the floor area is within 300 m of a stop. Near today’s homes: 2 to 4 floors.",
+   "view": [
+    130,
+    700,
+    -1050,
+    520,
+    40
+   ],
+   "at": [
+    571,
+    66,
+    273
+   ],
+   "key": [
+    [
+     "#F2D27C",
+     "2 to 3 floors"
+    ],
+    [
+     "#E08A45",
+     "4 to 5"
+    ],
+    [
+     "#B8473A",
+     "6 to 9"
+    ],
+    [
+     "#7E1F1F",
+     "16"
+    ]
+   ]
+  },
+  {
+   "id": "old",
+   "title": "The old base stays and opens to the public",
+   "text": "31 buildings stay in place. New building stops around them.",
+   "view": [
+    500,
+    420,
+    60,
+    920,
+    610
+   ],
+   "at": [
+    960,
+    8,
+    640
+   ],
+   "key": [
+    [
+     "#C99F4C",
+     "Old buildings"
+    ]
+   ]
+  },
+  {
+   "id": "green",
+   "title": "Green close to every work building",
+   "text": "Less than 70 m from every office, lab and university building to a garden or a field.",
+   "view": [
+    -200,
+    640,
+    -900,
+    400,
+    60
+   ],
+   "at": [
+    -62,
+    1,
+    -284
+   ],
+   "key": [
+    [
+     "#93A650",
+     "Gardens and green walks"
+    ]
+   ]
+  },
+  {
+   "id": "ground",
+   "title": "A high ground floor, open to the street",
+   "text": "The first floor is 5 m high. Shops below, offices above.",
+   "view": [
+    474,
+    8,
+    -395,
+    528,
+    -215,
+    9
+   ],
+   "at": [
+    500,
+    3,
+    -380
+   ],
+   "key": [
+    [
+     "#E08A45",
+     "Shop floor, 5 m"
+    ]
+   ]
+  },
+  {
+   "id": "size",
+   "title": "Large buildings for work, small ones for homes",
+   "text": "A typical office is 106 m long, a typical home 26 m.",
+   "view": [
+    330,
+    900,
+    -900,
+    680,
+    -400
+   ],
+   "at": [
+    850,
+    12,
+    -560
+   ],
+   "key": [
+    [
+     "#E08A45",
+     "Work and study"
+    ],
+    [
+     "#F2D27C",
+     "Homes"
+    ]
+   ]
+  }
+ ]
+}
