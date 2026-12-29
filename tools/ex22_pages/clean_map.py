@@ -137,7 +137,7 @@ for i, (t, c, n) in enumerate(rows):
             'b': '<rect x="%d" y="%d" width="90" height="38" fill="%s"/>' % (lx, y - 19, c), 'o': '<rect x="%d" y="%d" width="86" height="34" fill="none" stroke="%s" stroke-width="5"/>' % (lx + 2, y - 17, c)}[t] + T(lx + 120, y + 11, n, 32, INK, 400)
 sy = ly - 10; leg += '<path d="M%d %dv14h%dv-14M%d %dv14" fill="none" stroke="%s" stroke-width="4"/>' % (lx, sy, 1000 * k, lx + 500 * k, sy, INK) + T(lx, sy + 52, '0', 28, INK, 400) + T(lx + 500 * k, sy + 52, '500 m', 28, INK, 400, 'middle') + T(lx + 1000 * k, sy + 52, '1 km', 28, INK, 400, 'middle')
 leg += '<path d="M%d %dv-70m-16 24l16-26l16 26" fill="none" stroke="%s" stroke-width="5"/>' % (lx + 1000 * k + 60 + 50, sy + 14, INK) + T(lx + 1000 * k + 110, sy + 52, 'N', 28, INK, 600, 'middle')
-if BW: leg = leg.replace('width="780"', 'width="900"', 1)
+if BW: leg = leg.replace('width="780"', 'width="960"', 1)
 svg.append(G('Legend', leg))
 if os.environ.get('NOWORDS'):                       # the same map without a single word or legend
     import re; svg = [re.sub(r'<text.*?</text>', '', q) for q in svg[:-1] if not q.startswith('<g id="Names"')]
