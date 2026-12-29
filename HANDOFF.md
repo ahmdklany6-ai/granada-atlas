@@ -1690,3 +1690,5 @@ Estimates in it: flat ground; 3.3 m a floor; old buildings that stay 7 m; town b
 **Version 12 (29 Dec 2026):** the pond house and the small block at the south-west corner of the university are one closed building, in the outline the owner drew on version 11 (third entry of `DRAWN10`).
 
 **Version 13 (29 Dec 2026):** the west side of that university building is one soft curve along the street, as the owner drew on version 12.
+
+**Version 14 (29 Dec 2026):** the north cross street (Churriana to Armilla) has its square corner again, as in version 10; the street through the fields and the bends of the other streets stay soft.
