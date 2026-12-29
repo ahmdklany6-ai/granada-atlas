@@ -1702,3 +1702,5 @@ Estimates in it: flat ground; 3.3 m a floor; old buildings that stay 7 m; town b
 **Version 18 (29 Dec 2026):** 8 buildings and the north school again as the owner drew them on version 17 (`DRAWN17`, `SCH17`); the curved building of the university is gone (crossed out by the owner), so the university has 4. On the ground: offices 21 (166,031 m2), labs 11 (82,240), university 4 (38,246).
 
 **Version 19 (29 Dec 2026):** the building on columns has the L shape the owner drew on version 18 (`BR18`): 16,472 m2, over the green walk and the brick lane, with 80 columns on a grid of about 14 m (schematic), brick ground under it, two floors lifted 8 m in 3D (schematic). The columns show on the map, in the legend and in 3D (its own view button).
+
+**Version 20 (29 Dec 2026):** the columns show only in 3D (owner); on the map the building on columns is a plain white shape with its brick edge, no dots, no legend line.
