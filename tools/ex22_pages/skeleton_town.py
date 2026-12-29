@@ -3,6 +3,10 @@ import os, sys
 _d = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _d)
 _h = open(os.path.join(_d, 'skeleton_greenhouses.py')).read(); assert _h.rstrip().endswith('exec(_g)'); exec(_h.rstrip()[:-len('exec(_g)')])
 assert _g.count('exec(_m)') == 1
+if os.environ.get('SOUTH', '1') == '1':                                                                                            # the greenhouses stand by the labs and the university, in the two strips the owner drew (29 Dec 2026): (bottom, top, how many), between the field lanes
+    _i, _j = _g.index('GH = _tn('), _g.index("print('greenhouses'"); _g = _g[:_i] + """_gs = ((4109500, 4109648, 6), (4109294, 4109402, 4), (4109205, 4109268, 2)); GH = U([box(443086, a, 443156, b) for a, b, n in _gs]); GL = [box(443092, y - 6.5, 443150, y + 6.5) for a, b, n in _gs for k in range(n) for y in [a + (b - a) * (k + .5) / n]]; assert ZN['Fields'][1].buffer(.5).contains(GH)
+""" + _g[_j:]
+    assert _g.count('F5(GH, GHB)') == 1; _g = _g.replace('F5(GH, GHB)', '*[F5(z, GHB) for z in parts(GH)]')
 _g = _g.replace('exec(_m)', r'''
 if os.environ.get('SOUTH', '1') == '1':                                                                                               # draft (owner, 29 Dec 2026): the main street goes down to the bridge that is there today at the south tip; the green walk takes the old line to the river
     _q("ms = LineString([g_((msx_(258), 258)), g_((1164, 812)), g_((988, 1062))]); br = g_((1096, 909.5))", """ms = LineString([g_((msx_(258), 258)), g_((1164, 812))] + _sb + [(443712, 4108014), (443565, 4107805)]); br = _sb[-1]; tail = [q for q in tail if px_(q)[1] > 1050]""")
