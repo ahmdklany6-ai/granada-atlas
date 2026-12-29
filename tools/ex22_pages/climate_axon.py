@@ -36,7 +36,7 @@ def wind(az, off, k0, k1, w_, c):
     f = math.radians(az); ux, uy = math.sin(f), math.cos(f); p = lambda k: (C[0] + R * k * ux + off * -uy, C[1] + R * k * uy + off * ux); l = LineString([p(k0), p(k1)]); return arrow(l, w_, c, 2.3, False, 'opacity=".88"')
 AIR, AIR2 = '#2F8F8B', '#8A93B8'
 o += [wind(290, y, 1.0, b, 78, AIR) for y, b in ((310, .62), (590, .50))] + [wind(157, y, 1.0, b, 50, AIR2) for y, b in ((-330, .70), (-650, .74))]
-o += [HT(680, 2345, 'Summer afternoon wind', 54, AIR, 600, 'start'), HT(680, 2404, '%d%% from west and north-west' % WD, 43, AIR, 600, 'start'), HT(2580, 2690, 'Summer night wind', 50, '#5E6896', 600, 'end'), HT(2580, 2746, '%d%% from south-east and south' % WN, 41, '#5E6896', 600, 'end')]
+o += [HT(585, 2318, 'Summer afternoon wind', 54, AIR, 600, 'start'), HT(585, 2377, '%d%% from west and north-west' % WD, 43, AIR, 600, 'start'), HT(2580, 2690, 'Summer night wind', 50, '#5E6896', 600, 'end'), HT(2580, 2746, '%d%% from south-east and south' % WN, 41, '#5E6896', 600, 'end')]
 # ---- stops, names
 o += [ic('train', *p) for p in D['stops']] + [ic('drop', -375, 675, 100), GT(452, -1035, -69, 'Main street', 62, RED, 700)] + LATE
 o = ['<rect width="%d" height="%d" fill="%s"/><g transform="translate(352 150) scale(.835)">' % (W, H, BG)] + o[1:] + ['</g>']
