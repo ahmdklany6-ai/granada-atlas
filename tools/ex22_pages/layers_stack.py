@@ -44,7 +44,7 @@ def head(i, s, rows, dy=-215):
         k, c = (q[0], q[1]) if isinstance(q, tuple) else ('sq', q)
         if q and k in ('sq', 'stripe'):
             o.append('<rect x="152" y="%.1f" width="26" height="26" fill="%s"/>' % (y - 25, c))
-            if k == 'stripe': o.append(''.join('<path d="M%sZ" fill="%s"/>' % ('L'.join('%.1f %.1f' % (152 + a, y - 25 + b) for a, b in p.exterior.coords), q[2]) for p in polys(bands(box(0, 0, 26, 26), 4.6, 6.2))))
+            if k == 'stripe': o.append(''.join('<path d="M%sZ" fill="%s"/>' % ('L'.join('%.1f %.1f' % (152 + a, y + 1 - b) for a, b in p.exterior.coords), q[2]) for p in polys(bands(box(0, 0, 26, 26), 4.6, 6.2))))
             o.append('<rect x="152" y="%.1f" width="26" height="26" fill="none" stroke="%s" stroke-width="1.6"/>' % (y - 25, q[-1] if k == 'stripe' else mix(c, .45, '#000000')))
         if q and k in ('line', 'dash', 'dot'): o.append('<path d="M150 %.1fh30" stroke="%s" stroke-width="%s" %s/>' % (y - 12, c, 6 if k == 'line' else 4.5, {'line': '', 'dash': dash(8, 5), 'dot': dash(.1, 7.4) + ' stroke-linecap="round"'}[k]))
         if q and k == 'star': o.append(star(165, y - 12, 13, c, 4))

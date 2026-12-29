@@ -13,8 +13,8 @@ The short names of the alternatives and of what leads each one are a proposal, n
 With the word "our" after the file name: three pages for the team's own alternative (30 Dec 2026, the plan of their Rhino model and land-use map):
 its principles as a tree (only what that map and model show), its line on the agendas, and the same beside the four earlier alternatives.
 Its values are those printed by layers_stack_model.py: the model's blocks do not include their streets, so every piece of ground of the base
-is counted with the nearest use (the zone shapes of the four others run on under their streets); work = offices and public services,
-homes = homes + shops below homes; the stops are the three of its main street. The highest values stay those of the four, so their levels do not move.
+is counted with the nearest use, the main street with the blocks along it (the zone shapes of the four others run on under their streets); work = offices and public services,
+homes = homes + shops below homes; only the three stops of the main street count (the light rail has none on the map). The highest values stay those of the four, so their levels do not move.
 Usage: FONT_DIR=.. futures_chart.py OUT_HTML [our]      then print the HTML with a 1920 x 1080 px page"""
 import sys, os, base64, html
 from PIL import ImageFont
@@ -34,8 +34,8 @@ TREE = ('Urban skeleton', [('1.1', 'Main street with train'), ('1.2', 'Three cro
         [('Built space', [('2.1', 'The old base stays, public'), ('2.2', 'High at the stops, low by the towns'), ('2.3', 'Shops and cafés on the ground floor'), ('2.4', 'Big work buildings, small homes')]),
          ('Open space', [('3.1', 'A square at every stop'), ('3.2', 'Brick lanes without cars'), ('3.3', 'Fields and greenhouses'), ('3.4', 'Park and river park')])])
 TREE_OUR = ('Urban skeleton', [('1.1', 'Main street with rail'), ('1.2', 'Two cross streets'), ('1.3', 'Light rail along the edge')],
-            [('Built space', [('2.1', 'The old base stays, public'), ('2.2', 'Homes go on from Churriana'), ('2.3', 'Shops below the homes at the light rail'), ('2.4', 'Offices along the main street'), ('2.5', 'A farming school with test fields')]),
-             ('Open space', [('3.1', 'A square at the north stop'), ('3.2', 'A park among the homes'), ('3.3', 'Bikes and walking, no cars'), ('3.4', 'Fields with water canals and a pool'), ('3.5', 'River park')])])
+            [('Built space', [('2.1', 'The old base stays, with new uses'), ('2.2', 'Homes from Churriana to the long cross street'), ('2.3', 'Shops below the homes at the light rail'), ('2.4', 'Offices along the main street'), ('2.5', 'A farming school with test fields')]),
+             ('Open space', [('3.1', 'A square with theatre and market'), ('3.2', 'A park among the homes'), ('3.3', 'Green walks without cars'), ('3.4', 'Fields with water canals and a pool'), ('3.5', 'River park')])])
 def block(cx, y, title, items):                                               # a name with its numbered lines, set from one left edge and centred on cx
     w = max([wd(title, 46, 600)] + [74 + wd(t, 32) for n, t in items]); x = cx - w / 2; s = T(x, y, title, 46, RED, 600)
     return s + ''.join(T(x, y + 62 + 50 * i, n, 32, RED, 600) + T(x + 74, y + 62 + 50 * i, t, 32) for i, (n, t) in enumerate(items))
@@ -46,12 +46,12 @@ def tree(sub='Alternative 1: Fields and labs', tr=TREE):
     return o + [block(x, y3 + 66, t, it) for x, (t, it) in zip((xa, xb), tr[2])]
 # ---- 2  the alternatives on the scale of agendas
 AG = [('Fields', 'km²', ('ground for fields',)), ('Park', 'km²', ('gardens and', 'green walks')), ('Work', 'km²', ('ground for offices', 'and labs')), ('Homes', 'km²', ('ground for homes', 'and student homes')),
-      ('Homes near a stop', '%', ('homes within 400 m', 'of a train stop'))]
+      ('Homes near a stop', '%', ('homes within 400 m of a', 'stop on the main street'))]
 ALT = [('Alternative 1', 'Fields and labs', 'Farm research', 'Test fields with labs along the main street, homes on the town edges.', '#6B7A33', (1.5423, .6260, .6247, .5922, 14.53)),
        ('Alternative 2', 'The streets go on', 'Streets of the towns', 'Nine streets and walks of today go on into the base; the areas are what they cut out.', '#D9772B', (1.4359, .6167, .7287, .5989, 13.14)),
        ('Alternative 3', 'Centres at the stops', 'The train', 'Offices and shops only round the three stops; the homes go on from the towns towards them.', '#1B3557', (1.3859, .4736, .5046, 1.0166, 48.54)),
        ('Alternative 4', 'The compact town', 'Fields of the Vega', 'Everything new stays in the east; the west and the south stay fields.', '#5F92B5', (1.8338, .4969, .5285, .5216, 49.13))]
-OUR = ('Our alternative', 'Town and fields', 'The edge of the town', 'Homes go on from Churriana to one long cross street; south of it the fields stay.', '#29100C', (1.7476, .2889, .4178, .7602, 8.52))
+OUR = ('Our alternative', 'Town and fields', 'The town edge', 'Homes go on from Churriana and end at one long cross street; beyond the homes, the fields stay.', '#29100C', (1.7588, .2440, .4432, .7615, 8.68))
 if WHICH == 'our': ALT.append(OUR)
 LEVELS = (.90, .75, .60, .45); SC = ('++', '+', '+−', '−', '−−'); AX = [440 + 262.5 * i for i in range(len(AG))]; LY = [452 + 88 * k for k in range(5)]
 top = [max(a[5][i] for a in ALT) for i in range(len(AG))]; LEV = [[sum(a[5][i] / top[i] < t for t in LEVELS) for i in range(len(AG))] for a in ALT]
@@ -70,15 +70,15 @@ def chart(show, bold, rest, sub, values=False, caps={}):                      # 
     o = frame(bold, rest, sub); bw = [wd(n, 27, 600) + 44 for n, u, d in AG]
     o.append(T(AX[0] - bw[0] / 2, 270, 'Agendas', 28) + T(318, 270, 'What leads', 28, RED, 400, 'end'))
     for i, (n, u, d) in enumerate(AG):
-        x = AX[i]; o.append('<rect x="%.1f" y="%d" width="40" height="%d" fill="%s"/>' % (x - 20, LY[0] - 24, LY[-1] - LY[0] + 48, PALE))
+        x = AX[i]; o.append('<rect x="%.1f" y="%d" width="40" height="%d" fill="%s"/>' % (x - 20, LY[0] - 46, LY[-1] - LY[0] + 70, PALE))
         o.append('<rect x="%.1f" y="292" width="%.1f" height="54" fill="#fff" stroke="%s" stroke-width="3"/>' % (x - bw[i] / 2, bw[i], RED) + T(x, 329, n, 27, RED, 600, 'middle'))
-        o.append('<path d="M%.1f 346V412" stroke="%s" stroke-width="3"/><path d="M%.1f 426l-9 -16h18z" fill="%s"/>' % (x, RED, x, RED) + '<path d="M%.1f %dV%d" stroke="%s" stroke-width="3"/>' % (x, LY[0], LY[-1], RED))
-        o += ['<circle cx="%.1f" cy="%d" r="15" fill="#fff" stroke="%s" stroke-width="3"/>' % (x, y, RED) + T(x - 30, y + 8, s, 22, RED, 600, 'end') for y, s in zip(LY, SC)]
+        o.append('<path d="M%.1f 346V384" stroke="%s" stroke-width="3"/><path d="M%.1f 400l-9 -16h18z" fill="%s"/>' % (x, RED, x, RED) + '<path d="M%.1f %dV%d" stroke="%s" stroke-width="3"/>' % (x, LY[0], LY[-1], RED))
+        o += ['<circle cx="%.1f" cy="%d" r="15" fill="#fff" stroke="%s" stroke-width="3"/>' % (x, y, RED) + '<rect x="%.1f" y="%d" width="34" height="27" fill="%s"/>' % (x - 17, y - 43, PALE) + T(x, y - 23, s, 22, RED, 600, 'middle') for y, s in zip(LY, SC)]
         o += [T(x, 884 + 24 * j, t, 19, GREY, 400, 'middle') for j, t in enumerate(caps.get(i, d))]
     off = {}
     for i in range(len(AG)):
         for k in range(5):
-            g = [a for a in show if LEV[a][i] == k]
+            g = sorted([a for a in show if LEV[a][i] == k], key=lambda a: -ALT[a][5][i])      # the higher value sits higher
             for j, a in enumerate(g): off[a, i] = (j - (len(g) - 1) / 2) * 15
     Y = lambda a, i: LY[LEV[a][i]] + off[a, i]; n = len(AG) - 1
     if show:
@@ -96,7 +96,7 @@ def chart(show, bold, rest, sub, values=False, caps={}):                      # 
 ALL = 'Four alternatives for the air base of Armilla'; SUB = 'What leads each one, and how far it takes each agenda'
 pages = [tree(), chart([], ALL, '', SUB)] + [chart([a], ALT[a][0] + ':', ALT[a][1], ALT[a][3], True) for a in range(len(ALT))] + [chart(list(range(len(ALT))), ALL, '', SUB)]
 if WHICH == 'our':                                                            # this plan has no labs and no student homes: its own words under the scales, wider words where all five stand
-    pages = [tree('Our alternative: ' + OUR[1], TREE_OUR), chart([4], 'Our alternative:', OUR[1], OUR[3], True, {2: ('ground for offices', 'and public services'), 3: ('ground for homes,', 'also above shops')}),
-             chart(list(range(5)), 'Our alternative beside the four earlier ones', '', SUB, caps={2: ('ground for offices', 'and other work'), 3: ('ground for homes',)})]
+    pages = [tree('Our alternative: ' + OUR[1], TREE_OUR), chart([4], 'Our alternative:', OUR[1], OUR[3], True, {1: ('gardens and green walks,', 'without the river park'), 2: ('ground for offices', 'and public services'), 3: ('ground for homes,', 'also above shops')}),
+             chart(list(range(5)), 'Our alternative beside the four earlier ones', '', SUB, caps={3: ('ground for homes,', 'also above shops')})]
 open(sys.argv[1], 'w').write('<!doctype html><meta charset="utf-8"><style>%s@page{size:%dpx %dpx;margin:0}body{margin:0}svg{display:block;width:%dpx;height:%dpx;font-family:Plex;page-break-after:always}svg:last-child{page-break-after:auto}</style>%s'
                              % (ff, W, H, W, H, ''.join('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">%s</svg>' % (W, H, ''.join(p)) for p in pages)))
