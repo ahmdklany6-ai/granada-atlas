@@ -10,8 +10,10 @@ if os.environ.get('SOUTH', '1') == '1':                                         
 _gs = parts(ZN['Gardens and green walks'][1]); _sq = [z for z in _gs if z.centroid.distance(Point(443627, 4108747)) < 40]; assert len(_sq) == 1; print('park m2 %.0f instead of %.0f' % (_pk.area, _sq[0].area))
 ZN['Gardens and green walks'] = (ZN['Gardens and green walks'][0], U([z for z in _gs if z is not _sq[0]] + [_pk])); ZN['Fields'] = (ZN['Fields'][0], U([ZN['Fields'][1], _sq[0].difference(_ml.buffer(.1))]).buffer(.05).buffer(-.05).difference(_pk))
 KEY = [""")
-    _q("msl = ms\n", """wk.append(LineString(list(smooth([(443662, 4109017), (443659, 4108910), (443659, 4108819), (443674, 4108780), (443710, 4108721), (443750, 4108678), (443804, 4108633)], 3).coords)))
-msl = ms
+    _q("msl = ms\n", """_yw = lambda x: 490 + (rdA(1316) - 490) * (x - 1065) / 251.; cr[0] = LN(*TL.curve((1042, 384), (1062, 490.6), (1132, _yw(1132))), (1316, rdA(1316)))   # no broken streets (owner, 29 Dec 2026): each cross street is one soft sloping line
+cr[1] = LN(*TL.curve((770, 456), (788, 632), (1000, 656.7), (1174, 611.8)), (1336, 570))
+wk.append(LineString(list(smooth([(443662, 4109017), (443659, 4108910), (443659, 4108819), (443674, 4108780), (443710, 4108721), (443750, 4108678), (443804, 4108633)], 3).coords)))
+msl = LineString(TL.fillet(list(ms.coords), {1: 150, len(ms.coords) - 3: 75}))
 """)
     _q("((1166, 818), (1200, 836), (1207, 880), (1201, 930), (1205, 972))", "((1160, 818), (1128, 863), (1100, 902))")
 _q("KEY = [", """import town_layout as TL

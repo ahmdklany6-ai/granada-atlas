@@ -8,6 +8,14 @@ from shapely.ops import unary_union as U, substring, nearest_points
 from shapely.affinity import rotate, translate, scale
 import town_types as TT
 parts = lambda g: [z for z in getattr(g, 'geoms', [g]) if z.geom_type == 'Polygon' and z.area > 1]
+def curve(*c, n=24):                                                                                                                 # Bezier through its first and last point
+    m = len(c) - 1; return [tuple(sum(math.comb(m, i) * (1 - t) ** (m - i) * t ** i * c[i][k] for i in range(m + 1)) for k in (0, 1)) for t in [j / n for j in range(n + 1)]]
+def fillet(p, d):                                                                                                                    # corner i of a line made round, d metres back on each side
+    o = []
+    for i, c in enumerate(p):
+        if i not in d: o.append(c); continue
+        f = lambda q: (lambda L: (c[0] + (q[0] - c[0]) * min(1, d[i] / L), c[1] + (q[1] - c[1]) * min(1, d[i] / L)))(math.dist(c, q)); o += curve(f(p[i - 1]), c, f(p[i + 1]), n=10)
+    return o
 def soft(p):                                                                                                                         # corners rounded, ends kept
     for _ in range(3): p = [p[0]] + [tuple((1 - t) * a[k] + t * b[k] for k in (0, 1)) for a, b in zip(p, p[1:]) for t in (.25, .75)] + [p[-1]]
     return LineString(p)
@@ -37,7 +45,7 @@ def net(A, main, cross, walks, hang, base, river):
     car['homes street'] = LineString([(441669, 4110402), edge(200, -7), LineString([edge(20, -7), edge(1800, -7)]).intersection(LineString(cross[0].coords[:])).coords[0]])      # along the fields: the homes look at them
     car['office street'] = LineString([(mx(4109036, 138)), mx(4110560, 104), (443664, 4110690)])
     car['armilla street'] = LineString([(443570, 4110706), (443790, 4110682), (444011, 4110640), (444030, 4110612)])
-    car['field street'] = LineString([(443330, 4108860), (443176, 4108985), (443176, 4110420)])
+    car['field street'] = LineString(fillet([(443330, 4108860), (443176, 4108985), (443176, 4110420)], {1: 90} if V10 else {}))
     car['east street'] = soft([(443726, 4109021), (443785, 4109200), (443742, 4109420), (443738, 4109610), (443800, 4109760), (443812, 4109953)])
     car['student street'] = LineString([(443952, 4109021), (443908, 4108700), (443862, 4108420), (443800, 4108150)])
     car['dead end 8'] = LineString([(443934, 4108890), (443968, 4108885)]); car['dead end 10'] = LineString([(443914, 4108745), (443942, 4108747)])
