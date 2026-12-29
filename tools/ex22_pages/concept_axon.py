@@ -60,11 +60,12 @@ for l in wk:
         q = l.offset_curve(s_); [try_tree(*q.interpolate(d).coords[0]) for d in range(20, int(q.length) - 30, 27)]
 gz = U([park, rp]); [try_tree(t[0], t[1], 1.0, 23) for t in D['trees'] if gz.contains(Point(t[0], t[1]))]
 q = [msl.offset_curve(s_) for s_ in (-38, 38)]; [try_tree(*l.interpolate(d).coords[0], .85) for l in q for d in range(190, int(l.length) - 190, 40)]
+WALL = globals().get('WALL') or (lambda a, b, p: None)                      # climate_axon.py colours walls by the way they face
 def solid_(g, z0, z1, top, side, line, lw=2.2, floors=()):
     for p in polys(g):
         q = list(p.exterior.coords); q = q if p.exterior.is_ccw else q[::-1]; s = '<path d="%s" fill="%s"/>' % (pth([q], z0), side)
         w = sorted(((a, b) for a, b in zip(q, q[1:]) if (b[1] - a[1]) * -.39 + (a[0] - b[0]) * -.92 > 0), key=lambda e: -dep((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2))
-        for a, b in w: lit = abs(b[0] - a[0]) > abs(b[1] - a[1]); s += '<path d="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fZ" fill="%s" stroke="%s" stroke-width="%s" stroke-linejoin="round"/>' % (*S(*a, z0), *S(*b, z0), *S(*b, z1), *S(*a, z1), side if lit else mix(side, .18, '#000000'), line, lw * .6) + ''.join('<path d="M%.1f %.1fL%.1f %.1f" stroke="%s" stroke-width=".9"/>' % (*S(*a, z), *S(*b, z), line) for z in floors)
+        for a, b in w: lit = abs(b[0] - a[0]) > abs(b[1] - a[1]); s += '<path d="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fZ" fill="%s" stroke="%s" stroke-width="%s" stroke-linejoin="round"/>' % (*S(*a, z0), *S(*b, z0), *S(*b, z1), *S(*a, z1), WALL(a, b, p) or (side if lit else mix(side, .18, '#000000')), line, lw * .6) + ''.join('<path d="M%.1f %.1fL%.1f %.1f" stroke="%s" stroke-width=".9"/>' % (*S(*a, z), *S(*b, z), line) for z in floors)
         c = p.centroid; st.append((min(dep(*a) for a in q) + .35 * (max(dep(*a) for a in q) - min(dep(*a) for a in q)) - z0 / 100, s + '<path d="%s" fill="%s" stroke="%s" stroke-width="%s" stroke-linejoin="round"/>' % (pth([q, *[i.coords for i in p.interiors]], z1), top, line, lw)))
 KEY = {'uni': ('#C9554A', '#A63A33', '#6E1A1C')}
 for b in D['b']:
@@ -73,9 +74,7 @@ for q in D['old']: solid_(P(q), 0, 9, '#C9554A', '#A63A33', '#6E1A1C', 2.4)
 solid_(A([D['bridge']]), D['bridgez'][0], D['bridgez'][-1], '#C9554A', '#A63A33', '#6E1A1C', 2.6)
 for q in D['greenhouses']: solid_(P(q), 0, 9, '#CDE6F0', '#9CC7DA', '#4C86A1', 2)
 o += [s for _, s in sorted(st, key=lambda t: -t[0])]
-# ---- words on the ground
-o += [GT(-690, 400, 12.5, 'Fields', 165, '#7C7F2E'), GT(452, -1035, -69, 'Main street', 62, RED, 700), GT(-870, -430, -40, 'River park', 105, GRD), GT(-560, 82, -6, 'Cross street', 50, '#A84E3A', 600), GT(-110, 205, -36, 'Green walk', 44, GRD, 600), GT(-190, -400, 14, 'Green walk', 44, GRD, 600)]
-# ---- tags with a pointer, icons on stems, people
+# ---- helpers: words, tags, icons, people
 T = lambda x, y, s, size, c=INK, w=600, an='middle': '<text x="%.1f" y="%.1f" font-size="%s" font-weight="%s" fill="%s" text-anchor="%s">%s</text>' % (x, y, size, w, c, an, s)
 def tag(x, y, s, to, z=0):
     n = len(s) * 25 + 44; X, Y = S(*to, z); e = -34 if Y < y else 34; a = min(max(X, x - n / 2 + 30), x + n / 2 - 30); return '<path d="M%.1f %.1fL%.1f %.1fL%.1f %.1fZ" fill="%s"/><circle cx="%.1f" cy="%.1f" r="8" fill="%s"/>' % (a - 9, y + e * .8, a + 9, y + e * .8, X, Y, NAVY, X, Y, NAVY) + '<rect x="%.1f" y="%.1f" width="%.1f" height="68" fill="%s"/>' % (x - n / 2, y - 34, n, NAVY) + T(x, y + 14, s, 39, '#FFFFFF')
@@ -83,12 +82,17 @@ IC = {'train': '<rect x="-7" y="-9" width="14" height="14" rx="3" fill="%s"/><pa
  'bike': '<circle cx="-5.500" cy="3" r="4" fill="none" stroke="%s" stroke-width="1.600"/><circle cx="5.500" cy="3" r="4" fill="none" stroke="%s" stroke-width="1.600"/><path d="M-5.500 3l3.500-7h5l2.500 7M-2 -4l3 7l2-7M2 -7h3" fill="none" stroke="%s" stroke-width="1.500"/>', 'lab': '<path d="M-3 -9h6M-2 -9v6l-6 10q0 2 2 2h12q2 0 2-2l-6-10v-6" fill="none" stroke="%s" stroke-width="1.800" stroke-linejoin="round"/><path d="M-5 4h10l2 4h-14z" fill="%s"/>',
  'wheat': '<path d="M0 10v-16" stroke="%s" stroke-width="1.700"/><path d="M0 -10q3 3 0 6q-3-3 0-6M1 -2q0-4 5-4q0 4-5 4M-1 -2q0-4-5-4q0 4 5 4M1 4q0-4 5-4q0 4-5 4M-1 4q0-4-5-4q0 4 5 4" fill="%s"/>', 'drop': '<path d="M0 -10q7 9 7 13a7 7 0 0 1-14 0q0-4 7-13z" fill="%s"/>', 'cap': '<path d="M-10 -3l10-5l10 5l-10 5z" fill="%s"/><path d="M-5.500 1v5q5.500 4 11 0v-5M9 -2v7" fill="none" stroke="%s" stroke-width="1.700"/>', 'cup': '<path d="M-7 -5h11v7q0 6-5.500 6t-5.500-6z" fill="%s"/><path d="M4 -3q5 0 3 4q-1 2-3 1" fill="none" stroke="%s" stroke-width="1.600"/>', 'home': '<path d="M-9 0l9-8l9 8h-2.500v8h-13v-8z" fill="%s"/>'}
 def ic(k, x, y, z=95): X, Y = S(x, y); return '<path d="M%.1f %.1fV%.1f" stroke="%s" stroke-width="3.5"/><circle cx="%.1f" cy="%.1f" r="6" fill="%s"/><g transform="translate(%.1f %.1f)"><circle r="33" fill="#fff" stroke="%s" stroke-width="3"/><g transform="scale(1.75)">%s</g></g>' % (X, Y, Y - z, NAVY, X, Y, NAVY, X, Y - z - 30, NAVY, IC[k].replace('%s', NAVY))
-o += [ic('train', *p) for p in D['stops']] + [ic('bike', -60, 262, 90), ic('wheat', -1180, 430), ic('drop', -375, 675, 150), ic('lab', 270, 940, 120), ic('home', -1230, 700, 80), ic('home', 890, -480, 80), ic('cap', 230, -560, 90), ic('cup', 585, -90, 110), ic('walk', -240, -300, 80)]
-o += [tag(800, 1010, 'NORTH HOMES', (-900, 740), 12), tag(3130, 760, 'OLD BASE, PUBLIC', (930, 640), 9), tag(3730, 1560, 'STUDENT HOMES', (850, -930), 13), tag(1760, 800, 'BUILDING ON COLUMNS', (290, 330), 14), tag(2560, 2480, 'UNIVERSITY', (300, -470), 16), tag(2040, 2240, 'GREENHOUSES', (120, -478), 9)]
 def dark(s, c): return re.sub(r'#[0-9A-Fa-f]{6}\b', c, s)                                # one colour per figure
 pr = lambda x, y, s=2.4, c=NAVY, f=FP.person, **k: dark(f(x, y, s, **k), c); ln = lambda d, w=6, c=NAVY: '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round"/>' % (d, c, w); tr = lambda x, y, s, c=SOFT, k='round': dark(FP.tree(x, y, s, k), c)
 def bend(x, y, s=2.4, f=False, c=NAVY): return dark(FP._g(x, y, s, f, FP.limb([(-4, -46), (-7, -24), (-9, -3)], 10, 7, INK) + FP.limb([(-1, -46), (5, -24), (3, -3)], 10, 7, INK) + FP._shoe(-7, 0) + FP._shoe(5, 0) + FP._poly([(-9, -52), (0, -43), (30, -54), (25, -67)], INK) + FP.limb([(26, -58), (30, -38), (36, -20)], 6, 5, INK) + FP._circle(36, -61, 7.5, INK) + FP._poly([(25, -66), (46, -72), (47, -69), (28, -61)], INK)), c)
 plant = lambda x, y, s=1.0, c=NAVY: '<path d="M%.1f %.1fq%.1f %.1f %.1f %.1fq%.1f %.1f %.1f %.1fm0 0q%.1f %.1f %.1f %.1fq%.1f %.1f %.1f %.1f" fill="%s"/>' % (x, y, -30 * s, -4 * s, -26 * s, -40 * s, 24 * s, 6 * s, 26 * s, 40 * s, 30 * s, -4 * s, 26 * s, -46 * s, -24 * s, 8 * s, -26 * s, 46 * s, c)
+ff = ''.join("@font-face{font-family:Plex;font-weight:%s;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open('%s/IBMPlexSans-%s.ttf' % (os.environ['FONT_DIR'], n), 'rb').read()).decode()) for w, n in (('600 700', 'SemiBold'),))
+# ==== the drawing of the idea (climate_axon.py takes everything above this line)
+# ---- words on the ground
+o += [GT(-690, 400, 12.5, 'Fields', 165, '#7C7F2E'), GT(452, -1035, -69, 'Main street', 62, RED, 700), GT(-870, -430, -40, 'River park', 105, GRD), GT(-560, 82, -6, 'Cross street', 50, '#A84E3A', 600), GT(-110, 205, -36, 'Green walk', 44, GRD, 600), GT(-190, -400, 14, 'Green walk', 44, GRD, 600)]
+# ---- tags with a pointer, icons on stems, people
+o += [ic('train', *p) for p in D['stops']] + [ic('bike', -60, 262, 90), ic('wheat', -1180, 430), ic('drop', -375, 675, 150), ic('lab', 270, 940, 120), ic('home', -1230, 700, 80), ic('home', 890, -480, 80), ic('cap', 230, -560, 90), ic('cup', 585, -90, 110), ic('walk', -240, -300, 80)]
+o += [tag(800, 1010, 'NORTH HOMES', (-900, 740), 12), tag(3130, 760, 'OLD BASE, PUBLIC', (930, 640), 9), tag(3730, 1560, 'STUDENT HOMES', (850, -930), 13), tag(1760, 800, 'BUILDING ON COLUMNS', (290, 330), 14), tag(2560, 2480, 'UNIVERSITY', (300, -470), 16), tag(2040, 2240, 'GREENHOUSES', (120, -478), 9)]
 # families at the north homes
 o += [tr(470, 930, 3.6), tr(1190, 930, 3.0, k='tall'), dark(FP.stroller(620, 935, 2.4, col=INK), NAVY), pr(800, 940, dress=True, hs='long', pose='walk'), pr(880, 940, f=FP.child), pr(1010, 935, 2.4, SOFT, pose='stand', hs='short'), dark(FP.dog(1090, 945, 2.2), NAVY)]
 # market at the old base: stalls, lights, people
@@ -105,5 +109,4 @@ o += [bend(900, 2600), bend(1130, 2640, 2.4, True), pr(1330, 2600, pose='push', 
 o += [tr(3930, 2830, 4.2), tr(3260, 2820, 3.4, k='tall'), tr(3110, 2820, 2.8), dark(FP.cyclist(3420, 2835, 2.4), NAVY), pr(3620, 2835, pose='walk', hs='cap'), dark(FP.dog(3710, 2842, 2.1), NAVY), pr(3860, 2835, pose='run', hs='long', flip=True)] + [ln('M%d %dq14 -20 26 0q14 -20 26 0' % p, 5) for p in ((3700, 2420), (3790, 2370), (3840, 2440))]
 # graduates
 o += [pr(2300, 2830, pose='stand', cup=True), pr(2400, 2830, dress=True, hs='long', pose='stand', phone=True), pr(2520, 2830, pose='walk', flip=True, hs='bun', bag=INK), tr(2650, 2830, 3.0), tr(2190, 2830, 2.4)] + ['<path d="M%d %dl38 -16l38 16l-38 16z" fill="%s"/>' % (x, y, NAVY) for x, y in ((2264, 2576), (2364, 2576))]
-ff = ''.join("@font-face{font-family:Plex;font-weight:%s;src:url(data:font/ttf;base64,%s)}" % (w, base64.b64encode(open('%s/IBMPlexSans-%s.ttf' % (os.environ['FONT_DIR'], n), 'rb').read()).decode()) for w, n in (('600 700', 'SemiBold'),))
 open(sys.argv[3], 'w').write('<!doctype html><meta charset="utf-8"><style>%s@page{size:841mm 594mm;margin:0}body{margin:0}svg{display:block;width:841mm;height:594mm;font-family:Plex}</style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">%s</svg>' % (ff, W, H, ''.join(o)))
