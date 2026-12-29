@@ -9,7 +9,7 @@ from shapely.geometry import MultiPoint, LinearRing
 from shapely.prepared import prep
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
-W, H = 2970, 4205; st.clear(); o = []; defs = []; PHD, TRD = sys.argv[4], sys.argv[5]; CX = CY = 0; CROP = None; tsh = []
+W, H = 2970, 4205; st.clear(); o = []; defs = []; PHD, TRD = (sys.argv + [None, None])[4:6]; CX = CY = 0; CROP = None; tsh = []
 ff += "@font-face{font-family:Plex;font-weight:400;src:url(data:font/ttf;base64,%s)}" % base64.b64encode(open(os.environ['FONT_DIR'] + '/IBMPlexSans-Regular.ttf', 'rb').read()).decode()
 SQC, GREY, LINE, DARK = '#A9C0CB', '#6F625B', '#7A6C63', '#2A1C18'; WH, CUT = ('#FFFFFF', '#E9E2D8'), ('#F6F1EA', '#E9E2D8')
 RD1, RD2, YL, BL, TC = ('#F2CFC8', '#DEA59B', '#8E3A33'), ('#C9554A', '#A63A33', '#6E1A1C'), ('#F8E4AC', '#EBC566', '#8A6418'), ('#8FA9B8', '#5F7F92', '#2F4654'), ('#EFC1AF', '#D3907B', '#8E4A38')
@@ -96,7 +96,7 @@ def mosaic(area, ang, w=46, l=62, names=('wheat', 'olive', 'green', 'stubble', '
     return s
 # ---- trees: pictures grown by cutout_trees.py, standing up
 TR = {}; TALL_ = {'plane': 14, 'poplar': 22, 'olive': 6, 'cypress': 14, 'fruit': 5}
-for f in sorted(os.listdir(TRD)):
+for f in sorted(os.listdir(TRD)) if TRD else []:                                # layers_stack.py reuses this file without photos and trees
     if f.endswith('.png') and '_top' not in f and f[:-5] in TALL_ and int(f[-5]) < 3:
         im = Image.open(os.path.join(TRD, f)); k = 460 / im.height; im = im.resize((round(im.width * k), 460), Image.LANCZOS); b = io.BytesIO(); im.save(b, 'PNG', optimize=True); TR[f[:-4]] = (im.width, im.height); defs.append('<image id="t_%s" width="%d" height="%d" href="data:image/png;base64,%s"/>' % (f[:-4], im.width, im.height, base64.b64encode(b.getvalue()).decode()))
 def tree(x, y, kind='plane', h=None, sh=1):
