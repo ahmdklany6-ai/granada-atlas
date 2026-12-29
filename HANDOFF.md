@@ -1710,3 +1710,5 @@ Estimates in it: flat ground; 3.3 m a floor; old buildings that stay 7 m; town b
 **Version 21, 3D only (29 Dec 2026):** floors from the owner's Rhino file (not in the repo): one stacked block = one floor (`town_floors.json`). First floor 5 m, the others office 4, lab 4.2, university 4, homes 3.2, school 3.6 m; the columns are 5 m and carry 2 floors. Untouched buildings keep their number of floors. Two offices are joined from the third floor by three floors of homes over the brick lane. Highest: two offices of 16 floors, 65 m. Thin lines mark the floors. The Rhino file now has one solid per floor.
 
 **Version 22, 3D only (29 Dec 2026):** all 12 greenhouses have the gable roof the owner modelled: walls 4 m, ridge along the length at 9.5 m; new view button.
+
+**Plain land-use style (29 Dec 2026):** `town_plain.py` draws the same plan (version 20, nothing moved) with striped mixed uses, 35 numbered areas and a boxed legend, 640 x 640 mm at 1:5,000. Yellow and orange are ours (#C9A050, #E7CF95, #D98C5F). The thin lines in the fields are only a drawing of the rows.
