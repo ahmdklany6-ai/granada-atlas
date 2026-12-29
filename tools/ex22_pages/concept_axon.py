@@ -7,9 +7,9 @@ from shapely.geometry import Polygon, LineString, Point, box
 from shapely.ops import unary_union as U, substring
 from shapely import affinity
 import flat_people as FP
-D = json.load(open(sys.argv[1])); G = pickle.load(open(sys.argv[2], 'rb')); W, H = 4205, 2970; OX, OY, KY = 2230, 1590, .57
+D = json.load(open(sys.argv[1])); G = pickle.load(open(sys.argv[2], 'rb')); W, H = 4205, 2970; OX, OY, KY, RX, RY, SCL = globals().get('VIEW') or (2230, 1590, .57, .92, -.39, 1)                      # RX, RY: the ground direction that points right on the paper
 BG, INK, NAVY, SOFT, RED, TER, YEL, ORA = '#F8F1E8', '#29100C', '#1B3557', '#9DB0BF', '#992B2A', '#C9705A', '#F0C64F', '#E08A45'; GR, GR2, GRD, RIV = '#8FB04E', '#C7D59A', '#4F7A3A', '#7DB2D3'
-S = lambda x, y, z=0: (OX + .92 * x - .39 * y, OY - KY * (.39 * x + .92 * y) - z); dep = lambda x, y: .39 * x + .92 * y; r = lambda q: list(zip(q[::2], q[1::2])); random.seed(4); o = []
+S = lambda x, y, z=0: (OX + SCL * (RX * x + RY * y), OY - SCL * (KY * (-RY * x + RX * y) + z)); dep = lambda x, y: -RY * x + RX * y; r = lambda q: list(zip(q[::2], q[1::2])); random.seed(4); o = []
 def pth(rings, z=0): return ''.join('M' + 'L'.join('%.1f %.1f' % S(a[0], a[1], z) for a in q) + 'Z' for q in rings)
 def polys(g): return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 1]
 def F(g, c, x=''): return ''.join('<path d="%s" fill="%s" fill-rule="evenodd" %s/>' % (pth([p.exterior.coords, *[i.coords for i in p.interiors]]), c, x) for p in polys(g))
@@ -22,7 +22,7 @@ def arrow(l, w, c, hd=2.4, both=True, x=''):                                # a 
         t, b = l.interpolate(d0), l.interpolate(d1); k = math.hypot(t.x - b.x, t.y - b.y); ux, uy = (t.x - b.x) / k, (t.y - b.y) / k; hs.append(Polygon([(t.x, t.y), (b.x - uy * w * hd / 2, b.y + ux * w * hd / 2), (b.x + uy * w * hd / 2, b.y - ux * w * hd / 2)]))
     return F(U([body] + hs), c, x)
 def GT(x, y, ang, s, size, c, w=700, an='middle', ls=0):                                # words lying on the ground
-    ux, uy = math.cos(math.radians(ang)), math.sin(math.radians(ang)); V = lambda a, b: (.92 * a - .39 * b, -KY * (.39 * a + .92 * b)); a, b = V(ux, uy); e, f = V(-uy, ux); X, Y = S(x, y)
+    ux, uy = math.cos(math.radians(ang)), math.sin(math.radians(ang)); V = lambda a, b: (RX * a + RY * b, -KY * (-RY * a + RX * b)); a, b = V(ux, uy); e, f = V(-uy, ux); X, Y = S(x, y)
     return '<text transform="matrix(%.3f %.3f %.3f %.3f %.1f %.1f)" font-size="%s" font-weight="%s" fill="%s" text-anchor="%s" letter-spacing="%s">%s</text>' % (a, b, -e, -f, X, Y, size, w, c, an, ls, s)
 base, riv, rp, flds = A(D['base']), A(D['river']), A(D['riverpark']), [P(q) for q in D['fields']]; Z = {k: A(v) for k, v in D['zones'].items()}; msl = LineString(r(D['main'])); q0 = msl.project(Point(575, 1360)); msl = substring(msl, q0, msl.length); cr, wk = [mv(l) for l in G['cr']], [mv(l) for l in G['wk']]
 # ---- pale town, fading outwards
@@ -47,7 +47,7 @@ o += [arrow(l, 24, '#FFFFFF', 2.7, i in (0, 1)) + arrow(l, 14, GRD, 3.7, i in (0
 o += [arrow(l, 24, TER, 3.1, i < 2) + L(substring(l, 60, l.length - 60), '#F7DCCF', 3, 'stroke-dasharray="14 12"') for i, l in enumerate(cr)]
 o.append(arrow(msl, 46, RED, 2.9)); mid = substring(msl, 150, msl.length - 150); o.append(L(mid, '#FFFFFF', 11, 'stroke-dasharray="1 30" stroke-linecap="round"'))
 # ---- standing things, far ones first
-st = []; hold = U([msl.buffer(30)] + [l.buffer(16) for l in cr] + [U([affinity.translate(l, -.39 * k, -.92 * k).buffer(17) for k in (0, 18, 36, 50)]) for l in wk] + [Point(l.coords[e]).buffer(75) for l in wk for e in (-1,)] + [riv]); solid = U([P(b['p']) for b in D['b']])      # nothing stands between the eye and a walk
+st = []; hold = U([msl.buffer(30)] + [l.buffer(16) for l in cr] + [U([affinity.translate(l, RY * k, -RX * k).buffer(17) for k in (0, 18, 36, 50)]) for l in wk] + [Point(l.coords[e]).buffer(75) for l in wk for e in (-1,)] + [riv]); solid = U([P(b['p']) for b in D['b']])      # nothing stands between the eye and a walk
 def tree(x, y, k=1.0):
     X, Y = S(x, y); c = random.choice(('#5F8A3C', '#75A046', '#4F7A3A', '#8DB455')); rr = 13 * k * random.uniform(.85, 1.15); st.append((dep(x, y), '<path d="M%.1f %.1fv%.1f" stroke="#6B4A34" stroke-width="3"/><ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill="%s"/><path d="M%.1f %.1fa%.1f %.1f 0 0 1 0 %.1fz" fill="#29501F" opacity=".22"/>' % (X, Y, -rr * 1.2, X, Y - rr * 2, rr, rr * 1.25, c, X, Y - rr * 3.25, rr, rr * 1.25, rr * 2.5)))
 seen = []
@@ -64,7 +64,7 @@ WALL = globals().get('WALL') or (lambda a, b, p: None)                      # cl
 def solid_(g, z0, z1, top, side, line, lw=2.2, floors=()):
     for p in polys(g):
         q = list(p.exterior.coords); q = q if p.exterior.is_ccw else q[::-1]; s = '<path d="%s" fill="%s"/>' % (pth([q], z0), side)
-        w = sorted(((a, b) for a, b in zip(q, q[1:]) if (b[1] - a[1]) * -.39 + (a[0] - b[0]) * -.92 > 0), key=lambda e: -dep((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2))
+        w = sorted(((a, b) for a, b in zip(q, q[1:]) if (b[1] - a[1]) * RY + (a[0] - b[0]) * -RX > 0), key=lambda e: -dep((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2))
         for a, b in w: lit = abs(b[0] - a[0]) > abs(b[1] - a[1]); s += '<path d="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fZ" fill="%s" stroke="%s" stroke-width="%s" stroke-linejoin="round"/>' % (*S(*a, z0), *S(*b, z0), *S(*b, z1), *S(*a, z1), WALL(a, b, p) or (side if lit else mix(side, .18, '#000000')), line, lw * .6) + ''.join('<path d="M%.1f %.1fL%.1f %.1f" stroke="%s" stroke-width=".9"/>' % (*S(*a, z), *S(*b, z), line) for z in floors)
         c = p.centroid; st.append((min(dep(*a) for a in q) + .35 * (max(dep(*a) for a in q) - min(dep(*a) for a in q)) - z0 / 100, s + '<path d="%s" fill="%s" stroke="%s" stroke-width="%s" stroke-linejoin="round"/>' % (pth([q, *[i.coords for i in p.interiors]], z1), top, line, lw)))
 KEY = {'uni': ('#C9554A', '#A63A33', '#6E1A1C')}
