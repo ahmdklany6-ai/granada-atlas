@@ -85,11 +85,15 @@ def along(l, xy, s, name, size, c, off):
 
 px, py = pt((441330, 4110440)); bx, by = pt((443050, 4109650))
 if BW: PL['Sierra Nevada'] = (-24, 34, 'end')
+# the runway 18/36: axis from OSM way 405879626 (1,300 m, its ends = the thresholds of RD 118/2019); width drawn 30 m, not given in OSM
+RUNWAY = LineString([(443555.3, 4110490.8), (443503.3, 4109192.3)]); RWC = '#3A3735'
+runway = lambda: G('Runway', fill([RUNWAY.buffer(30 / 2 + 5, cap_style=2)], '#fff'), fill([RUNWAY.buffer(30 / 2, cap_style=2)], RWC), stroke([RUNWAY], '#fff', 2.4, 'stroke-dasharray="20 14" style="stroke-linecap:butt"'))
 svg = [G('Fields', fill(fields, FIELD, 'stroke="%s" stroke-width="1.6"' % EDGE)), G('Orchards', fill(trees, TREES, 'stroke="%s" stroke-width="1.6"' % EDGE)), G('Buildings', fill(bld, BLD)),
        G('River', stroke(riv.values(), WATER, 13)), G('Park', fill([park], GREEN)), G('Base_boundary', stroke([base], INK, 5)),
-       G('Light_rail', stroke([l1, ext, join], '#fff', 19), stroke([l1], BLUE, 10), stroke([ext, join], RED, 10)),
+       runway(), G('Light_rail', stroke([l1, ext, join], '#fff', 19), stroke([l1], BLUE, 10), stroke([ext, join], RED, 10)),
        G('Stops', *[stop(n, p, RED) for n, p in s2], *[stop(n, p, BLUE) for n, p in s1]),
        G('Names', T(bx, by, 'Armilla air base', 40, INK, 600, 'middle'), along(riv['Río Dílar'], (442240, 4109230), 420, 'Río Dílar', 34, '#4C7F98', 52), along(riv['Río Monachil'] if riv['Río Monachil'].intersection(PAGE).length > 1500 else riv['Río Genil'], (446560, 4111860), 260, 'Río Monachil' if riv['Río Monachil'].intersection(PAGE).length > 1500 else 'Río Genil', 34, '#4C7F98', -18))]
+svg.append(G('Runway_name', T(*pt((443495, 4109960)), 'Runway', 32, INK, 600, 'end')))
 svg.append(G('Park_name', T(px, py + 12, 'Park', 32, '#46501F', 600, 'end')))
 if BW:
     import math, numpy as np
@@ -124,9 +128,9 @@ if BW:
            G('Orchards', '<path d="%s" stroke="%s" stroke-width="3.6" stroke-opacity=".62" stroke-linecap="round" fill="none"/>' % (''.join(dots(q, 9) for q in tp), K), edge(tp)),
            G('River', stroke(rv, '#fff', 30), stroke(rv, AQUA, 21)),
            G('Park', stroke([par], '#fff', 6), fill([par], PARKG)),
-           G('Base_boundary', stroke([base], K, 7)), G('Light_rail', stroke([l1, ext, join], '#fff', 24), stroke([l1], BLUE, 13), stroke([ext, join], RED, 13)), *[q.replace('#4C7F98', '#2F7398').replace('#46501F', '#56682A') for q in svg[7:]]]
+           G('Base_boundary', stroke([base], K, 7)), runway(), G('Light_rail', stroke([l1, ext, join], '#fff', 24), stroke([l1], BLUE, 13), stroke([ext, join], RED, 13)), *[q.replace('#4C7F98', '#2F7398').replace('#46501F', '#56682A') for q in svg[8:]]]
 # legend, scale and north on a white strip in the corner
-lx, ly = 90, H - 90; rows = [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('w', AQUA, 'River'), ('b', PARKG, 'Park'), ('f', INK, 'Fields'), ('t', INK, 'Orchards'), ('o', INK, 'Air base')] if BW else [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('r', WATER, 'River'), ('b', GREEN, 'Park'), ('b', FIELD, 'Fields'), ('b', TREES, 'Orchards'), ('o', INK, 'Air base')]
+lx, ly = 90, H - 90; rows = [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('w', AQUA, 'River'), ('b', PARKG, 'Park'), ('f', INK, 'Fields'), ('t', INK, 'Orchards'), ('o', INK, 'Air base'), ('y', RWC, 'Runway')] if BW else [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('r', WATER, 'River'), ('b', GREEN, 'Park'), ('b', FIELD, 'Fields'), ('b', TREES, 'Orchards'), ('o', INK, 'Air base'), ('y', RWC, 'Runway')]
 top = ly - 62 * len(rows) - 100; leg = '<rect x="-20" y="%d" width="780" height="%d" fill="#fff"/>' % (top - 30, H - top + 90)
 for i, (t, c, n) in enumerate(rows):
     y = top + 40 + 62 * i
@@ -134,6 +138,7 @@ for i, (t, c, n) in enumerate(rows):
             'w': '<path d="M%d %dh90" stroke="%s" stroke-width="21"/>' % (lx, y, c),
             'f': '<path d="%s" stroke="%s" stroke-width="1.4"/><rect x="%d" y="%d" width="88" height="36" fill="none" stroke="%s" stroke-width="1.6"/>' % (''.join('M%d %dh88' % (lx + 1, y - 12 + 6 * j_) for j_ in range(5)), c, lx + 1, y - 18, c),
             't': '<path d="%s" stroke="%s" stroke-width="4" stroke-linecap="round"/><rect x="%d" y="%d" width="88" height="36" fill="none" stroke="%s" stroke-width="1.6"/>' % (''.join('M%d %dh0' % (lx + 8 + 9 * i_, y - 10 + 10 * j_) for i_ in range(9) for j_ in range(3)), c, lx + 1, y - 18, c),
+            'y': '<rect x="%d" y="%d" width="90" height="20" fill="%s"/><path d="M%d %dh74" stroke="#fff" stroke-width="2.4" stroke-dasharray="20 7"/>' % (lx, y - 10, c, lx + 8, y),
             'b': '<rect x="%d" y="%d" width="90" height="38" fill="%s"/>' % (lx, y - 19, c), 'o': '<rect x="%d" y="%d" width="86" height="34" fill="none" stroke="%s" stroke-width="5"/>' % (lx + 2, y - 17, c)}[t] + T(lx + 120, y + 11, n, 32, INK, 400)
 sy = ly - 10; leg += '<path d="M%d %dv14h%dv-14M%d %dv14" fill="none" stroke="%s" stroke-width="4"/>' % (lx, sy, 1000 * k, lx + 500 * k, sy, INK) + T(lx, sy + 52, '0', 28, INK, 400) + T(lx + 500 * k, sy + 52, '500 m', 28, INK, 400, 'middle') + T(lx + 1000 * k, sy + 52, '1 km', 28, INK, 400, 'middle')
 leg += '<path d="M%d %dv-70m-16 24l16-26l16 26" fill="none" stroke="%s" stroke-width="5"/>' % (lx + 1000 * k + 60 + 50, sy + 14, INK) + T(lx + 1000 * k + 110, sy + 52, 'N', 28, INK, 600, 'middle')
