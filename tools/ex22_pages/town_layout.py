@@ -31,6 +31,12 @@ DRAWN8 = [                                                                      
 V10 = os.environ.get('SOUTH', '1') == '1'                                                                                               # 0 = version 8
 DRAWN10 = [('uni', [(443300, 4109117), (443362, 4109148), (443400, 4109056), (443333, 4109021)]), ('office', [(443621, 4109097), (443640, 4109130), (443698, 4109130), (443708, 4109057), (443650, 4109049)]),
            ('uni', [(443255, 4109093), (443259, 4108994)] + (lambda l: [l.interpolate(k / 20, True).coords[0] for k in range(21)])(soft([(443227.0, 4108993.3), (443217.2, 4108997.2), (443206.9, 4109007.0), (443197.6, 4109021.6), (443191.2, 4109040.1), (443188.8, 4109065.5), (443188.8, 4109098.7), (443193.7, 4109113.3), (443201.0, 4109127.0)])))]   # two more shapes he drew, on version 9 (metres)
+DRAWN16 = [                                                                                                                           # 13 more he drew on version 16 (picture pixels, as drawn), the school as one block, and the round corner of the university
+    ('office', [(3694, 2087), (3795, 2091), (3789, 2191), (3712, 2186)]), ('office', [(3717, 2201), (3787, 2202), (3778, 2341), (3748, 2347)]), ('office', [(3840, 2097), (3902, 2101), (3898, 2194), (3834, 2192)]), ('office', [(3913, 2285), (3953, 2299), (3960, 2443), (3906, 2438)]),
+    ('office', [(3823, 2447), (3888, 2452), (3884, 2540), (3819, 2537)]), ('office', [(3907, 2566), (3973, 2564), (3981, 2634), (3916, 2638)]), ('office', [(3909, 2459), (3978, 2458), (3987, 2477), (3992, 2500), (3993, 2521), (3985, 2539), (3979, 2545), (3907, 2541)]),
+    ('lab', [(3697, 1553), (3779, 1536), (3794, 1601), (3710, 1617)]), ('lab', [(3643, 1633), (3747, 1641), (3724, 1694), (3639, 1687)]), ('lab', [(3784, 1650), (3816, 1677), (3791, 1735), (3750, 1702)]),
+    ('office', [(3874, 1510), (3924, 1495), (3925, 1555), (3884, 1562)]), ('office', [(3881, 1420), (3929, 1411), (3928, 1474), (3880, 1478)]), ('office', [(3751, 1320), (3838, 1295), (3836, 1369), (3772, 1377)])]
+SCH16 = [(3700, 1364), (3746, 1348), (3758, 1427), (3704, 1437)]; ARC16 = [(3587, 2567), (3583, 2573), (3580, 2582), (3578, 2596), (3577, 2615)]
 CORNER8 = (3764, 1929), (3764, 1945), (3799, 1946)                                                                                    # and one corner to make square
 WORDS = [(443866, 4109655, 150, 0), (443338, 4110230, 120, 3), (443655, 4109330, 200, -82), (443262, 4109250, 230, -78)]                                               # room for the names
 def dem(root):
@@ -165,18 +171,28 @@ def build(A, main, cross, walks, hang, base, NT):
     for k_, l in list(NT['lane'].items()):
         if l.intersection(uz).length > 30: NT['lane'][k_] = (lambda d: max(getattr(d, 'geoms', [d]), key=lambda q: q.length))(l.difference(uz.buffer(2))); print('lane', k_, 'cut from %.0f to %.0f m' % (l.length, NT['lane'][k_].length))
     free = U([main.buffer(20, cap_style=2)] + [c.buffer(9) for c in cross] + [l.buffer(8, cap_style=2) for l in NT['car'].values()] + [l.buffer(5, cap_style=2) for l in NT['lane'].values()] + [w.buffer(5) for w in walks] + [w.buffer(4) for w in NT['water'].values()] + [q.buffer(2) for q in NT['squares']])
-    mine = [(k_, Polygon([FIG(*c) for c in p_]).buffer(0)) for k_, p_ in DRAWN8]; new = [(k_, Polygon(p_)) for k_, p_ in DRAWN10] if V10 else []; mine = [m for m in mine if not any(m[1].intersection(n).area > .2 * m[1].area for _, n in new)] + new; whole = lambda q: U([g.buffer(.02, join_style=2) for g, _ in q['b']]); c3 = Polygon([FIG(*c) for c in CORNER8]); keep = []
+    mine = [(k_, Polygon([FIG(*c) for c in p_]).buffer(0)) for k_, p_ in DRAWN8]; new = [(k_, Polygon(p_)) for k_, p_ in DRAWN10] if V10 else []; d16 = [(k_, Polygon([FIG(*c) for c in p_])) for k_, p_ in DRAWN16] if V10 else []; new = [m for m in new if not any(m[1].intersection(n).area > .2 * m[1].area for _, n in d16)] + d16; mine = [m for m in mine if not any(m[1].intersection(n).area > .2 * m[1].area for _, n in new)] + new; whole = lambda q: U([g.buffer(.02, join_style=2) for g, _ in q['b']]); c3 = Polygon([FIG(*c) for c in CORNER8]); keep = []
     for k_, nm, q in out:
         g = whole(q)
         if k_ in ('office', 'lab', 'uni') and any(g.intersection(m).area > .2 * g.area for _, m in mine): print('replaced', k_, nm, round(g.area)); continue
         if k_ == 'office' and g.distance(c3) < 3 and nm != 'corner': g = max(parts(g.union(c3.buffer(1.5, join_style=2)).buffer(6, join_style=2).buffer(-6, join_style=2).difference(free)), key=lambda z: z.area); q = TT.T([(g, 4)]); nm = 'drawn'; print('corner', round(g.area))
+        if V10 and k_ in ('office', 'lab', 'uni') and nm in TT.BIG:                                                                  # plain blocks: no small teeth, one height
+            bf = lambda z, d: z.buffer(d, join_style=2); g = bf(bf(bf(g, 7), -14), 7); g = max(parts(g.difference(free)), key=lambda z: z.area); q = {**TT.T([(g, round(sum(z.area * f for z, f in q['b']) / sum(z.area for z, f in q['b'])))]), 'tree': q['tree']}
         keep.append((k_, nm, q))
+    for n_, (k_, nm, q) in enumerate(keep if V10 else []):                                                                               # blocks still with teeth become the plain rectangle around them
+        g = whole(q)
+        if k_ not in ('office', 'lab', 'uni') or nm in ('crescent', 'pond house') or len(g.simplify(1).exterior.coords) < 9: continue
+        r = g.minimum_rotated_rectangle; z = U(parts(A[{'office': 'Offices, shops below', 'lab': 'Labs', 'uni': 'University'}[k_]])).buffer(1)
+        if g.area < .68 * r.area: print('teeth stay', k_, nm, round(g.area / r.area, 2)); continue
+        h = max(parts(r.intersection(z).difference(free).difference(U([whole(o[2]) for m_, o in enumerate(keep) if m_ != n_] + [m for _, m in mine]).buffer(10, join_style=2))), key=lambda t: t.area).simplify(1.5)
+        print('plain', k_, nm, round(g.area), 'to', round(h.area), 'corners', len(h.exterior.coords) - 1); keep[n_] = (k_, nm, {**TT.T([(h, max(f for _, f in q['b']))]), 'tree': q['tree']})
     rest = U([whole(q) for _, _, q in keep]).buffer(10)
+    if V10: mine = [(k_, U([m, Polygon([FIG(*c) for c in ARC16] + [(443240, 4109060)])]).buffer(3, join_style=2).buffer(-3, join_style=2) if k_ == 'uni' and m.distance(Point(*FIG(*ARC16[2]))) < 15 else m) for k_, m in mine]
     for k_, m in mine:
         g = max(parts(m.difference(free).difference(rest)), key=lambda z: z.area); h = scale(g, .62, .62, origin=(g.centroid.x, g.centroid.y)); r = g.minimum_rotated_rectangle.exterior.coords; thin = min(math.dist(r[0], r[1]), math.dist(r[1], r[2])) < 62
-        print('drawn', k_, 'asked m2', round(m.area), 'built', round(g.area)); keep.append((k_, 'drawn', TT.T([(g, 4)] if thin or not g.contains(h) else [(g.difference(h), 3), (h, 4)])))
+        print('drawn', k_, 'asked m2', round(m.area), 'built', round(g.area)); keep.append((k_, 'drawn', TT.T([(g, 4)] if V10 or thin or not g.contains(h) else [(g.difference(h), 3), (h, 4)])))
     out = keep; pub = []
-    for n, x, y, a, t in (('School', 443385, 4110668, 12.6, TT.aitch(60, 50)), ('School', 443922, 4109516, -8, TT.ell(72, 58, 14))): q = TT.put(t, a, x, y); pub.append((U([g for g, _ in q['b']]), n)); print(n, 'over streets m2 %.0f' % pub[-1][0].intersection(hard).area)
+    for n, x, y, a, t in (('School', 443385, 4110668, 12.6, TT.aitch(60, 50)), ('School', 443922, 4109516, -8, TT.ell(72, 58, 14))): q = TT.T([(Polygon([FIG(*c) for c in SCH16]).difference(free), 2)]) if V10 and y > 4110000 else TT.put(t, a, x, y); pub.append((U([g for g, _ in q['b']]), n)); print(n, 'over streets m2 %.0f' % pub[-1][0].intersection(hard).area)
     return out, pub
 def bridge(walk):                                                                                                                    # the building on columns over the green walk, where he put the pin
     x, y = FIG(3632.6, 1913.5); p = walk.interpolate(walk.project(Point(x, y))); q = walk.interpolate(walk.project(Point(x, y)) + 5); a = math.degrees(math.atan2(q.y - p.y, q.x - p.x)); f = lambda w, d: translate(rotate(box(-d / 2, -w / 2, d / 2, w / 2), a, origin=(0, 0)), p.x, p.y)
