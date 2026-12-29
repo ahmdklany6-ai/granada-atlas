@@ -13,7 +13,7 @@ D['ribbons'] = dict(main=ribs([msl], 40), grass=ribs([msl], 16), cars=ribs([msl.
     cross=ribs(cr, 9), crosswalk=ribs(cr, 17), street=ribs(NT['car'].values(), 6.4), streetwalk=ribs(NT['car'].values(), 13), lanes=ribs(NT['lane'].values(), 8), fieldlanes=ribs(NT['field'].values(), 4), walks=ribs(wk, 5), water=ribs(NT['water'].values(), 3.2), train=ribs([LineString(T1)], 7, near))
 D['ponds'] = pl(U(list(NT['pond'].values()))); D['squares'] = pl(U(NT['squares'])); D['lawns'] = pl(U([g for k, n, q in GR_ for g in q['lawn']])); D['paths'] = pl(U([g for k, n, q in GR_ for g in q['path']])); D['pools'] = [z for k, n, q in GR_ for g in q['water'] for z in pl(g)]
 D['b'] = [dict(k=k, t=n, f=f, p=z, g=i) for i, (k, n, q) in enumerate(GR_) for g, f in q['b'] for z in pl(g, .05)] + [dict(k='school', t='school', f=2, p=z) for g, n in PB for z in pl(g, .05)]; D['glass'] = [dict(t=n, p=z) for k, n, q in GR_ for g in q['glass'] for z in pl(g, .05)]
-D['old'] = [z for g in HG for z in pl(g, .3)]; D['bridge'] = pl(BRG)[0]; D['brick'] = pl(BRP)
+D['old'] = [z for g in HG for z in pl(g, .3)]; D['bridge'] = pl(BRG)[0]; D['brick'] = pl(BRP); D['columns'] = [[round(p.x - OX, 1), round(p.y - OY, 1)] for p in BRC]
 D['panels'] = []                                                                                                      # rows of solar panels on the flat roofs of every second big building, schematic
 for i, (k, n, q) in enumerate(GR_):
     if n in (*TL.TT.BIG, 'drawn') and i % 2 == 0:

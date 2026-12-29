@@ -88,7 +88,7 @@ def net(A, main, cross, walks, hang, base, river):
 def build(A, main, cross, walks, hang, base, NT):
     """Every area its own type (town_types.py). Returns the groups [(kind, name of the type, group)] and the schools."""
     from shapely.prepared import prep
-    hard = U([main.buffer(20, cap_style=2)] + [c.buffer(11) for c in cross] + [l.buffer(9, cap_style=2) for l in NT['car'].values()] + [l.buffer(6, cap_style=2) for l in NT['lane'].values()] + [w.buffer(8) for w in walks] + [w.buffer(5) for w in NT['water'].values()] + [h.buffer(12) for h in hang] + [s.buffer(4) for s in NT['squares']] + [p.buffer(6) for p in NT['pond'].values()] + [bridge(walks[0])[k].buffer(8) for k in (0, 1)] + [translate(rotate(box(-w / 2, -22, w / 2, 22), a), x, y) for x, y, w, a in WORDS])
+    hard = U([main.buffer(20, cap_style=2)] + [c.buffer(11) for c in cross] + [l.buffer(9, cap_style=2) for l in NT['car'].values()] + [l.buffer(6, cap_style=2) for l in NT['lane'].values()] + [w.buffer(8) for w in walks] + [w.buffer(5) for w in NT['water'].values()] + [h.buffer(12) for h in hang] + [s.buffer(4) for s in NT['squares']] + [p.buffer(6) for p in NT['pond'].values()] + [bridge0(walks[0])[k].buffer(8) for k in (0, 1)] + [translate(rotate(box(-w / 2, -22, w / 2, 22), a), x, y) for x, y, w, a in WORDS])
     out = []; done = []; cnt = {}; TOP = {'five': 1, 'square': 1, 'bean': 2, 'crescent': 1, 'pond house': 1, 'courts': 2}                    # the special ones stay special
     foot = lambda t: U([g for g, _ in t['b']]).convex_hull
     def place(kind, name, t, a, x, y): q = TT.put(t, a, x, y); out.append((kind, name, q)); done.append(foot(q))
@@ -197,6 +197,11 @@ def build(A, main, cross, walks, hang, base, NT):
     out = keep; pub = []
     for n, x, y, a, t in (('School', 443385, 4110668, 12.6, TT.aitch(60, 50)), ('School', 443922, 4109516, -8, TT.ell(72, 58, 14))): q = TT.T([(Polygon([FIG(*c) for c in SCH17]).difference(free), 2)]) if V10 and y > 4110000 else TT.put(t, a, x, y); pub.append((U([g for g, _ in q['b']]), n)); print(n, 'over streets m2 %.0f' % pub[-1][0].intersection(hard).area)
     return out, pub
-def bridge(walk):                                                                                                                    # the building on columns over the green walk, where he put the pin
+BR18 = [(3583, 1847), (3730, 1818), (3742, 1857), (3675, 1869), (3676, 1911), (3590, 1929)]                                          # the building on columns as he drew it on version 18: over the green walk and the brick lane
+def bridge(walk):                                                                                                                    # the building, the brick ground under it, its columns (a grid of about 14 m, schematic)
+    if not V10: return (*bridge0(walk), [])
+    g = Polygon([FIG(*c) for c in BR18]); c = g.exterior.coords; a = math.degrees(math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0])); r = rotate(g, -a, origin=c[0]); x0, y0, x1, y1 = r.bounds; n = lambda d: max(1, round(d / 14)); q = r.buffer(-3, join_style=2); nx, ny = n(x1 - x0 - 8), n(y1 - y0 - 8)
+    return g, g.buffer(9, join_style=2), [p for i in range(nx + 1) for j in range(ny + 1) for p in [rotate(Point(x0 + 4 + (x1 - x0 - 8) * i / nx, y0 + 4 + (y1 - y0 - 8) * j / ny), a, origin=c[0])] if g.buffer(-3, join_style=2).contains(p)]
+def bridge0(walk):                                                                                                                    # the building on columns over the green walk, where he put the pin
     x, y = FIG(3632.6, 1913.5); p = walk.interpolate(walk.project(Point(x, y))); q = walk.interpolate(walk.project(Point(x, y)) + 5); a = math.degrees(math.atan2(q.y - p.y, q.x - p.x)); f = lambda w, d: translate(rotate(box(-d / 2, -w / 2, d / 2, w / 2), a, origin=(0, 0)), p.x, p.y)
     return f(118, 24), f(80, 104)

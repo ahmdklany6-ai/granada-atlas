@@ -18,11 +18,11 @@ h1{font-size:22px;margin:0;padding:8px 14px;background:#fff;border-radius:8px;bo
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-const L = { ar: ['البديل 1، ثلاث أبعاد', 'جاري التحميل…', 'ما اشتغل العرض على هاد الجهاز', 'كل القاعدة', 'البيوت الشمالية', 'مساكن الطلاب', 'الشارع الرئيسي', 'المختبرات', 'الجامعة', 'القاعدة القديمة'],
-  he: ['חלופה 1, תלת־ממד', 'טוען…', 'התצוגה לא עובדת במכשיר הזה', 'כל הבסיס', 'הבתים בצפון', 'מעונות סטודנטים', 'הרחוב הראשי', 'מעבדות', 'האוניברסיטה', 'הבסיס הישן'],
-  en: ['Alternative 1 in 3D', 'Loading…', 'The 3D view does not work on this device', 'Whole base', 'North homes', 'Student homes', 'Main street', 'Labs', 'University', 'Old base'] };
+const L = { ar: ['البديل 1، ثلاث أبعاد', 'جاري التحميل…', 'ما اشتغل العرض على هاد الجهاز', 'كل القاعدة', 'البيوت الشمالية', 'مساكن الطلاب', 'الشارع الرئيسي', 'المختبرات', 'الجامعة', 'القاعدة القديمة', 'المبنى على العواميد'],
+  he: ['חלופה 1, תלת־ממד', 'טוען…', 'התצוגה לא עובדת במכשיר הזה', 'כל הבסיס', 'הבתים בצפון', 'מעונות סטודנטים', 'הרחוב הראשי', 'מעבדות', 'האוניברסיטה', 'הבסיס הישן', 'הבניין על העמודים'],
+  en: ['Alternative 1 in 3D', 'Loading…', 'The 3D view does not work on this device', 'Whole base', 'North homes', 'Student homes', 'Main street', 'Labs', 'University', 'Old base', 'Building on columns'] };
 // camera x, height, y north -> target x, y north
-const V = { all: [-900, 1500, -2350, 80, 120], north: [-1150, 330, -40, -640, 640], students: [590, 260, -1330, 850, -960], main: [300, 330, -800, 610, -170], labs: [40, 300, 20, 430, 560], uni: [-60, 260, -900, 310, -540], old: [520, 330, 180, 930, 560] };
+const V = { all: [-900, 1500, -2350, 80, 120], north: [-1150, 330, -40, -640, 640], students: [590, 260, -1330, 850, -960], main: [300, 330, -800, 610, -170], labs: [40, 300, 20, 430, 560], uni: [-60, 260, -900, 310, -540], old: [520, 330, 180, 930, 560], columns: [193, 13, 236, 262, 318] };
 let lang = 'ar'; try { lang = localStorage.getItem('alt3d.lang') || 'ar'; } catch (e) {}
 if (!L[lang]) lang = 'ar'; let cur = 'all', state = 1; const $ = i => document.getElementById(i);
 function ui() { const s = L[lang]; document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; $('t').textContent = s[0]; $('w').textContent = state ? s[state] : '';
@@ -64,7 +64,8 @@ async function start() {
   { // buildings stand on the top layer
   const W = new THREE.Group(); W.position.y = y; S.add(W); const add = (g, m, sh = 1, rc = 1) => { const k = ground(g, m, sh, rc); W.add(k); return k; };
   // plain white blocks: no windows, no tiles, no panels (owner, 29 Dec 2026)
-  const WH = mat('#FFFFFF'), block = (ps) => { add(walls(ps.map(([p, a, b]) => [p, a, b, 1])), WH); add(mergeGeometries(ps.map(([p, a, b]) => flat([p], b))), WH); }; block(D.b.map(b => [b.p, 0, b.f * F])); block(D.old.map(p => [p, 0, 7])); block([[D.bridge, 5, 5 + 2 * F]]); add(flat([D.bridge], 5), mat('#FFFFFF', { side: THREE.DoubleSide }));
+  const WH = mat('#FFFFFF'), block = (ps) => { add(walls(ps.map(([p, a, b]) => [p, a, b, 1])), WH); add(mergeGeometries(ps.map(([p, a, b]) => flat([p], b))), WH); }; block(D.b.map(b => [b.p, 0, b.f * F])); block(D.old.map(p => [p, 0, 7])); block([[D.bridge, 8, 8 + 2 * F]]); add(flat([D.bridge], 8), mat('#FFFFFF', { side: THREE.DoubleSide })); // the building on columns
+  add(mergeGeometries(D.columns.map(([x, z]) => { const c = new THREE.CylinderGeometry(.75, .75, 8, 12); c.translate(x, 4, -z); return c; })), new THREE.MeshBasicMaterial({ color: '#FFFDF6' }));
   const glass = new THREE.MeshLambertMaterial({ color: '#BBD9E2', transparent: true, opacity: .82 }); D.greenhouses.forEach(g => { add(walls([[g, 0, 4, 1]]), glass); add(flat([g], 4), glass); });
   add(walls(D.town.map(([f, p]) => [p, 0, Math.min(f, 12) * F, 1])), mat('#F4F1EA')); add(mergeGeometries(D.town.map(([f, p]) => flat([p], Math.min(f, 12) * F))), mat('#FBF9F4'));
   // trees
