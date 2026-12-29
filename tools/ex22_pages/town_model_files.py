@@ -24,12 +24,18 @@ flats = [(n, flat(ps, -.06 * (len(ground) - i)), c) for i, (n, ps, c) in enumera
 kinds = {'home': 'Homes, buildings', 'student': 'Student homes, buildings', 'office': 'Offices, buildings', 'lab': 'Labs, buildings', 'uni': 'University, buildings', 'school': 'Schools, buildings'}
 solids = {}                                                                                                                         # layer: ([(polygon, bottom, top)], colour)
 for b in D['b']: solids.setdefault(kinds[b['k']], ([], '#FFFFFF'))[0].extend((g, z0, z1) for g in pol(b['p']) for z0, z1 in zip(b['z'], b['z'][1:]))                          # one solid per floor
-solids['Old base, buildings'] = ([(g, 0, 7) for p in D['old'] for g in pol(p)], '#FFFFFF'); solids['Building on columns'] = ([(g, z0, z1) for g in pol(D['bridge']) for z0, z1 in zip(D['bridgez'], D['bridgez'][1:])], '#FFFFFF'); solids['Columns'] = ([(Polygon([(x + .75 * math.cos(math.pi * k / 8), y + .75 * math.sin(math.pi * k / 8)) for k in range(16)]), 0, D['colh']) for x, y in D['columns']], '#FFFFFF'); solids['Greenhouses'] = ([(g, 0, 4) for p in D['greenhouses'] for g in pol(p)], '#BBD9E2')
+solids['Old base, buildings'] = ([(g, 0, 7) for p in D['old'] for g in pol(p)], '#FFFFFF'); solids['Building on columns'] = ([(g, z0, z1) for g in pol(D['bridge']) for z0, z1 in zip(D['bridgez'], D['bridgez'][1:])], '#FFFFFF'); solids['Columns'] = ([(Polygon([(x + .75 * math.cos(math.pi * k / 8), y + .75 * math.sin(math.pi * k / 8)) for k in range(16)]), 0, D['colh']) for x, y in D['columns']], '#FFFFFF'); solids['Greenhouses'] = ([(g, 0, 9.5) for p in D['greenhouses'] for g in pol(p)], '#BBD9E2')
 town = trimesh.util.concatenate([block(g, -1, min(f, 12) * F) for f, p in D['town'] for g in pol(p)])
 ico = trimesh.creation.icosahedron(); ico.apply_scale(1 / np.linalg.norm(ico.vertices[0])); cr, tk = [], []
 for i, (x, y, k) in enumerate(D['trees']): r = (2.9 if k == 1 else 3.4 if k else 2.4) * (.85 + (i * 37 % 30) / 100); h = 2.2 + r; cr.append(trimesh.Trimesh(ico.vertices * [r, r, r * 1.1] + [x, y, h + r * .45], ico.faces, process=False)); tk.append(cyl(x, y, .3, 0, h, 5))
 more = [('Surroundings, buildings', town, '#F4F1EA'), ('Trees, crowns', trimesh.util.concatenate(cr), '#7C8E46'), ('Trees, trunks', trimesh.util.concatenate(tk), '#6B5232')]
 rgb = lambda c: [int(c[i:i + 2], 16) for i in (1, 3, 5)] + [255]
+GA_, GR_ = 4, 9.5                                                                      # greenhouses: walls 4 m, ridge along the length at 9.5 m (as the owner modelled them)
+def gable(g): x0, y0, x1, y1 = g.bounds; ym = (y0 + y1) / 2; return x0, x1, [(y0, 0), (y1, 0), (y1, GA_), (ym, GR_), (y0, GA_)]
+_block = block
+def block(g, a, b):
+    if b != GR_: return _block(g, a, b)
+    x0, x1, q = gable(g); return trimesh.convex.convex_hull([(x, y, z) for x in (x0, x1) for y, z in q])
 # Rhino
 M = r3.File3dm(); M.Settings.ModelUnitSystem = r3.UnitSystem.Meters
 def layer(n, c): l = r3.Layer(); l.Name = n; l.Color = tuple(rgb(c)); M.Layers.Add(l); return len(M.Layers) - 1
@@ -40,6 +46,13 @@ curve = lambda r, z: r3.Polyline([r3.Point3d(x, y, z) for x, y, *_ in r.coords])
 for n, (L, c) in solids.items():
     i = layer(n, c)
     for g, a, b in L:
+        if n == 'Greenhouses':
+            x0, x1, q = gable(g); c5 = r3.Polyline([r3.Point3d(x0, y, z) for y, z in q + q[:1]]).ToNurbsCurve()
+            for h in (x1 - x0, x0 - x1):
+                e = r3.Extrusion.Create(c5, h, True); z = e.GetBoundingBox(True)
+                if abs(z.Min.X - x0) < .01 and abs(z.Max.X - x1) < .01: break
+            else: bad += 1
+            bad += not e.IsSolid; M.Objects.AddExtrusion(e, attr(i)); continue
         e = r3.Extrusion.Create(curve(g.exterior, a), b - a, True); [e.AddInnerProfile(curve(h, a)) for h in g.interiors]; z = e.GetBoundingBox(True); up = abs(z.Min.Z - a) < .01 and abs(z.Max.Z - b) < .01
         if not up: e = r3.Extrusion.Create(curve(g.exterior, a), a - b, True); [e.AddInnerProfile(curve(h, a)) for h in g.interiors]; z = e.GetBoundingBox(True); up = abs(z.Min.Z - a) < .01 and abs(z.Max.Z - b) < .01
         bad += not (up and e.IsSolid); M.Objects.AddExtrusion(e, attr(i))

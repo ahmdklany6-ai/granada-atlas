@@ -18,11 +18,11 @@ h1{font-size:22px;margin:0;padding:8px 14px;background:#fff;border-radius:8px;bo
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-const L = { ar: ['البديل 1، ثلاث أبعاد', 'جاري التحميل…', 'ما اشتغل العرض على هاد الجهاز', 'كل القاعدة', 'البيوت الشمالية', 'مساكن الطلاب', 'الشارع الرئيسي', 'المختبرات', 'الجامعة', 'القاعدة القديمة', 'المبنى على العواميد'],
-  he: ['חלופה 1, תלת־ממד', 'טוען…', 'התצוגה לא עובדת במכשיר הזה', 'כל הבסיס', 'הבתים בצפון', 'מעונות סטודנטים', 'הרחוב הראשי', 'מעבדות', 'האוניברסיטה', 'הבסיס הישן', 'הבניין על העמודים'],
-  en: ['Alternative 1 in 3D', 'Loading…', 'The 3D view does not work on this device', 'Whole base', 'North homes', 'Student homes', 'Main street', 'Labs', 'University', 'Old base', 'Building on columns'] };
+const L = { ar: ['البديل 1، ثلاث أبعاد', 'جاري التحميل…', 'ما اشتغل العرض على هاد الجهاز', 'كل القاعدة', 'البيوت الشمالية', 'مساكن الطلاب', 'الشارع الرئيسي', 'المختبرات', 'الجامعة', 'القاعدة القديمة', 'المبنى على العواميد', 'الحمموت'],
+  he: ['חלופה 1, תלת־ממד', 'טוען…', 'התצוגה לא עובדת במכשיר הזה', 'כל הבסיס', 'הבתים בצפון', 'מעונות סטודנטים', 'הרחוב הראשי', 'מעבדות', 'האוניברסיטה', 'הבסיס הישן', 'הבניין על העמודים', 'החממות'],
+  en: ['Alternative 1 in 3D', 'Loading…', 'The 3D view does not work on this device', 'Whole base', 'North homes', 'Student homes', 'Main street', 'Labs', 'University', 'Old base', 'Building on columns', 'Greenhouses'] };
 // camera x, height, y north -> target x, y north
-const V = { all: [-900, 1500, -2350, 80, 120], north: [-1150, 330, -40, -640, 640], students: [590, 260, -1330, 850, -960], main: [300, 330, -800, 610, -170], labs: [40, 300, 20, 430, 560], uni: [-60, 260, -900, 310, -540], old: [520, 330, 180, 930, 560], columns: [188, 11, 222, 262, 312] };
+const V = { all: [-900, 1500, -2350, 80, 120], north: [-1150, 330, -40, -640, 640], students: [590, 260, -1330, 850, -960], main: [300, 330, -800, 610, -170], labs: [40, 300, 20, 430, 560], uni: [-60, 260, -900, 310, -540], old: [520, 330, 180, 930, 560], columns: [188, 11, 222, 262, 312], glass: [-30, 100, -480, 130, -350] };
 let lang = 'ar'; try { lang = localStorage.getItem('alt3d.lang') || 'ar'; } catch (e) {}
 if (!L[lang]) lang = 'ar'; let cur = 'all', state = 1; const $ = i => document.getElementById(i);
 function ui() { const s = L[lang]; document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; $('t').textContent = s[0]; $('w').textContent = state ? s[state] : '';
@@ -69,7 +69,10 @@ async function start() {
     for (const h of z.slice(1, -1)) m.forEach((a, i) => { const b = m[(i + 1) % m.length]; P.push(a.x, h, -a.y, b.x, h, -b.y); }); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); W.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#A79F90' }))); }
   add(mergeGeometries(D.columns.map(([x, z]) => { const c = new THREE.CylinderGeometry(.75, .75, D.colh, 12); c.translate(x, D.colh / 2, -z); return c; })), new THREE.MeshBasicMaterial({ color: '#FFFDF6' }));
-  const glass = new THREE.MeshLambertMaterial({ color: '#BBD9E2', transparent: true, opacity: .82 }); D.greenhouses.forEach(g => { add(walls([[g, 0, 4, 1]]), glass); add(flat([g], 4), glass); });
+  const glass = new THREE.MeshLambertMaterial({ color: '#BBD9E2', transparent: true, opacity: .82 }); { const P = [], E = []; D.greenhouses.forEach(([r]) => { const xs = r.filter((_, i) => i % 2 == 0), ys = r.filter((_, i) => i % 2), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys), q = [[c, 0], [c, 4], [(c + d) / 2, 9.5], [d, 4], [d, 0]]; // gable roof, ridge along the length
+    q.forEach(([y, z], i) => { E.push(a, z, -y, b, z, -y); if (i == 4) return; const [v, w] = q[i + 1]; P.push(a, z, -y, b, z, -y, b, w, -v, a, z, -y, b, w, -v, a, w, -v); for (const x of [a, b]) { E.push(x, z, -y, x, w, -v); if (i) { const t = [a, b].indexOf(x) ? [[y, z], [v, w]] : [[v, w], [y, z]]; P.push(x, 0, -c, x, t[0][1], -t[0][0], x, t[1][1], -t[1][0]); } } }); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); glass.side = THREE.DoubleSide; add(g, glass);
+    const l = new THREE.BufferGeometry(); l.setAttribute('position', new THREE.Float32BufferAttribute(E, 3)); W.add(new THREE.LineSegments(l, new THREE.LineBasicMaterial({ color: '#7FA9B8' }))); }
   add(walls(D.town.map(([f, p]) => [p, 0, Math.min(f, 12) * F, 1])), mat('#F4F1EA')); add(mergeGeometries(D.town.map(([f, p]) => flat([p], Math.min(f, 12) * F))), mat('#FBF9F4'));
   // trees
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), n = D.trees.length, crown = new THREE.IcosahedronGeometry(1, 1), I = new THREE.InstancedMesh(crown, mat('#fff', { flatShading: true }), n), K = new THREE.InstancedMesh(new THREE.CylinderGeometry(.28, .35, 1, 5), mat('#6B5232'), n), C = ['#75863F', '#8C9A54', '#667A3B'].map(c => new THREE.Color(c));
