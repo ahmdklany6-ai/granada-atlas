@@ -2,6 +2,10 @@
 stops, the river, the park above, the fields"). A1 on its side at 1:10,000, EPSG:25830, north up. Everything else is left out, apart
 from the base boundary and the buildings in a very pale grey, to find the way (the 2040 houses of west Churriana are drawn like the rest: owner's rule).
 Open data of the atlas: OSM land use, parks, rivers, rail; stops of the southern line from metro_south_stops.json.
+BW=<dir> (owner, 29 Dec: "in the black and white style of the presentation, with the textures"): the same subjects over the
+presentation's plan (base_plan.py: LIGHTER=1 ROADS_BLACK=1 RIVER_TONE=white ROADS_K=.4 RES=.635, its base_plan.png and pnoa_*.png in <dir>),
+at 1:7,500, the ground the stored aerial photo covers: fields as lines along the parcel, closer where the photo is darker, orchards
+as rows of dots, the park as trees, the river white between black banks; only the light rail keeps its two colours.
 NOWORDS=1 leaves out all words and the legend.
 usage: BAU=<bau.json> FONT_DIR=<IBM Plex Sans> python3 tools/ex22_pages/clean_map.py <out.html>"""
 import os, sys, json, glob, base64
@@ -10,7 +14,9 @@ from shapely.ops import transform, linemerge, unary_union
 from pyproj import Transformer
 HERE = os.path.dirname(os.path.abspath(__file__)); VEC = os.path.join(HERE, '..', '..', 'data', 'vec')
 T_ = Transformer.from_crs(4326, 25830, always_xy=True).transform; tr = lambda g: transform(T_, shape(g))
-W, H = 4205, 2970; k = .5; X0, Y1 = 438560, 4112730; X1, Y0 = X0 + W / k, Y1 - H / k      # 1 unit = 0.2 mm = 2 m
+W, H = 4205, 2970; k = .5; X0, Y1 = 438560, 4112730; BW = os.environ.get('BW')
+if BW: k, X0, Y1 = 5 / 7.5, 440150, 4111890
+X1, Y0 = X0 + W / k, Y1 - H / k      # 1 unit = 0.2 mm = 2 m
 FR = box(X0, Y0, X1, Y1).buffer(40); PAGE = box(X0, Y0, X1, Y1)
 RED, BLUE, WATER, GREEN, OLIVE, INK = '#992B2A', '#4A6B80', '#8FB4C6', '#8E9F52', '#5F6B2E', '#29100C'
 FIELD, TREES, EDGE, BLD = '#F0E3B4', '#DDD9A6', '#FFFFFF', '#E6E3DF'
@@ -77,21 +83,61 @@ def along(l, xy, s, name, size, c, off):
 
 
 px, py = pt((441330, 4110440)); bx, by = pt((443050, 4109650))
+if BW: PL['Sierra Nevada'] = (-24, 34, 'end')
 svg = [G('Fields', fill(fields, FIELD, 'stroke="%s" stroke-width="1.6"' % EDGE)), G('Orchards', fill(trees, TREES, 'stroke="%s" stroke-width="1.6"' % EDGE)), G('Buildings', fill(bld, BLD)),
        G('River', stroke(riv.values(), WATER, 13)), G('Park', fill([park], GREEN)), G('Base_boundary', stroke([base], INK, 5)),
        G('Light_rail', stroke([l1, ext, join], '#fff', 19), stroke([l1], BLUE, 10), stroke([ext, join], RED, 10)),
        G('Stops', *[stop(n, p, RED) for n, p in s2], *[stop(n, p, BLUE) for n, p in s1]),
        G('Names', T(bx, by, 'Armilla air base', 40, INK, 600, 'middle'), along(riv['Río Dílar'], (442240, 4109230), 420, 'Río Dílar', 34, '#4C7F98', 52), along(riv['Río Monachil'] if riv['Río Monachil'].intersection(PAGE).length > 1500 else riv['Río Genil'], (446560, 4111860), 260, 'Río Monachil' if riv['Río Monachil'].intersection(PAGE).length > 1500 else 'Río Genil', 34, '#4C7F98', -18))]
 svg.append(G('Park_name', T(px, py + 12, 'Park', 32, '#46501F', 600, 'end')))
+if BW:
+    import math, numpy as np
+    from io import BytesIO
+    from PIL import Image
+    from shapely import contains_xy
+    Image.MAX_IMAGE_PIXELS = None; PH = np.asarray(Image.open(glob.glob(os.path.join(BW, 'pnoa_*.png'))[0]).convert('L').resize((1261, 891), Image.BOX), float); PH = np.clip((PH - np.percentile(PH, 2)) / np.ptp(np.percentile(PH, [2, 98])), 0, 1)
+    b_ = BytesIO(); Image.open(os.path.join(BW, 'base_plan.png')).convert('L').save(b_, 'JPEG', quality=90)
+
+    def axis(g):
+        c = list(g.minimum_rotated_rectangle.exterior.coords); e = [(c[i + 1][0] - c[i][0], c[i + 1][1] - c[i][1]) for i in (0, 1)]; u = max(e, key=lambda v: math.hypot(*v)); n = math.hypot(*u); return u[0] / n, u[1] / n
+
+    def polys(gs):
+        for g in gs:
+            for q in getattr(g.intersection(PAGE.buffer(5)), 'geoms', [g.intersection(PAGE.buffer(5))]):
+                if q.geom_type == 'Polygon' and q.area > 150: yield q
+
+    def lines(q):
+        ux, uy = axis(q); c = q.centroid; x_, y_ = min(max(int((c.x - X0) / 5), 0), 1260), min(max(int((Y1 - c.y) / 5), 0), 890); gap = 5 + 7 * PH[y_, x_]; R = math.hypot(q.bounds[2] - q.bounds[0], q.bounds[3] - q.bounds[1]) / 2 + 2; inn = q.buffer(-1.5)
+        for s_ in np.arange(-R, R, gap):
+            seg = LineString([(c.x - uy * s_ - ux * R, c.y + ux * s_ - uy * R), (c.x - uy * s_ + ux * R, c.y + ux * s_ + uy * R)]).intersection(inn)
+            for z in getattr(seg, 'geoms', [seg]):
+                if z.geom_type == 'LineString' and z.length > 3: (x1, y1), (x2, y2) = pt(z.coords[0]), pt(z.coords[-1]); yield 'M%.1f %.1fL%.1f %.1f' % (x1, y1, x2, y2)
+
+    def dots(q, gap):
+        ux, uy = axis(q); c = q.centroid; R = math.hypot(q.bounds[2] - q.bounds[0], q.bounds[3] - q.bounds[1]) / 2 + 2; a, b = np.meshgrid(np.arange(-R, R, gap), np.arange(-R, R, gap)); x, y = c.x + ux * a - uy * b, c.y + uy * a + ux * b
+        m = contains_xy(q.buffer(-2), x, y); return ''.join('M%.1f %.1fh0' % pt(v) for v in zip(x[m], y[m]))
+    fp, tp = list(polys(fields)), list(polys(trees)); K = '#1E1B1A'; edge = lambda gs: stroke(gs, K, .9, 'stroke-opacity=".55"')
+    par = unary_union([park]).buffer(0); rv = [q.intersection(PAGE.buffer(40)) for q in riv.values() if q.intersects(PAGE)]
+    svg = [G('Plan', '<image href="data:image/jpeg;base64,%s" width="%d" height="%d" preserveAspectRatio="none"/>' % (base64.b64encode(b_.getvalue()).decode(), W, H)),
+           G('Fields', '<path d="%s" stroke="%s" stroke-width=".9" stroke-opacity=".5" fill="none"/>' % (''.join(v for q in fp for v in lines(q)), K), edge(fp)),
+           G('Orchards', '<path d="%s" stroke="%s" stroke-width="3.6" stroke-opacity=".62" stroke-linecap="round" fill="none"/>' % (''.join(dots(q, 9) for q in tp), K), edge(tp)),
+           G('River', stroke(rv, K, 24), stroke(rv, '#fff', 17)),
+           G('Park', fill([par], '#fff', 'stroke="%s" stroke-width="3"' % K), '<path d="%s" stroke="%s" stroke-width="6.5" stroke-linecap="round" fill="none"/>' % (dots(par.geoms[0], 14) + dots(par.geoms[1], 14), K)),
+           G('Base_boundary', stroke([base], K, 7)), G('Light_rail', stroke([l1, ext, join], '#fff', 24), stroke([l1], BLUE, 13), stroke([ext, join], RED, 13)), *[q.replace('#4C7F98', K).replace('#46501F', K) for q in svg[7:]]]
 # legend, scale and north on a white strip in the corner
-lx, ly = 90, H - 90; rows = [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('r', WATER, 'River'), ('b', GREEN, 'Park'), ('b', FIELD, 'Fields'), ('b', TREES, 'Orchards'), ('o', INK, 'Air base')]
+lx, ly = 90, H - 90; rows = [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('w', INK, 'River'), ('p', INK, 'Park'), ('f', INK, 'Fields'), ('t', INK, 'Orchards'), ('o', INK, 'Air base')] if BW else [('l', RED, 'Light rail, southern line and stops'), ('l', BLUE, 'Light rail, line 1 and stops'), ('r', WATER, 'River'), ('b', GREEN, 'Park'), ('b', FIELD, 'Fields'), ('b', TREES, 'Orchards'), ('o', INK, 'Air base')]
 top = ly - 62 * len(rows) - 100; leg = '<rect x="-20" y="%d" width="780" height="%d" fill="#fff"/>' % (top - 30, H - top + 90)
 for i, (t, c, n) in enumerate(rows):
     y = top + 40 + 62 * i
     leg += {'l': '<path d="M%d %dh90" stroke="%s" stroke-width="10"/><circle cx="%d" cy="%d" r="13" fill="#fff" stroke="%s" stroke-width="7"/>' % (lx, y, c, lx + 45, y, c), 'r': '<path d="M%d %dh90" stroke="%s" stroke-width="13"/>' % (lx, y, c),
+            'w': '<path d="M%d %dh90m0 17h-90" stroke="%s" stroke-width="3.5"/>' % (lx, y - 8, c),
+            'p': '<rect x="%d" y="%d" width="88" height="36" fill="#fff" stroke="%s" stroke-width="3"/><path d="%s" stroke="%s" stroke-width="6.5" stroke-linecap="round"/>' % (lx + 1, y - 18, c, ''.join('M%d %dh0' % (lx + 9 + 12 * i_, y - 10 + 10 * j_) for i_ in range(7) for j_ in range(3)), c),
+            'f': '<path d="%s" stroke="%s" stroke-width="1.4"/><rect x="%d" y="%d" width="88" height="36" fill="none" stroke="%s" stroke-width="1.6"/>' % (''.join('M%d %dh88' % (lx + 1, y - 12 + 6 * j_) for j_ in range(5)), c, lx + 1, y - 18, c),
+            't': '<path d="%s" stroke="%s" stroke-width="4" stroke-linecap="round"/><rect x="%d" y="%d" width="88" height="36" fill="none" stroke="%s" stroke-width="1.6"/>' % (''.join('M%d %dh0' % (lx + 8 + 9 * i_, y - 10 + 10 * j_) for i_ in range(9) for j_ in range(3)), c, lx + 1, y - 18, c),
             'b': '<rect x="%d" y="%d" width="90" height="38" fill="%s"/>' % (lx, y - 19, c), 'o': '<rect x="%d" y="%d" width="86" height="34" fill="none" stroke="%s" stroke-width="5"/>' % (lx + 2, y - 17, c)}[t] + T(lx + 120, y + 11, n, 32, INK, 400)
-sy = ly - 10; leg += '<path d="M%d %dv14h500v-14M%d %dv14" fill="none" stroke="%s" stroke-width="4"/>' % (lx, sy, lx + 250, sy, INK) + T(lx, sy + 52, '0', 28, INK, 400) + T(lx + 250, sy + 52, '500 m', 28, INK, 400, 'middle') + T(lx + 500, sy + 52, '1 km', 28, INK, 400, 'middle')
-leg += '<path d="M%d %dv-70m-16 24l16-26l16 26" fill="none" stroke="%s" stroke-width="5"/>' % (lx + 610, sy + 14, INK) + T(lx + 610, sy + 52, 'N', 28, INK, 600, 'middle')
+sy = ly - 10; leg += '<path d="M%d %dv14h%dv-14M%d %dv14" fill="none" stroke="%s" stroke-width="4"/>' % (lx, sy, 1000 * k, lx + 500 * k, sy, INK) + T(lx, sy + 52, '0', 28, INK, 400) + T(lx + 500 * k, sy + 52, '500 m', 28, INK, 400, 'middle') + T(lx + 1000 * k, sy + 52, '1 km', 28, INK, 400, 'middle')
+leg += '<path d="M%d %dv-70m-16 24l16-26l16 26" fill="none" stroke="%s" stroke-width="5"/>' % (lx + 1000 * k + 60 + 50, sy + 14, INK) + T(lx + 1000 * k + 110, sy + 52, 'N', 28, INK, 600, 'middle')
+if BW: leg = leg.replace('width="780"', 'width="900"', 1)
 svg.append(G('Legend', leg))
 if os.environ.get('NOWORDS'):                       # the same map without a single word or legend
     import re; svg = [re.sub(r'<text.*?</text>', '', q) for q in svg[:-1] if not q.startswith('<g id="Names"')]

@@ -283,7 +283,7 @@ RW = {'motorway': 26, 'trunk': 22, 'primary': 18, 'secondary': 15, 'tertiary': 1
 st = sorted(F['streets'], key=lambda s: RW.get(s.get('hw'), 6))
 for casing in (True, False):
     for s_ in st:
-        w_ = RW.get(s_.get('hw'), 6) / RES * 0.75
+        w_ = RW.get(s_.get('hw'), 6) / RES * 0.75 * float(os.environ.get('ROADS_K', 1))   # ROADS_K: thinner roads, for maps with another subject
         if w_ < 2.5 and casing: continue
         for r in rings(s_['r']):
             pts = [px(*xy) for xy in r]
