@@ -1686,3 +1686,5 @@ Estimates in it: flat ground; 3.3 m a floor; old buildings that stay 7 m; town b
 **Version 10 (29 Dec 2026):** from his drawing on version 9 (`DRAWN10` in `town_layout.py`): one university building (7,234 m2) and one office building (5,440 m2) take the shapes he drew. The footpath through the south park now ends in the student homes (his green line), not at the river. The slanted brick lane in the east homes is straight: it was slanted only to reach dead end 13, an unpaved path; now it runs to the train station by the roundabout of Calle Uruguay.
 
 **Version 11 (29 Dec 2026):** no broken streets. The two kinked cross streets are one soft sloping line each (`TL.curve`), with the same ends and the same crossings of the main street; the bends of the main street and of the field street at the university are round (`TL.fillet`). The buildings beside them were laid out again (three more homes, one lab and one office fewer).
+
+**Version 12 (29 Dec 2026):** the pond house and the small block at the south-west corner of the university are one closed building, in the outline the owner drew on version 11 (third entry of `DRAWN10`).
