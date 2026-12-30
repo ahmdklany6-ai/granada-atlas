@@ -160,7 +160,7 @@ ALT1 = ('Alternative 1: a section for each type of street', [
     ('Brick lane, no cars', '12 m wide, 3.8 km', [('brick', 'Walk and bikes', 5.6), ('water', '', .8), ('brick', 'Walk and bikes', 5.6)], ('Labs', 'b', dict(f=3, g=4)), ('Offices, shops', 'b', dict(f=3, g=4, shop=True)), dict(people=1.2)),
     ('Green walk', '5 m wide, 5.5 km', [('walk', 'Walk and bikes', 5)], OPEN('Park', c=GRASS, trees=8, at=3.2), OPEN('Park and canal', c=GRASS, trees=8, at=3.2, canal=11.6), dict(people=1.4)),
     ('Field lane', '4 m wide, 6.7 km', [('soil', 'Tractors and walk', 4)], OPEN('Fields', rows=9), OPEN('Fields', rows=9), dict(people=.4))])
-TEAM = ('Our alternative: a section for each type of street', [
+TEAM = ('Alternative 2: a section for each type of street', [
     ('Main street with rail', '27 m wide, 3.5 km', [('walk', WB, 5), ('trees', 'Trees', 1.8), ('cars', 'Cars', 3.2), ('rail', 'Light rail', 7), ('cars', 'Cars', 3.2), ('trees', 'Trees', 1.8), ('walk', WB, 5)], SHOP(3), SHOP(3), dict(shops=1, runnel=1, lamp=[(6.6, 1), (20.4, -1)])),
     ('Cross street', '22.4 m wide, 3.3 km', [('walk', WB, 4), ('trees', 'Trees', 1.8), ('park', 'Parking', 2.2), ('cars', 'Cars', 3.2), ('cars', 'Cars', 3.2), ('park', 'Parking', 2.2), ('trees', 'Trees', 1.8), ('walk', WB, 4)], SHOP(3), SHOP(3), dict(shops=1, runnel=1)),
     ('Link', '16 m wide, 0.7 km', [('walk', WB, 3.5), ('trees', 'Trees', 1.5), ('cars', 'Cars', 3), ('cars', 'Cars', 3), ('trees', 'Trees', 1.5), ('walk', WB, 3.5)], HOME(), HOME(), dict(runnel=1)),
