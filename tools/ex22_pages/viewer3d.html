@@ -183,7 +183,7 @@ async function start() {
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
   const HORIZON = '#DCE8EA', scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, 4, 12000); scene.background = new THREE.Color(HORIZON); scene.fog = new THREE.Fog(HORIZON, 4600, 9500); cam.rotation.order = 'YXZ';
   const orbit = new OrbitControls(cam, view); orbit.maxPolarAngle = 1.53; orbit.minDistance = 30; orbit.maxDistance = 6400; orbit.zoomToCursor = true; orbit.screenSpacePanning = false;
-  orbit.keyPanSpeed = 40; orbit.listenToKeyEvents(window);
+  orbit.keyPanSpeed = 40; addEventListener('keydown', e => { if (e.altKey || e.metaKey) e.stopImmediatePropagation(); }); orbit.listenToKeyEvents(window);   // Alt and Cmd with an arrow belong to the browser
   scene.add(new THREE.HemisphereLight('#FFFFFF', '#CFCABB', 1.9));
   const sun = new THREE.DirectionalLight('#FFF6E8', 2.3), SUN = new THREE.Vector3(-1100, 1500, 1300).normalize(), MAP = Math.min(navigator.deviceMemory <= 4 ? 2048 : 4096, R.capabilities.maxTextureSize); sun.castShadow = true; sun.shadow.mapSize.set(MAP, MAP); scene.add(sun, sun.target);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 24), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true, fog: false, depthTest: false, depthWrite: false })); dome.renderOrder = -100; dome.frustumCulled = false; scene.add(dome);
@@ -301,7 +301,6 @@ async function start() {
     if (quick || calm) { cam.position.copy(pos); orbit.target.copy(target); orbit.update(); flight = null; orbit.enabled = mode === 'above'; } else { flight = { t: 0, p0: cam.position.clone(), q0: orbit.target.clone(), p1: pos, q1: target }; orbit.enabled = false; } ask();
   }
   orbit.addEventListener('start', used); orbit.addEventListener('change', () => { if (!drawing) ask(); });
-  orbit.addEventListener('end', () => { if (mode === 'above' && place && orbit.target.distanceTo(aim) > 80) { place = null; ui(); } });
 
   // -------------------------------------------------------------- shadows are drawn again only when the view has moved on
   const lit = { x: 1e9, z: 0, h: 1 };
@@ -313,18 +312,18 @@ async function start() {
   }
 
   // -------------------------------------------------------------- drawing, only when something changes
-  let queued = false, before = 0, rest = 0, moving = false, slow = false, pace = 0, ratio = Math.min(devicePixelRatio, 2); function ask() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
+  let queued = 0, before = 0, rest = 0, moving = false, slow = false, pace = 0, ratio = Math.min(devicePixelRatio, 2); function ask() { if (!queued) queued = requestAnimationFrame(frame); }
   function frame(now) {
-    queued = false; const real = (now - before) / 1000, dt = clamp(real, 0, .05); before = now; let busy = false; if (slow) { slow = false; ratio = Math.max(1, ratio * .75); R.setPixelRatio(ratio); }
+    queued = 0; const real = (now - before) / 1000, dt = clamp(real, 0, .05); before = now; let busy = false; if (slow) { slow = false; ratio = Math.max(1, ratio * .75); R.setPixelRatio(ratio); }
     if (flight) { const f = flight; f.t = Math.min(1, f.t + clamp(real, 0, .25) / 1.1); const s = f.t * f.t * (3 - 2 * f.t); cam.position.lerpVectors(f.p0, f.p1, s); orbit.target.lerpVectors(f.q0, f.q1, s); if (f.t === 1) { flight = null; orbit.enabled = mode === 'above'; } busy = true; }
     if (mode === 'street') { busy = walk(dt) || busy; cam.position.set(me.x, EYE, -me.y); cam.rotation.set(me.pitch, me.yaw, 0); cam.near = .25; scene.fog.near = 500; scene.fog.far = 4200; light(); }
-    else { drawing = true; orbit.update(); drawing = false; const t = orbit.target, x = clamp(t.x, -2100, 1700), z = clamp(t.z, -1700, 2100); cam.position.x += x - t.x; cam.position.z += z - t.z; t.x = x; t.z = z; const d = cam.position.distanceTo(t); cam.near = Math.max(1.5, Math.min(cam.position.y, d) * .12); scene.fog.near = Math.max(4600, d * 1.5); scene.fog.far = scene.fog.near * 2.05; }
+    else { drawing = true; orbit.update(); drawing = false; const t = orbit.target, x = clamp(t.x, -2100, 1700), z = clamp(t.z, -1700, 2100); cam.position.x += x - t.x; cam.position.z += z - t.z; t.x = x; t.z = z; if (!flight && place && t.distanceTo(aim) > 80) { place = null; ui(); } const d = cam.position.distanceTo(t); cam.near = Math.max(1.5, Math.min(cam.position.y, d) * .12); scene.fog.near = Math.max(4600, d * 1.5); scene.fog.far = scene.fog.near * 2.05; }
     cam.updateProjectionMatrix(); dome.position.copy(cam.position); R.render(scene, cam); if (mode === 'street' && sheets[plan]) drawMap();
     if (busy && moving && ratio > 1) { pace += (Math.min(real, .3) - pace) * .12; if (pace > .045) { pace = 0; slow = true; } } moving = busy;   // a slow device: fewer pixels rather than a jerky walk
     if (busy) ask(); else { clearTimeout(rest); rest = setTimeout(() => { if (light()) ask(); }, 140); }
   }
   function lens() { const w = view.clientWidth || 1, h = view.clientHeight || 1; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = mode === 'street' ? (cam.aspect < 1 ? 74 : 60) : cam.aspect < 1 ? 50 : 38; ask(); }
-  new ResizeObserver(() => { lens(); frame(performance.now()); }).observe(view);
+  new ResizeObserver(() => { lens(); cancelAnimationFrame(queued); frame(performance.now()); }).observe(view);
   view.addEventListener('webglcontextrestored', () => { light(true); ask(); });
 
   // -------------------------------------------------------------- the buttons
