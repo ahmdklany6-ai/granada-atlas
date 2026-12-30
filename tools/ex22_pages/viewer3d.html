@@ -12,30 +12,33 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #DCE8EA; color: var(--ink); font: 16px/1.4 "IBM Plex Sans", "IBM Plex Sans Arabic", "IBM Plex Sans Hebrew", Tahoma, Arial, sans-serif; }
 [hidden] { display: none !important; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-header { position: fixed; top: 12px; inset-inline: 12px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+header { position: fixed; top: 12px; inset-inline: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; pointer-events: none; }
 footer { position: fixed; bottom: 0; inset-inline: 0; display: grid; justify-items: center; gap: 10px; pointer-events: none; }
 .group { display: flex; gap: 3px; padding: 3px; border-radius: 11px; background: var(--paper); box-shadow: 0 1px 6px #29100c3d; pointer-events: auto; }
 button { font: inherit; min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); white-space: nowrap; cursor: pointer; flex: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 button[aria-pressed=true] { background: var(--red); color: #fff; }
 button:focus-visible, canvas:focus-visible { outline: 3px solid #1B3557; outline-offset: 2px; }
+#view:focus-visible { outline-offset: -4px; }
 #plans button { font-weight: 600; }
+#langs { margin-inline-start: auto; }
 #langs button { padding: 0 8px; }
 #places { display: flex; gap: 8px; max-width: 100%; padding: 0 12px 14px; overflow-x: auto; justify-content: safe center; pointer-events: auto; }
 #places button { background: var(--paper); box-shadow: 0 1px 5px #29100c33; }
 #places button[aria-pressed=true] { background: var(--red); }
 #hint { margin: 0 12px; padding: 7px 14px; border-radius: 8px; background: #29100cd9; color: #fff; font-size: 15px; text-align: center; }
-#plan { position: fixed; top: 74px; inset-inline-end: 12px; width: 168px; height: 168px; border-radius: 11px; border: 3px solid var(--paper); background: var(--paper); box-shadow: 0 1px 6px #29100c3d; cursor: pointer; }
-#pad { position: fixed; bottom: 136px; inset-inline-end: 12px; display: grid; grid-template-columns: repeat(3, 50px); gap: 4px; touch-action: none; }
+#plan { position: fixed; top: 74px; left: 12px; touch-action: none; width: 168px; height: 168px; border-radius: 11px; border: 3px solid var(--paper); background: var(--paper); box-shadow: 0 1px 6px #29100c3d; cursor: pointer; }
+#pad { position: fixed; bottom: 136px; right: 12px; display: grid; grid-template-columns: repeat(3, 50px); gap: 4px; touch-action: none; }
 #pad button { min-height: 50px; padding: 0; display: grid; place-items: center; background: var(--paper); box-shadow: 0 1px 5px #29100c33; touch-action: none; }
 #pad button:active { background: var(--red); color: #fff; }
 #pad svg { width: 24px; height: 24px; }
 #wait { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; font-size: 20px; text-align: center; pointer-events: none; }
-@media (max-width: 600px) { button { padding: 0 11px; } #plan { width: 124px; height: 124px; } #pad { bottom: 182px; } }
+@media (max-width: 600px) { header { inset-inline: 8px; } button { padding: 0 11px; } #plans button:lang(en) { padding: 0 4px; font-size: 14px; } #plan { width: 124px; height: 124px; } #pad { bottom: 182px; } }
+@media (max-width: 350px) { #plan { top: 124px; } }   /* the languages stand in a second row there */
 @media (max-height: 520px) { #plan { width: 112px; height: 112px; } #pad { bottom: 74px; } footer { gap: 6px; } #places { padding-bottom: 8px; } }
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0"></canvas>
+<canvas id="view" tabindex="0" role="application"></canvas>
 <header><div class="group" id="plans"></div><div class="group" id="langs"></div></header>
 <canvas id="plan" width="480" height="480" hidden></canvas>
 <div id="pad" dir="ltr" hidden>
@@ -45,22 +48,21 @@ button:focus-visible, canvas:focus-visible { outline: 3px solid #1B3557; outline
   <button data-key="right" style="grid-area:2/3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6 5 5-5 5M20 11h-9a6 6 0 0 0-6 6v2"/></svg></button>
 </div>
 <footer><p id="hint" hidden></p><div class="group" id="modes"></div><nav id="places"></nav></footer>
-<p id="wait"></p>
+<p id="wait">جاري التحميل…</p>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+let THREE, OrbitControls;   // they are loaded in start(), so that the words and the buttons are there at once
 
 // ---------------------------------------------------------------- words
 const TEXT = {
-  ar: { plan: 'البديل', above: 'من فوق', street: 'بالشارع', wait: 'جاري التحميل…', fail: 'ما اشتغل العرض على هاد الجهاز',
-    turn: 'اسحبوا لتلفوا، وقرّبوا بإصبعين أو بالعجلة', walk: 'اسحبوا لتتلفتوا، واكبسوا على الأرض لتمشوا', map: 'خريطة صغيرة: اكبسوا لتنزلوا بمكان ثاني', ahead: 'لقدام', back: 'لورا', left: 'لف شمال', right: 'لف يمين',
-    all: 'كل القاعدة', homes: 'البيوت', park: 'البارك', main: 'الشارع الرئيسي', offices: 'المكاتب', square: 'الساحة', school: 'المدرسة الزراعية', fields: 'الحقول', old: 'القاعدة القديمة', students: 'سكن الطلاب', labs: 'المختبرات', uni: 'الجامعة', columns: 'المبنى على العواميد', glass: 'الحمموت' },
-  he: { plan: 'חלופה', above: 'מלמעלה', street: 'ברחוב', wait: 'טוען…', fail: 'התצוגה לא עובדת במכשיר הזה',
+  ar: { plan: 'البديل', above: 'من فوق', street: 'بالشارع', wait: 'جاري التحميل…', fail: 'ما اشتغل العرض على هاد الجهاز', net: 'ما نزل المودل. افحصوا الإنترنت واكبسوا على البديل كمان مرة',
+    turn: 'اسحبوا لتلفوا، وقرّبوا بإصبعين أو بالعجلة', walk: 'اسحبوا لتتلفتوا، واكبسوا على الأرض لتمشوا', map: 'خريطة صغيرة: اكبسوا لتنزلوا بمكان ثاني', ahead: 'لقدام', back: 'لورا', left: 'لفوا شمال', right: 'لفوا يمين',
+    all: 'كل القاعدة', homes: 'البيوت', park: 'البارك', main: 'الشارع الرئيسي', offices: 'المكاتب', square: 'الساحة', school: 'المدرسة الزراعية', fields: 'الحقول', old: 'القاعدة القديمة', students: 'سكن الطلاب', labs: 'المختبرات', uni: 'الجامعة', columns: 'المبنى على العواميد', glass: 'الدفيئات' },
+  he: { plan: 'חלופה', above: 'מלמעלה', street: 'ברחוב', wait: 'טוען…', fail: 'התצוגה לא עובדת במכשיר הזה', net: 'המודל לא ירד. בדקו את האינטרנט ולחצו שוב על החלופה',
     turn: 'גררו כדי לסובב, והתקרבו בשתי אצבעות או בגלגלת', walk: 'גררו כדי להסתכל סביב, ולחצו על הקרקע כדי ללכת', map: 'מפה קטנה: לחצו כדי לרדת במקום אחר', ahead: 'קדימה', back: 'אחורה', left: 'פנייה שמאלה', right: 'פנייה ימינה',
-    all: 'כל הבסיס', homes: 'הבתים', park: 'הפארק', main: 'הרחוב הראשי', offices: 'המשרדים', square: 'הכיכר', school: 'בית הספר לחקלאות', fields: 'השדות', old: 'הבסיס הישן', students: 'מעונות סטודנטים', labs: 'המעבדות', uni: 'האוניברסיטה', columns: 'הבניין על העמודים', glass: 'החממות' },
-  en: { plan: 'Alternative', above: 'From above', street: 'In the street', wait: 'Loading…', fail: 'The 3D view does not work on this device',
-    turn: 'Drag to turn, zoom with two fingers or the wheel', walk: 'Drag to look around, tap the ground to walk there', map: 'Key map: tap to go down somewhere else', ahead: 'Forward', back: 'Back', left: 'Turn left', right: 'Turn right',
+    all: 'כל הבסיס', homes: 'הבתים', park: 'הפארק', main: 'הרחוב הראשי', offices: 'המשרדים', square: 'הכיכר', school: 'בית הספר לחקלאות', fields: 'השדות', old: 'הבסיס הישן', students: 'מעונות הסטודנטים', labs: 'המעבדות', uni: 'האוניברסיטה', columns: 'הבניין על העמודים', glass: 'החממות' },
+  en: { plan: 'Alternative', above: 'From above', street: 'In the street', wait: 'Loading…', fail: 'The 3D view does not work on this device', net: 'The model did not arrive. Check the internet and press the alternative again',
+    turn: 'Drag to turn, zoom with two fingers or the wheel', walk: 'Drag to look, tap the ground to walk', map: 'Small map: tap to go down somewhere else', ahead: 'Forward', back: 'Back', left: 'Turn left', right: 'Turn right',
     all: 'Whole base', homes: 'Homes', park: 'Park', main: 'Main street', offices: 'Offices', square: 'Square', school: 'Farming school', fields: 'Fields', old: 'Old base', students: 'Student homes', labs: 'Labs', uni: 'University', columns: 'Building on columns', glass: 'Greenhouses' },
 };
 // ---------------------------------------------------------------- places, metres: x to the east, y to the north
@@ -68,7 +70,7 @@ const TEXT = {
 const PLACES = {
   1: {
     all: { from: [-900, 1500, -2350, 80, 120], tall: [-620, 5000, -3300, -150, -200] },
-    homes: { from: [-930, 330, 90, -560, 640], stand: [-764, 602, 93] },
+    homes: { from: [-930, 330, 90, -560, 640], stand: [-915, 601, 92] },
     park: { from: [-640, 230, 90, -410, 470], stand: [-411, 398, 0] },
     main: { from: [250, 300, -640, 560, 40], stand: [553, -150, 2] },
     offices: { from: [40, 340, 250, 440, 720], stand: [438, 860, 200] },
@@ -97,7 +99,7 @@ const GROUND = {
   'Offices, land': '#EADFC6', 'Labs, land': '#CFDAD8', 'Public, land': '#EACBA8', 'Schools, land': '#EACBA8', 'Old base, land': '#EADDB9', 'Farming school, land': '#E3D8B0', 'University, land': '#E3D8B0', 'Fields': '#CFCB8C', 'Test fields': '#C4C782', 'Greenhouses, land': '#C9D9D0',
   'Train': '#C9C2B6', 'Lawns': '#A5B36B', 'Square lawns': '#A5B36B', 'Plazas': '#D9A58C', 'Squares': '#D9A58C', 'Water in the squares': '#96C4D7', 'Paths': '#F3E8CE', 'Parking and loading': '#B5ACA3', 'Field lanes': '#E6DDBB', 'Green walk': '#F0DFB9', 'Lanes for people and bikes': '#F3E8CE', 'Brick lanes': '#C98A6B',
   'Brick ground under the columns': '#CF9678', 'Old base, streets': '#D6CDBE', 'Park, ways for people': '#F3E8CE', 'Pavements': '#F1E9D8', 'Park, middle square': '#D9A58C', 'Park, play areas': '#E8BA60', 'Park, water play': '#96C4D7', 'Park, sport field': '#BE6E54', 'Park, sport lines': '#FFFFFF',
-  'New streets': '#B3AAA2', 'Cross streets': '#A79C94', 'River': '#6E9DB5', 'Water channels and pool': '#6FA6C4', 'Main street': '#F1E7D2', 'Main street, bikes': '#992B2A', 'Main street, cars': '#A79C94', 'Main street, grass': '#A5B36B', 'Main street, rails': '#4C4640',
+  'New streets': '#B3AAA2', 'Cross streets': '#A79C94', 'River': '#6E9DB5', 'Surroundings, bridges': '#F8F6F0', 'Water channels and pool': '#6FA6C4', 'Main street': '#F1E7D2', 'Main street, bikes': '#992B2A', 'Main street, cars': '#A79C94', 'Main street, grass': '#A5B36B', 'Main street, rails': '#4C4640',
 };
 const CROPS = ['#CFCB8C', '#C3C67F', '#D8CE98', '#B7BF76'];
 
@@ -106,7 +108,7 @@ const $ = id => document.getElementById(id), view = $('view'), calm = matchMedia
 let lang = 'ar', plan = location.hash === '#alternative-2' ? 2 : 1, mode = 'above', place = 'all', status = 'wait', got = 0, seen = { above: false, street: false };
 try { lang = localStorage.getItem('alt3d.lang') || 'ar'; } catch (e) {}
 if (!TEXT[lang]) lang = 'ar';
-let choosePlan = () => {}, chooseMode = () => {}, choosePlace = () => {};
+let choosePlan = n => { plan = n; if (!PLACES[n][place]) place = 'all'; ui(); }, chooseMode = () => {}, choosePlace = () => {};
 function fill(box, items) {   // items: [text, pressed, action]; buttons are kept, so that the keyboard focus stays
   while (box.children.length > items.length) box.lastChild.remove();
   items.forEach(([text, on, action], i) => {
@@ -125,7 +127,7 @@ function ui() {
   $('plan').setAttribute('aria-label', t.map); $('plan').title = t.map;
   $('pad').hidden = $('plan').hidden = mode !== 'street' || !!status;
   $('hint').textContent = mode === 'street' ? t.walk : t.turn; $('hint').hidden = !!status || seen[mode];
-  $('wait').textContent = status ? t[status] : '';
+  $('wait').textContent = status ? t[status] : ''; view.setAttribute('aria-label', `${t.plan} ${plan}, ${t[mode]}`);
 }
 ui();
 
@@ -168,28 +170,30 @@ function makeGrid(polygons) {   // which buildings stand near a point
   }
   return g;
 }
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), json = async f => {   // reads a data file and shows how much has arrived
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), net = p => p.catch(e => { throw Object.assign(new Error(e.message), { net: true }); }), json = f => net((async () => {   // reads a data file and shows how much has arrived
   const r = await fetch(f); if (!r.ok) throw new Error(f + ' ' + r.status); if (!r.body) return r.json();
-  const parts = []; for (const s = r.body.getReader(); ;) { const { done, value } = await s.read(); if (done) break; parts.push(value); got += value.length; if (status === 'wait') $('wait').textContent = `${TEXT[lang].wait} ${(got / 1e6).toFixed(1)} MB`; }
+  const parts = []; for (const s = r.body.getReader(); ;) { const { done, value } = await s.read(); if (done) break; parts.push(value); got += value.length; if (status === 'wait') $('wait').textContent = `${TEXT[lang].wait} \u2066${(got / 1e6).toFixed(1)} MB\u2069`; }
   return JSON.parse(await new Blob(parts).text());
-};
+})());
 
 async function start() {
-  const first = Promise.all([json('towns.json'), json(`alternative${plan}.json`)]);
+  const now = plan, [three, controls, towns, data] = await Promise.all([net(import('three')), net(import('three/addons/controls/OrbitControls.js')), json('towns.json'), json(`alternative${now}.json`)]); THREE = three; OrbitControls = controls.OrbitControls;
   // -------------------------------------------------------------- renderer, light, sky
   const R = new THREE.WebGLRenderer({ canvas: view, antialias: true }); R.setPixelRatio(Math.min(devicePixelRatio, 2));
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
   const HORIZON = '#DCE8EA', scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, 4, 12000); scene.background = new THREE.Color(HORIZON); scene.fog = new THREE.Fog(HORIZON, 4600, 9500); cam.rotation.order = 'YXZ';
   const orbit = new OrbitControls(cam, view); orbit.maxPolarAngle = 1.53; orbit.minDistance = 30; orbit.maxDistance = 6400; orbit.zoomToCursor = true; orbit.screenSpacePanning = false;
+  orbit.keyPanSpeed = 40; orbit.listenToKeyEvents(window);
   scene.add(new THREE.HemisphereLight('#FFFFFF', '#CFCABB', 1.9));
-  const sun = new THREE.DirectionalLight('#FFF6E8', 2.3), SUN = new THREE.Vector3(-1100, 1500, 1300).normalize(), MAP = Math.min(4096, R.capabilities.maxTextureSize); sun.castShadow = true; sun.shadow.mapSize.set(MAP, MAP); scene.add(sun, sun.target);
+  const sun = new THREE.DirectionalLight('#FFF6E8', 2.3), SUN = new THREE.Vector3(-1100, 1500, 1300).normalize(), MAP = Math.min(navigator.deviceMemory <= 4 ? 2048 : 4096, R.capabilities.maxTextureSize); sun.castShadow = true; sun.shadow.mapSize.set(MAP, MAP); scene.add(sun, sun.target);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 24), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true, fog: false, depthTest: false, depthWrite: false })); dome.renderOrder = -100; dome.frustumCulled = false; scene.add(dome);
   { const p = dome.geometry.attributes.position, c = [], low = new THREE.Color(HORIZON), top = new THREE.Color('#9DBFD0'), k = new THREE.Color(); for (let i = 0; i < p.count; i++) { k.copy(low).lerp(top, clamp(p.getY(i) / 1700, 0, 1)); c.push(k.r, k.g, k.b); } dome.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
   const lambert = (color, more) => new THREE.MeshLambertMaterial({ color, ...more });
-  const WHITE = lambert('#FFFFFF', { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), LINE = new THREE.LineBasicMaterial({ color: '#A79F90' });
+  const WHITE = lambert('#FFFFFF', { shadowSide: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), LINE = new THREE.LineBasicMaterial({ color: '#A79F90' });
 
+  // both faces of the buildings throw a shadow: otherwise light leaks through the joint between two storeys
   // the ground is one level: its layers are painted one after the other, and everything that stands comes later
-  let order = -90; const paint = (group, geo, more) => { const m = new THREE.Mesh(geo, lambert(more.color || '#fff', { ...more, depthTest: false, depthWrite: false })); m.renderOrder = order; order += .5; m.receiveShadow = true; group.add(m); };
+  let order = -90; const paint = (group, geo, more) => { const m = new THREE.Mesh(geo, lambert(more.color || '#fff', { ...more, depthTest: false, depthWrite: false })); m.renderOrder = order; order += .4; m.receiveShadow = true; group.add(m); };
   const crop = CROPS.map(c => { const e = document.createElement('canvas'); e.width = e.height = 64; const x = e.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 64); x.fillStyle = '#7F8B4426'; x.fillRect(0, 0, 64, 26); const t = new THREE.CanvasTexture(e); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1 / 9, 1 / 9); t.rotation = .21; return t; });
   function floor(group, layers) {
     for (const [name, polygons] of layers) {
@@ -200,7 +204,7 @@ async function start() {
   const stand = (group, geo, material, casts = true) => { const m = new THREE.Mesh(geo, material); m.castShadow = casts; m.receiveShadow = true; group.add(m); return m; };
 
   // -------------------------------------------------------------- the towns around, the same for both alternatives
-  const [towns, data] = await first, around = new THREE.Group(); scene.add(around);
+  const around = new THREE.Group(); scene.add(around);
   { const g = new THREE.CircleGeometry(11000, 48); g.rotateX(-Math.PI / 2); paint(around, g, { color: '#EDEAE0' }); }
   floor(around, towns.ground);
   { const h = heap(); for (const [floors, p] of towns.houses) { sides(h, p, 0, floors * 3.3); sheet(h, p, floors * 3.3); } stand(around, geometry(h), lambert('#F6F3EC')); }
@@ -226,7 +230,9 @@ async function start() {
       I.castShadow = I.receiveShadow = K.castShadow = true; I.frustumCulled = K.frustumCulled = false; G.add(I, K);
     }
     const navy = lambert('#1B3557'), pane = lambert('#CFE0E4'); for (const [x, y, a] of D.trams) { const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(34, 3.1, 2.65), navy), band = new THREE.Mesh(new THREE.BoxGeometry(32, 1.1, 2.75), pane); body.position.y = 2; band.position.y = 2.5; body.castShadow = true; g.add(body, band); g.position.set(x, 0, -y); g.rotation.y = a * Math.PI / 180; G.add(g); }
-    groups[n] = G; G.visible = n === plan; scene.add(G); grids[n] = makeGrid([...D.blocks.filter(b => b[1][0] < 2.5).map(b => b[2]), ...D.glass.map(([a, c, b, d]) => [[a, c, b, c, b, d, a, d]])]);
+    groups[n] = G; G.visible = n === plan; scene.add(G); grids[n] = makeGrid([...D.blocks.filter(b => b[1][0] < 2.5).map(b => b[2]), ...D.glass.map(([a, c, b, d]) => [[a, c, b, c, b, d, a, d]]),
+      ...D.columns.map(([x, y]) => [[x - .7, y - .7, x + .7, y - .7, x + .7, y + .7, x - .7, y + .7]]), ...D.play.filter(b => b[1][0] < 1.7 && b[1][1] > .5).map(b => b[2]),
+      ...D.trams.map(([x, y, a]) => { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); return [[[17, 1.4], [-17, 1.4], [-17, -1.4], [17, -1.4]].flatMap(([u, v]) => [x + u * c - v * s, y + u * s + v * c])]; })]);
     // key map
     const e = document.createElement('canvas'); e.width = e.height = 480; const x = e.getContext('2d'), trace = r => { for (let i = 0; i < r.length; i += 2) { const [u, v] = toMap(r[i], r[i + 1]); i ? x.lineTo(u, v) : x.moveTo(u, v); } x.closePath(); }; x.fillStyle = '#EDEAE0'; x.fillRect(0, 0, 480, 480);
     for (const [name, polygons] of [...towns.ground, ...D.ground]) { x.fillStyle = GROUND[name] || '#DAD5AE'; x.beginPath(); for (const p of polygons) p.forEach(trace); x.fill('evenodd'); }
@@ -238,7 +244,7 @@ async function start() {
   // -------------------------------------------------------------- walking
   const EYE = 1.7, me = { x: 0, y: 0, yaw: 0, pitch: 0, way: null }, held = new Set(); let fast = false;
   const hit = (x, y) => [0, plan].some(k => (grids[k]?.get(Math.floor(x / CELL) + ',' + Math.floor(y / CELL)) || []).some(p => inside(p, x, y)));
-  const blocked = (x, y, m = .7) => hit(x, y) || hit(x + m, y) || hit(x - m, y) || hit(x, y + m) || hit(x, y - m);
+  const AROUND = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]), blocked = (x, y, m = .7) => hit(x, y) || AROUND.some(([a, b]) => hit(x + a * m, y + b * m));
   const inWorld = (x, y) => [clamp(x, -2130, 1760), clamp(y, -2180, 1720)];
   function free(x, y) { [x, y] = inWorld(x, y); if (!blocked(x, y, 1.6)) return [x, y]; for (let r = 2; r < 160; r += 2) for (let a = 0; a < 6.28; a += Math.min(.5, 3 / r)) { const u = x + r * Math.cos(a), v = y + r * Math.sin(a); if (!blocked(u, v, 1.6)) return [u, v]; } return [x, y]; }
   function put(x, y, yaw) { [me.x, me.y] = free(x, y); if (yaw !== undefined) { me.yaw = yaw; me.pitch = .03; } me.way = null; ask(); }
@@ -247,10 +253,12 @@ async function start() {
     const turn = held.has('left') - held.has('right'), move = held.has('ahead') - held.has('back');
     if (turn) me.yaw += turn * 1.3 * dt;
     if (move) { me.way = null; go(move * (fast ? 24 : 8) * dt); }
+    const at = place && PLACES[plan][place]?.stand; if (at && Math.hypot(me.x - at[0], me.y - at[1]) > 90) { place = null; ui(); }
     return !!(me.way || turn || move);
   }
   function go(d) {   // straight on, or along the wall
-    const dx = -Math.sin(me.yaw) * d, dy = Math.cos(me.yaw) * d; for (const [u, v] of [[dx, dy], [dx, 0], [0, dy]]) { const [x, y] = inWorld(me.x + u, me.y + v); if ((u || v) && !blocked(x, y)) { me.x = x; me.y = y; return; } }
+    const dx = -Math.sin(me.yaw) * d, dy = Math.cos(me.yaw) * d;
+    for (const a of [0, .3, -.3, .6, -.6, .9, -.9, 1.2, -1.2]) { const c = Math.cos(a), s = Math.sin(a), [x, y] = inWorld(me.x + (dx * c - dy * s) * c, me.y + (dx * s + dy * c) * c); if (!blocked(x, y)) { me.x = x; me.y = y; return; } }
   }
   const ray = new THREE.Raycaster(), level = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), spot = new THREE.Vector3();
   function pointed(e) {   // the place on the ground under the finger, at most 120 m away
@@ -266,17 +274,19 @@ async function start() {
   const used = () => { if (!seen[mode]) { seen[mode] = true; ui(); } };
   view.addEventListener('pointerdown', e => { if (mode !== 'street') return; view.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); tap = fingers.size === 1 && e.button === 0 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; });
   view.addEventListener('pointermove', e => {
-    if (mode !== 'street') return; const f = fingers.get(e.pointerId);
+    if (mode !== 'street') return; const f = fingers.get(e.pointerId); if (f && e.pointerType === 'mouse' && !e.buttons) { fingers.delete(e.pointerId); tap = null; return; }
     if (!f) { if (e.pointerType === 'mouse') { const p = pointed(e); mark.visible = p.near && !hit(p.x, p.y); mark.position.set(p.x, .02, -p.y); mark.scale.setScalar(Math.max(1, Math.hypot(p.x - me.x, p.y - me.y) / 14)); ask(); } return; }
     const dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY; if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 9) { tap = null; used(); } if (fingers.size > 1 || tap) return;
     const k = cam.fov * Math.PI / 180 / view.clientHeight; me.yaw += dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); ask();
   });
   const lift = e => { fingers.delete(e.pointerId); if (mode === 'street' && tap && e.type === 'pointerup' && e.timeStamp - tap.t < 500) { walkTo(e); used(); } tap = null; };
   view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift); view.addEventListener('pointerleave', () => { if (mark.visible) { mark.visible = false; ask(); } });
+  view.addEventListener('contextmenu', e => e.preventDefault());
   view.addEventListener('wheel', e => { if (mode !== 'street') return; e.preventDefault(); me.way = null; const d = clamp(-e.deltaY * .04, -6, 6); for (let i = 0; i < 6; i++) go(d / 6); ask(); }, { passive: false });
-  for (const b of $('pad').children) { const k = b.dataset.key, off = () => held.delete(k); b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); held.add(k); used(); ask(); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault()); b.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); held.add(k); ask(); } }); b.addEventListener('keyup', off); }
+  for (const b of $('pad').children) { const k = b.dataset.key, off = () => held.delete(k); b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); held.add(k); used(); ask(); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault()); b.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); held.add(k); ask(); } }); b.addEventListener('keyup', off); b.addEventListener('click', e => { if (!e.detail) { held.add(k); ask(); setTimeout(off, 300); } }); }
   const KEYS = { ArrowUp: 'ahead', KeyW: 'ahead', ArrowDown: 'back', KeyS: 'back', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   addEventListener('keydown', e => { fast = e.shiftKey; const k = KEYS[e.code]; if (!k || mode !== 'street' || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); held.add(k); used(); ask(); });
+  addEventListener('keydown', e => { const k = { '+': .85, '=': .85, '-': 1.18 }[e.key]; if (!k || mode === 'street' || flight || e.ctrlKey || e.metaKey) return; cam.position.sub(orbit.target).multiplyScalar(k).add(orbit.target); ask(); });
   addEventListener('keyup', e => { fast = e.shiftKey; held.delete(KEYS[e.code]); }); addEventListener('blur', () => held.clear());
   $('plan').addEventListener('click', e => { const b = $('plan').getBoundingClientRect(), i = $('plan').clientLeft, s = $('plan').clientWidth; put(FRAME[0] + (e.clientX - b.left - i) / s * FRAME[2], FRAME[1] - (e.clientY - b.top - i) / s * FRAME[2]); place = null; ui(); });
   function drawMap() {
@@ -285,13 +295,13 @@ async function start() {
   }
 
   // -------------------------------------------------------------- from above
-  let flight = null;
+  let flight = null, drawing = false; const aim = new THREE.Vector3();
   function fly(v, quick) {
-    const tall = cam.aspect < .8 && v.tall, [x, h, y, tx, ty] = tall || v.from, k = cam.aspect < 1 && !tall ? Math.min(1.5, .7 / cam.aspect) : 1, target = new THREE.Vector3(tx, 0, -ty), pos = new THREE.Vector3(x, h, -y).sub(target).multiplyScalar(k).add(target);
+    const tall = cam.aspect < .8 && v.tall, [x, h, y, tx, ty] = tall || v.from, k = cam.aspect < 1 && !tall ? Math.min(1.5, .7 / cam.aspect) : 1, target = new THREE.Vector3(tx, 0, -ty), pos = new THREE.Vector3(x, h, -y).sub(target).multiplyScalar(k).add(target); aim.copy(target); before = performance.now();
     if (quick || calm) { cam.position.copy(pos); orbit.target.copy(target); orbit.update(); flight = null; orbit.enabled = mode === 'above'; } else { flight = { t: 0, p0: cam.position.clone(), q0: orbit.target.clone(), p1: pos, q1: target }; orbit.enabled = false; } ask();
   }
-  orbit.addEventListener('start', used); orbit.addEventListener('change', () => ask());
-  orbit.addEventListener('end', () => { if (mode !== 'above' || !place) return; const f = PLACES[plan][place]?.from; if (f && Math.hypot(orbit.target.x - f[3], -orbit.target.z - f[4]) > 80) { place = null; ui(); } });
+  orbit.addEventListener('start', used); orbit.addEventListener('change', () => { if (!drawing) ask(); });
+  orbit.addEventListener('end', () => { if (mode === 'above' && place && orbit.target.distanceTo(aim) > 80) { place = null; ui(); } });
 
   // -------------------------------------------------------------- shadows are drawn again only when the view has moved on
   const lit = { x: 1e9, z: 0, h: 1 };
@@ -303,24 +313,27 @@ async function start() {
   }
 
   // -------------------------------------------------------------- drawing, only when something changes
-  let queued = false, before = 0, rest = 0; function ask() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
+  let queued = false, before = 0, rest = 0, moving = false, slow = false, pace = 0, ratio = Math.min(devicePixelRatio, 2); function ask() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
   function frame(now) {
-    queued = false; const real = (now - before) / 1000, dt = clamp(real, 0, .05); before = now; let busy = false;
+    queued = false; const real = (now - before) / 1000, dt = clamp(real, 0, .05); before = now; let busy = false; if (slow) { slow = false; ratio = Math.max(1, ratio * .75); R.setPixelRatio(ratio); }
     if (flight) { const f = flight; f.t = Math.min(1, f.t + clamp(real, 0, .25) / 1.1); const s = f.t * f.t * (3 - 2 * f.t); cam.position.lerpVectors(f.p0, f.p1, s); orbit.target.lerpVectors(f.q0, f.q1, s); if (f.t === 1) { flight = null; orbit.enabled = mode === 'above'; } busy = true; }
     if (mode === 'street') { busy = walk(dt) || busy; cam.position.set(me.x, EYE, -me.y); cam.rotation.set(me.pitch, me.yaw, 0); cam.near = .25; scene.fog.near = 500; scene.fog.far = 4200; light(); }
-    else { orbit.update(); const t = orbit.target, x = clamp(t.x, -2100, 1700), z = clamp(t.z, -1700, 2100); cam.position.x += x - t.x; cam.position.z += z - t.z; t.x = x; t.z = z; const d = cam.position.distanceTo(t); cam.near = Math.max(1.5, Math.min(cam.position.y, d) * .12); scene.fog.near = Math.max(4600, d * 1.5); scene.fog.far = scene.fog.near * 2.05; }
-    cam.updateProjectionMatrix(); dome.position.copy(cam.position); R.render(scene, cam); if (mode === 'street') drawMap();
+    else { drawing = true; orbit.update(); drawing = false; const t = orbit.target, x = clamp(t.x, -2100, 1700), z = clamp(t.z, -1700, 2100); cam.position.x += x - t.x; cam.position.z += z - t.z; t.x = x; t.z = z; const d = cam.position.distanceTo(t); cam.near = Math.max(1.5, Math.min(cam.position.y, d) * .12); scene.fog.near = Math.max(4600, d * 1.5); scene.fog.far = scene.fog.near * 2.05; }
+    cam.updateProjectionMatrix(); dome.position.copy(cam.position); R.render(scene, cam); if (mode === 'street' && sheets[plan]) drawMap();
+    if (busy && moving && ratio > 1) { pace += (Math.min(real, .3) - pace) * .12; if (pace > .045) { pace = 0; slow = true; } } moving = busy;   // a slow device: fewer pixels rather than a jerky walk
     if (busy) ask(); else { clearTimeout(rest); rest = setTimeout(() => { if (light()) ask(); }, 140); }
   }
   function lens() { const w = view.clientWidth || 1, h = view.clientHeight || 1; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = mode === 'street' ? (cam.aspect < 1 ? 74 : 60) : cam.aspect < 1 ? 50 : 38; ask(); }
-  new ResizeObserver(lens).observe(view);
+  new ResizeObserver(() => { lens(); frame(performance.now()); }).observe(view);
+  view.addEventListener('webglcontextrestored', () => { light(true); ask(); });
 
   // -------------------------------------------------------------- the buttons
   const load = {}; const get = n => load[n] ||= json(`alternative${n}.json`).then(d => build(n, d));
   choosePlan = async n => {
-    if (n === plan) return; plan = n; try { history.replaceState(null, '', '#alternative-' + n); } catch (e) {} if (place && !PLACES[n][place]) place = null; ui();
-    if (!groups[n]) { status = 'wait'; ui(); try { await get(n); status = ''; } catch (e) { console.error(e); load[n] = null; status = 'fail'; } ui(); if (plan !== n) return; }
-    for (const k in groups) groups[k].visible = +k === plan; if (mode === 'street') { [me.x, me.y] = free(me.x, me.y); me.way = null; } light(true); ask();
+    if (n === plan && groups[n]) return; plan = n; try { history.replaceState(null, '', '#alternative-' + n); } catch (e) {} if (place && !PLACES[n][place]) place = null;
+    const only = () => { for (const k in groups) groups[k].visible = +k === plan; }; status = groups[n] ? '' : 'wait'; only(); ui(); ask();
+    if (status) { let s = ''; try { await get(n); } catch (e) { console.error(e); load[n] = null; s = e.net ? 'net' : 'fail'; } if (plan !== n) return; status = s; only(); ui(); }
+    if (mode === 'street') { [me.x, me.y] = free(me.x, me.y); me.way = null; } light(true); ask();
   };
   addEventListener('hashchange', () => choosePlan(location.hash === '#alternative-2' ? 2 : 1));
   chooseMode = m => {
@@ -332,10 +345,10 @@ async function start() {
   const show = () => $('places').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm ? 'auto' : 'smooth' });
   choosePlace = k => { place = k; if (k === 'all' && mode === 'street') { chooseMode('above'); return; } const v = PLACES[plan][k]; if (mode === 'street') { put(v.stand[0], v.stand[1], -v.stand[2] * Math.PI / 180); light(true); } else fly(v); ui(); show(); };
 
-  build(plan, data); load[plan] = Promise.resolve(); lens(); fly(PLACES[plan].all, true); light(true); status = ''; ui(); ask();
-  get(3 - plan).catch(e => { console.error(e); load[3 - plan] = null; }); window.viewer = { me, cam, orbit };   // for the tests
+  const wish = plan; plan = now; build(now, data); load[now] = Promise.resolve(); place = 'all'; lens(); fly(PLACES[now].all, true); light(true); status = ''; ui(); ask();
+  get(3 - now).catch(e => { console.error(e); load[3 - now] = null; }); if (wish !== now) choosePlan(wish); window.viewer = { me, cam, orbit, scene };   // for the tests
 }
-start().catch(e => { console.error(e); status = 'fail'; ui(); });
+start().catch(e => { console.error(e); status = e.net ? 'net' : 'fail'; ui(); if (e.net) choosePlan = n => { try { history.replaceState(null, '', '#alternative-' + n); } catch (e) {} location.reload(); }; });
 </script>
 </body>
 </html>
