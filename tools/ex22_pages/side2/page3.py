@@ -20,6 +20,11 @@ def s07(top=7.7):
     y=top+55.8; h=146.77*5060/6120; g=clip('h56',X[2],y,146.77,h,f'<image href="file://{O}h56.jpg" x="{f(X[2])}" y="{f(y)}" width="146.77" height="{f(h)}" preserveAspectRatio="none"/>')
     fr=Frame(440060,4111740,6120/146.77,X[2],y,146.77,h); g+=part('base56',lambda o:f'<path d="{fr.area(base_of(o))}" fill="none" stroke="{BLK}" stroke-width=".35" stroke-linejoin="round"/>')
     return g+label(X[2],y+h+3.9,'1956',7.6,RED,sp=.01,a='start')+bars(X[2],top+48.6,CW,9.6),sec('07',X[2],top,146.77,True)
-AGREED=[s06,axmap,s07]
+def s08(top=7.7):
+    """two columns: text and the map of the ten busiest links with the borders of the five towns (links10.py)"""
+    from links10 import links10
+    y=top+55.8; h=146.77*5060/6120
+    return part('links10',lambda o:links10(o,X[0],y,146.77,h))+label(X[0],y+h+3.9,'TRIPS A DAY',6.2,RED,a='start')+label(X[0]+17,y+h+3.9,'2020',7.6,RED,sp=.01,a='start'),sec('08',X[0],top,146.77,True)
+AGREED=[s06,axmap,s07,s08]
 if __name__=='__main__':
     r=[g() for g in AGREED]; write(''.join(a for a,_ in r),''.join(b for _,b in r))
