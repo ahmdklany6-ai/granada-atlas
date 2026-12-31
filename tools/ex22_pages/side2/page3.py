@@ -18,6 +18,7 @@ def axmap(top=81):
 def s07(top=7.7):
     """two columns: text, homes by decade, and the 1956 photo with only the homes of that time in red (pic56.py)"""
     y=top+55.8; h=146.77*5060/6120; g=clip('h56',X[2],y,146.77,h,f'<image href="file://{O}h56.jpg" x="{f(X[2])}" y="{f(y)}" width="146.77" height="{f(h)}" preserveAspectRatio="none"/>')
+    fr=Frame(440060,4111740,6120/146.77,X[2],y,146.77,h); g+=part('base56',lambda o:f'<path d="{fr.area(base_of(o))}" fill="none" stroke="{BLK}" stroke-width=".35" stroke-linejoin="round"/>')
     return g+label(X[2],y+h+3.9,'1956',7.6,RED,sp=.01,a='start')+bars(X[2],top+48.6,CW,9.6),sec('07',X[2],top,146.77,True)
 AGREED=[s06,axmap,s07]
 if __name__=='__main__':
