@@ -5,9 +5,9 @@ def s06(top=7.7):
     """text in the last column, the map of the old survey sheets (1895-1920) in the column left of it"""
     M=(X[5],245.9,CW,61); g=part('m95',lambda o:m95(o,*M)[0])+label(M[0],M[1]+M[3]+3.9,'1895–1920',7.6,RED,sp=.01,a='start')
     return mv(g,X[4]-X[5],top+.3-M[1]),sec('06',X[5],top)
-TX['06'].update(en='The base began as a military airfield, opened in June&nbsp;1922. Before that, about 13 kilometres of roads crossed the land that is the base today.',
- he='הבסיס התחיל כשדה תעופה צבאי שנפתח ביוני 1922. לפני כן עברו כ־13 ק״מ של דרכים בשטח הבסיס של היום.',
- ar='بدأت القاعدة كمطار عسكري افتُتح في حزيران&nbsp;1922. وقبل ذلك كان نحو 13 كيلومترًا من الطرق يمر في أرض القاعدة الحالية.')
+TX['06'].update(en='The base began as a military airfield, opened in June&nbsp;1922. Before that, about 14 kilometres of roads crossed the land that is the base today.',
+ he='הבסיס התחיל כשדה תעופה צבאי שנפתח ביוני 1922. לפני כן עברו כ־14 ק״מ של דרכים בשטח הבסיס של היום.',
+ ar='بدأت القاعدة كمطار عسكري افتُتح في حزيران&nbsp;1922. وقبل ذلك كان نحو 14 كيلومترًا من الطرق يمر في أرض القاعدة الحالية.')
 AX=dict(en='Five straight lines cross the city and meet at the cathedral. The buildings along them are marked in red. One line goes on over the fields and through Churriana to today’s air base.',
  he='חמישה קווים ישרים חוצים את העיר ונפגשים בקתדרלה. המבנים שלאורכם מסומנים באדום. קו אחד ממשיך מעל השדות, עובר בצ׳וריאנה ומגיע אל הבסיס האווירי של היום.',
  ar='خمسة خطوط مستقيمة تعبر المدينة وتلتقي عند الكاتدرائية. المباني الواقعة على طولها معلّمة بالأحمر. أحد الخطوط يمتد فوق الحقول ويمر بتشوريانا حتى القاعدة الجوية الحالية.')
