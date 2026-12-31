@@ -98,6 +98,13 @@ def m31(o,x0,y0,w,h,m=50,X0=441080,Y1=4111100):
     s+=f'<path d="{fr.area(base)}" fill="none" stroke="{mix(BLK,.35)}" stroke-width=".32" stroke-linejoin="round"/>'
     d=''.join(fr.line(LS(v)) for v in [*roads31.ROADS.values(),*roads31.OUT.values()]); s+=f'<path d="{d}" fill="none" stroke="{RED}" stroke-width=".28" stroke-linejoin="round" stroke-linecap="round"/>'
     return clip('mm',x0,y0,w,h,s),fr
+def m95(o,x0,y0,w,h,m=50,X0=441080,Y1=4111100):
+    """the survey sheets of 1895 to 1897 and the land register plans of 1910 and 1920 in greys (map95.py); the roads of the base in thin red to the edge of the map; today's base a black line"""
+    import roads95; from shapely.geometry import LineString as LS; fr=Frame(X0,Y1,m,x0,y0,w,h); base=base_of(o)
+    s=f'<g opacity=".5"><image href="file://{O}m95.png" x="{f(fr.x(440800))}" y="{f(fr.y(4111500))}" width="{f(4200/m)}" height="{f(3800/m)}" preserveAspectRatio="none"/></g>'
+    s+=f'<path d="{fr.area(base)}" fill="none" stroke="{mix(BLK,.35)}" stroke-width=".32" stroke-linejoin="round"/>'
+    d=''.join(fr.line(LS(v)) for v in [*roads95.ROADS.values(),*roads95.OUT.values()]); s+=f'<path d="{d}" fill="none" stroke="{RED}" stroke-width=".28" stroke-linejoin="round" stroke-linecap="round"/>'
+    return clip('mm',x0,y0,w,h,s),fr
 # ------------------------------------------------------------------ trips a day: one line = 1,000
 def trips(o,x0,y0,w,h):
     fr=Frame(439560,4114780,133,x0,y0,w,h); r=draw2.flows(o,fr); s=r['svg']; rnd=random.Random(11); T_=draw2_towns(o); B=[q.centroid for q,p in o['buildings'] if q.area>60 and fr.box.contains(q)]
