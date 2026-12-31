@@ -92,11 +92,11 @@ def p56(o,x0,y0,w,h,m=41.2,X0=440110,Y1=4111260):
     return clip('ph',x0,y0,w,h,s),fr
 # ------------------------------------------------------------------ 1931: the roads that ran over the land of the base
 def m31(o,x0,y0,w,h,m=50,X0=441080,Y1=4111100):
-    """hand-drawn draft of the 1931 map in greys; today's base light with a full line; the roads that ran inside it red"""
-    import roads31; from shapely.geometry import LineString as LS; fr=Frame(X0,Y1,m,x0,y0,w,h); base=base_of(o); lt=mix(RED,.42)
-    s=f'<g opacity=".62"><image href="file://{O}m31d.png" x="{f(fr.x(440800))}" y="{f(fr.y(4111500))}" width="{f(4200/m)}" height="{f(3800/m)}" preserveAspectRatio="none"/></g>'
-    s+=f'<path d="{fr.area(base)}" fill="{mix(RED,.88)}" style="mix-blend-mode:multiply"/><path d="{fr.area(base)}" fill="none" stroke="{lt}" stroke-width=".7" stroke-linejoin="round"/>'
-    d=''.join(fr.line(LS(v).intersection(base)) for v in roads31.ROADS.values()); s+=f'<path d="{d}" fill="none" stroke="{RED}" stroke-width=".62" stroke-linejoin="round"/>'
+    """hand-drawn draft of the 1931 map in greys; the roads of the base in thin red to the edge of the map; today's base a black line"""
+    import roads31; from shapely.geometry import LineString as LS; fr=Frame(X0,Y1,m,x0,y0,w,h); base=base_of(o)
+    s=f'<g opacity=".5"><image href="file://{O}m31d.png" x="{f(fr.x(440800))}" y="{f(fr.y(4111500))}" width="{f(4200/m)}" height="{f(3800/m)}" preserveAspectRatio="none"/></g>'
+    d=''.join(fr.line(LS(v)) for v in [*roads31.ROADS.values(),*roads31.OUT.values()]); s+=f'<path d="{d}" fill="none" stroke="{RED}" stroke-width=".28" stroke-linejoin="round" stroke-linecap="round"/>'
+    s+=f'<path d="{fr.area(base)}" fill="none" stroke="{BLK}" stroke-width=".6" stroke-linejoin="round"/>'
     return clip('mm',x0,y0,w,h,s),fr
 # ------------------------------------------------------------------ trips a day: one line = 1,000
 def trips(o,x0,y0,w,h):
