@@ -5,9 +5,16 @@ def s06(top=7.7):
     """text in the last column, the 1931 map in the column left of it"""
     M=(X[5],245.9,CW,61); g=part('m31',lambda o:m31(o,*M)[0])+label(M[0],M[1]+M[3]+3.9,'1931',7.6,RED,sp=.01,a='start')
     return mv(g,X[4]-X[5],top+.3-M[1]),sec('06',X[5],top)
-def axmap():
-    """the owner's axes map, two columns wide, beside the 1931 map"""
-    return mv(part('axes',axes),X[2]-X[4],0),''
+TX['06'].update(en='The base began as a military airfield, opened in June&nbsp;1922. In 1931 about 10 kilometres of roads still ran over the land that is the base today.',
+ he='הבסיס התחיל כשדה תעופה צבאי שנפתח ביוני 1922. ב־1931 עדיין עברו כ־10 ק״מ של דרכים בשטח הבסיס של היום.',
+ ar='بدأت القاعدة كمطار عسكري افتُتح في حزيران&nbsp;1922. وفي عام&nbsp;1931 كان نحو 10 كيلومترات من الطرق ما زال يمر في أرض القاعدة الحالية.')
+AX=dict(en='Five straight lines cross the city and meet at the cathedral. The buildings along them are marked in red. One line goes on over the fields and through Churriana to today’s air base.',
+ he='חמישה קווים ישרים חוצים את העיר ונפגשים בקתדרלה. המבנים שלאורכם מסומנים באדום. קו אחד ממשיך מעל השדות, עובר בצ׳וריאנה ומגיע אל הבסיס האווירי של היום.',
+ ar='خمسة خطوط مستقيمة تعبر المدينة وتلتقي عند الكاتدرائية. المباني الواقعة على طولها معلّمة بالأحمر. أحد الخطوط يمتد فوق الحقول ويمر بتشوريانا حتى القاعدة الجوية الحالية.')
+def axmap(top=81):
+    """the owner's axes map under 06, two columns wide, with its sentence below"""
+    e,h,a=(f'<p class="{c}" dir="{r}" lang="{c}">{nb(AX[c])}</p>' for c,r in(('en','ltr'),('he','rtl'),('ar','rtl')))
+    return mv(part('axes',axes),0,top-8),f'<div class="sec" style="left:{f(X[4])}mm;top:{f(top+151.7+3.6)}mm;width:146.77mm"><div class="two"><div>{e}</div><div>{h}{a}</div></div></div>'
 AGREED=[s06,axmap]
 if __name__=='__main__':
     r=[g() for g in AGREED]; write(''.join(a for a,_ in r),''.join(b for _,b in r))
