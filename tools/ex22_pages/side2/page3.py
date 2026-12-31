@@ -23,7 +23,7 @@ def s07(top=7.7):
 def s08(top=7.7):
     """two columns: text and the map of the ten busiest links with the borders of the five towns (links10.py)"""
     from links10 import links10
-    y=top+55.8; h=146.77*5060/6120
+    y=top+60.4; h=146.77*5060/6120-4.6
     return part('links10',lambda o:links10(o,X[0],y,146.77,h))+label(X[0],y+h+3.9,'TRIPS A DAY',6.2,RED,a='start')+label(X[0]+17,y+h+3.9,'2020',7.6,RED,sp=.01,a='start'),sec('08',X[0],top,146.77,True)
 AGREED=[s06,axmap,s07,s08]
 if __name__=='__main__':
