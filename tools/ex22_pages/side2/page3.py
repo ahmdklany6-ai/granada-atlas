@@ -15,6 +15,10 @@ def axmap(top=81):
     """the owner's axes map under 06, two columns wide, with its sentence below"""
     e,h,a=(f'<p class="{c}" dir="{r}" lang="{c}">{nb(AX[c])}</p>' for c,r in(('en','ltr'),('he','rtl'),('ar','rtl')))
     return mv(part('axes',axes),0,top-8),f'<div class="sec" style="left:{f(X[4])}mm;top:{f(top+151.7+3.6)}mm;width:146.77mm"><div class="two"><div>{e}</div><div>{h}{a}</div></div></div>'
-AGREED=[s06,axmap]
+def s07(top=7.7):
+    """two columns: text, homes by decade, and the 1956 photo with only the homes of that time in red (pic56.py)"""
+    y=top+55.8; h=146.77*5060/6120; g=clip('h56',X[2],y,146.77,h,f'<image href="file://{O}h56.jpg" x="{f(X[2])}" y="{f(y)}" width="146.77" height="{f(h)}" preserveAspectRatio="none"/>')
+    return g+label(X[2],y+h+3.9,'1956',7.6,RED,sp=.01,a='start')+bars(X[2],top+48.6,CW,9.6),sec('07',X[2],top,146.77,True)
+AGREED=[s06,axmap,s07]
 if __name__=='__main__':
     r=[g() for g in AGREED]; write(''.join(a for a,_ in r),''.join(b for _,b in r))
