@@ -61,6 +61,16 @@ def herolab():
     fr=Frame(438680,4111950,36,0,0,230.12,155); s=''
     for x,y,n,v,z in((91.4,49.6,'LAS GABIAS','41%',14),(124.6,46.4,'CHURRIANA','29%',13),(140.4,71.8,'ALHENDÍN','25%',12)): s+=label(x,y,v,z,RED,'#fff',1.6,sp=0)+label(x,y+3.1,n,5.2,RED,'#fff',1.1,sp=.06)
     s+=label(145.5,41.9,'3%',8.5,RED,'#fff',.9,sp=0)+label(140.8,100.2,'2%',6.6,RED,'#fff',.9,sp=0); return s
+css=ff+f'''@page{{size:{W}mm {H}mm;margin:0}}*{{box-sizing:border-box}}html,body{{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}}body{{position:relative;width:{W}mm;height:{H}mm;overflow:hidden;color:{INK};font-family:'Liebling Pro TRIAL','LieblingProTRIAL','Fig','Rub','Alm',sans-serif}}
+svg.pg{{position:absolute;left:0;top:0;width:{W}mm;height:{H}mm}}svg text{{font-family:'Liebling Pro TRIAL','LieblingProTRIAL','Fig',sans-serif}}
+.sec{{position:absolute}}.num{{font-size:9pt;font-weight:700;color:{RED};text-align:right;line-height:4mm;height:4mm}}.tt{{display:flex;justify-content:space-between;margin-top:1.12mm;font-size:10.4pt;line-height:4.35mm}}.tt b{{font-weight:700}}.tt .he{{font-size:10.2pt}}
+.ta{{font-family:'Alm','Fig';font-weight:700;font-size:11pt;line-height:4.6mm;margin-top:1.08mm;text-align:right}}.bd{{margin-top:2.56mm}}p{{margin:0}}p.he{{font-size:7.7pt;line-height:3.81mm;margin-bottom:2.5mm}}p.en{{font-size:7.6pt;line-height:3.81mm;margin-bottom:2.9mm}}p.ar{{font-family:'Fig','Alm';font-size:7.5pt;line-height:3.7mm}}
+.two{{display:grid;grid-template-columns:{CW}mm {CW}mm;column-gap:9.97mm}}
+.pan{{position:absolute;left:9.1mm;width:60.6mm;top:170.6mm;color:#fff}}.st{{font-size:13.6pt;font-weight:700;line-height:5.6mm;margin-bottom:4.2mm}}.st.arb{{font-family:'Alm','Fig';font-size:13.4pt;line-height:5.9mm}}.pl{{margin-top:6.4mm}}
+.fx{{position:absolute;left:9.1mm;width:60.6mm;top:278.4mm;color:#fff;display:flex;justify-content:space-between}}.fx h4{{margin:0 0 1.2mm;font-size:9pt;font-weight:700;line-height:4mm}}.l div{{font-size:7pt;line-height:3.45mm;white-space:nowrap}}
+.src{{position:absolute;left:9.1mm;width:60.6mm;top:305.2mm;color:#fff;font-size:5pt;line-height:2.35mm;opacity:.85}}'''
+def write(s,h):
+    open(OUT,'w').write(f'<!doctype html><html lang="en"><meta charset="utf-8"><title>Granada, side 2</title><style>{css}</style><body><svg class="pg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">{s}</svg>{h}</body></html>'); print('written',os.path.getsize(OUT)//1024,'KB')
 if __name__=='__main__':
     b=part('back',lambda o:'<!--split-->'.join(back(o))).split('<!--split-->'); PH=(X[3],223.6,146.77,83.4)
     s=b[0]+part('hero',lambda o:hero(o)[0]).replace('<!--L-->',herolab())+f'<rect x="0" y="154.9" width="78.37" height="165.5" fill="{RED}"/>'+b[1]
@@ -75,12 +85,4 @@ if __name__=='__main__':
     h=sec('06',X[5],168.4-.6)+sec('07',X[3],168.4-.6,146.77,True)+sec('08',X[3],7.7)+sec('09',X[2],168.4-.6)+sec('10',X[1],168.4-.6)
     pl=lambda t,c,d:f'<p class="{c}" dir="{d}" lang="{c}">{nb(t)}</p>'
     h+=f'<div class="pan"><div class="st" dir="rtl" lang="he">{STM[1]}</div><div class="st" dir="ltr">{STM[0]}</div><div class="st arb" dir="rtl" lang="ar">{STM[2]}</div><div class="pl">{pl(PLAN[1],"he","rtl")}{pl(PLAN[0],"en","ltr")}{pl(PLAN[2],"ar","rtl")}</div></div><div class="fx"><div dir="ltr"><h4>AIR BASE</h4>{li(FEN,"l","ltr")}</div><div dir="rtl"><h4>בסיס אווירי</h4>{li(FHE,"l","rtl")}</div></div><div class="src" dir="ltr">{SRC}</div>'
-    css=ff+f'''@page{{size:{W}mm {H}mm;margin:0}}*{{box-sizing:border-box}}html,body{{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}}body{{position:relative;width:{W}mm;height:{H}mm;overflow:hidden;color:{INK};font-family:'Liebling Pro TRIAL','LieblingProTRIAL','Fig','Rub','Alm',sans-serif}}
-svg.pg{{position:absolute;left:0;top:0;width:{W}mm;height:{H}mm}}svg text{{font-family:'Liebling Pro TRIAL','LieblingProTRIAL','Fig',sans-serif}}
-.sec{{position:absolute}}.num{{font-size:9pt;font-weight:700;color:{RED};text-align:right;line-height:4mm;height:4mm}}.tt{{display:flex;justify-content:space-between;margin-top:1.12mm;font-size:10.4pt;line-height:4.35mm}}.tt b{{font-weight:700}}.tt .he{{font-size:10.2pt}}
-.ta{{font-family:'Alm','Fig';font-weight:700;font-size:11pt;line-height:4.6mm;margin-top:1.08mm;text-align:right}}.bd{{margin-top:2.56mm}}p{{margin:0}}p.he{{font-size:7.7pt;line-height:3.81mm;margin-bottom:2.5mm}}p.en{{font-size:7.6pt;line-height:3.81mm;margin-bottom:2.9mm}}p.ar{{font-family:'Fig','Alm';font-size:7.5pt;line-height:3.7mm}}
-.two{{display:grid;grid-template-columns:{CW}mm {CW}mm;column-gap:9.97mm}}
-.pan{{position:absolute;left:9.1mm;width:60.6mm;top:170.6mm;color:#fff}}.st{{font-size:13.6pt;font-weight:700;line-height:5.6mm;margin-bottom:4.2mm}}.st.arb{{font-family:'Alm','Fig';font-size:13.4pt;line-height:5.9mm}}.pl{{margin-top:6.4mm}}
-.fx{{position:absolute;left:9.1mm;width:60.6mm;top:278.4mm;color:#fff;display:flex;justify-content:space-between}}.fx h4{{margin:0 0 1.2mm;font-size:9pt;font-weight:700;line-height:4mm}}.l div{{font-size:7pt;line-height:3.45mm;white-space:nowrap}}
-.src{{position:absolute;left:9.1mm;width:60.6mm;top:305.2mm;color:#fff;font-size:5pt;line-height:2.35mm;opacity:.85}}'''
-    open(OUT,'w').write(f'<!doctype html><html lang="en"><meta charset="utf-8"><title>Granada, side 2</title><style>{css}</style><body><svg class="pg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">{s}</svg>{h}</body></html>'); print('written',os.path.getsize(OUT)//1024,'KB')
+    write(s,h)
