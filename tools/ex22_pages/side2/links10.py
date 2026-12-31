@@ -1,8 +1,8 @@
 """Section 08: the ten busiest links of the Granada area (transport plan, table 2, all of them to the city) and the borders of the five towns (IGN)."""
 from parts import *
 # trips a day, February 2020; town centres in EPSG:25830; where the name goes: dx, dy in mm from the town's end of the line, anchor; where the line meets the ring round the city (degrees, 0 = east, up positive); how far it bows, mm
-LINKS=[('ARMILLA',63317,(444700,4110950),(2.1,1.4,'start'),241,0),('MARACENA',44668,(443680,4118080),(-2.4,.2,'end'),139,0),('LA ZUBIA',30158,(448058,4108433),(2.2,2.4,'start'),292,0),('ALBOLOTE',28461,(441728,4120678),(-2.2,.4,'end'),121,1.2),('HUÉTOR VEGA',27121,(449258,4111477),(2.2,1.6,'start'),311,0),
- ('LAS GABIAS',27048,(440550,4110000),(-2.2,1,'end'),199,2.6),('CHURRIANA',23233,(442750,4111420),(-2.4,-16.4,'middle'),218,0),('OGÍJARES',21867,(445900,4108100),(2,3,'start'),270,-2.3),('ATARFE',18279,(439061,4119898),(-2.2,.4,'end'),160,-2.6),('PULIANAS',18236,(445909,4119641),(2.2,.4,'start'),99,0)]
+LINKS=[('ARMILLA',63317,(444700,4110950),(2.5,.3,'start'),241,0),('MARACENA',44668,(443680,4118080),(-2.4,.2,'end'),139,0),('LA ZUBIA',30158,(448058,4108433),(2.2,2.4,'start'),292,0),('ALBOLOTE',28461,(441728,4120678),(-2.2,.4,'end'),121,1.2),('HUÉTOR VEGA',27121,(449258,4111477),(2.2,1.6,'start'),311,0),
+ ('LAS GABIAS',27048,(440550,4110000),(-2.2,1,'end'),199,2.6),('CHURRIANA',23233,(442750,4111420),(-2.4,-17,'middle'),218,0),('OGÍJARES',21867,(445900,4108100),(3.2,11.4,'middle'),270,-4),('ATARFE',18279,(439061,4119898),(-2.2,.4,'end'),160,-2.6),('PULIANAS',18236,(445909,4119641),(2.2,.4,'start'),99,0)]
 CITY=(446750,4114550); RING=7.6
 def links10(o,x0,y0,w,h,X0=430500,Y1=4122050):
     fr=Frame(X0,Y1,150,x0,y0,w,h); m={k:shape(v) for k,v in json.load(open(T+'muni/muni.json')).items()}; b=base_of(o); tint=mix(RED,.9)
