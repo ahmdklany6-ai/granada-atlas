@@ -11,6 +11,11 @@ for l,a,b in (('en','lead to the city. None of the ten on this map joins two tow
     assert TX['08'][l].count(a)==1,(l,TX['08'][l]); TX['08'][l]=TX['08'][l].replace(a,b)
 for l,a,b in (('en','ourselves: it passes beside today’s air base.','ourselves, towards Churriana de la Vega.'),('he','את אחד מהם המשכנו בעצמנו: הוא עובר ליד הבסיס האווירי של היום.','את אחד מהם המשכנו בעצמנו, לכיוון צ׳וריאנה דה לה וגה.'),('ar','بأنفسنا، وهو يمر بجانب القاعدة الجوية الحالية.','بأنفسنا، باتجاه تشوريانا دي لا فيغا.')):
     assert LINES[l].count(a)==1,(l,LINES[l]); LINES[l]=LINES[l].replace(a,b)
+# 10 over two columns (the owner's note on sheet-side2-v11): more to read at the same size. Classes of the fence and the thirteen ends: tools/build_base_edge.py; six ends lie on 430 m of the east side, none on 3.1 km of the river side; heights: flight_ceiling.py; 20 m = six floors of 3.2 m
+TX['10'].update(
+ en='Homes stand along 42% of the fence, and open land along another 33%. Thirteen streets and paths stop at it. Six of them end close together on the east side, within 450 metres. On the river side there is not one for three kilometres. Above the fence there is a second border, the flight limit. In front of the runway it is only about 20 metres high at the north fence, or about six floors, and about 15 metres at the south fence. Farther away it rises. It sets how high people may build near the base. The State renewed it in 2019.',
+ he='לאורך 42% מהגדר עומדים בתים, ולאורך עוד 33% יש שטח פתוח. 13 רחובות ושבילים נעצרים בה. שישה מהם נגמרים זה ליד זה בצד המזרחי, לאורך 450 מ׳. בצד הנחל אין אף אחד לאורך 3 ק״מ. מעל הגדר יש גבול שני: מגבלת הטיסה. מול המסלול גובהה רק כ־20 מ׳ ליד הגדר הצפונית, כשש קומות, וכ־15 מ׳ ליד הגדר הדרומית. רחוק יותר היא עולה. היא קובעת כמה גבוה מותר לבנות ליד הבסיס. המדינה חידשה אותה ב־2019.',
+ ar='تمتد البيوت على طول 42٪ من السياج، وعلى طول 33٪ أخرى أرض مفتوحة. يتوقف عنده 13 شارعًا وممرًا، ستة منها تنتهي متقاربة في الجهة الشرقية، على طول 450 مترًا. وفي جهة النهر لا يوجد أي منها على طول ثلاثة كيلومترات. وفوق السياج حدّ ثانٍ هو حدّ الطيران. أمام المدرج يبلغ ارتفاعه نحو 20 مترًا فقط عند السياج الشمالي، أي نحو ستة طوابق، ونحو 15 مترًا عند السياج الجنوبي، ثم يرتفع كلما ابتعدنا. وهو يحدد الارتفاع المسموح به للبناء قرب القاعدة. جدّدته الدولة عام 2019.')
 RX,RW=9.1,60.6                                                                            # the English of 09 on the red column, its Hebrew and Arabic in column 2
 def block09():
     w=X[1]+CW-RX; s=block('09',RX,U0,w,True)
@@ -32,10 +37,10 @@ def sheet():
     upper(); D[:]=[d for d in D if not d['name'].startswith(('ten_links','old_map','five_lines','photo','homes'))]
     G7=(X[3],*PH_[1:]); fr=Frame(440060,4111740,6120/CW2,*G7); add('photo_1956','Photo 1956',clip('h5',*G7,img(O+'h56s.jpg',*G7)+part('photo7',lambda o:f'<path d="{fr.area(base_of(o))}" fill="none" stroke="{BLK}" stroke-width=".35" stroke-linejoin="round"/>')),G7,photo=(O+'h56s.jpg',*G7))      # 07 in columns 4-5, as the owner drew it
     y=G7[1]+G7[3]+3.9; add('photo_year','Captions',label(X[3],y,'1956',7.6,RED,sp=.01,a='start')+label(X[3]+9.6,y-.1,'HOMES OF THAT TIME IN RED',5.4,RED,a='start'),(0,0,1,1))
-    N=(X[2],193.,CW2,79.); add('fence_map','Maps',part('fence_bw6',lambda o:fence10.fence(o,*N)[0]),N,solid=True); y=N[1]+N[3]+3.9
-    add('fence_map_key','Drawings',f'<rect x="{f(X[2]+31.4)}" y="{f(y-1.75)}" width="2.8" height="1.75" fill="{fence10.PLANNED}" stroke="{RED}" stroke-width=".1"/>',(X[2]+31.3,y-1.85,3,1.95),native=True)
-    add('fence_map_bead','Drawings',fence10.bead_path(X[3]+1,y-.95),(X[3]-.2,y-2.15,2.4,2.4),native=True)
-    add('fence_map_words','Captions',label(X[3]+3.2,y-.1,'13 STREETS AND PATHS STOP AT THE FENCE',5.4,RED,a='start')+label(X[2],y,'TODAY',7.6,RED,sp=.01,a='start')+label(X[2]+11.4,y-.1,'HOMES IN RED',5.4,RED,a='start')+label(X[2]+35.4,y-.1,'POSSIBLE HOMES, NOT BUILT',5.4,RED,a='start'),(0,0,1,1))
+    N=(X[1],193.,CW2,79.); add('fence_map','Maps',part('fence_bw7',lambda o:fence10.fence(o,*N)[0]),N,solid=True); y=N[1]+N[3]+3.9
+    add('fence_map_key','Drawings',f'<rect x="{f(X[1]+31.4)}" y="{f(y-1.75)}" width="2.8" height="1.75" fill="{fence10.PLANNED}" stroke="{RED}" stroke-width=".1"/>',(X[1]+31.3,y-1.85,3,1.95),native=True)
+    add('fence_map_bead','Drawings',fence10.bead_path(X[2]+1,y-.95),(X[2]-.2,y-2.15,2.4,2.4),native=True)
+    add('fence_map_words','Captions',label(X[2]+3.2,y-.1,'13 STREETS AND PATHS STOP AT THE FENCE',5.4,RED,a='start')+label(X[1],y,'TODAY',7.6,RED,sp=.01,a='start')+label(X[1]+11.4,y-.1,'HOMES IN RED',5.4,RED,a='start')+label(X[1]+35.4,y-.1,'POSSIBLE HOMES, NOT BUILT',5.4,RED,a='start'),(0,0,1,1))
     add('homes_by_decade','Drawings',bars(X[3],U0+48.6,CW,9.6).replace('>HOMES BY DECADE<','>TODAY’S HOMES, BY DECADE BUILT<'),(X[3]-.5,U0+32.2,CW+1,21),native=True)
     M=(X[5],8.,CW,MH); add('old_map_1895_1920','Maps',white(*M)+part('m95_7',lambda o:m95(o,*M,img='m95n.png')[0]),M,solid=True); add('old_map_year','Captions',label(M[0],M[1]+M[3]+3.9,'1895–1920',7.6,RED,sp=.01,a='start'),(0,0,1,1))
     add('five_lines_map','Five lines',part('axes_owner_v6',lambda o:axes4.axes_owner(o,X[5],AY,CW)),(X[5],AY,CW,AH),solid=True)
@@ -50,7 +55,7 @@ def o_():
     from common import data; return data()
 def words():
     e,h,a=(f'<p class="{c}" dir="{r}" lang="{c}">{nb(LINES[c])}</p>' for c,r in(('en','ltr'),('he','rtl'),('ar','rtl')))
-    s=block('06',X[5],B06)+''.join(f'<div class="sec" data-f="{n}" style="left:{f(X[i])}mm;top:{f(AY+AH+3.4)}mm;width:{f(CW)}mm"><div class="bd" style="margin:0">{t}</div></div>' for n,i,t in(('lines all',5,h+e+a),))+block('07',X[3],U0,CW2,True)+block('08',X[2],U0)+block09()+block('10',X[4],T2)
+    s=block('06',X[5],B06)+''.join(f'<div class="sec" data-f="{n}" style="left:{f(X[i])}mm;top:{f(AY+AH+3.4)}mm;width:{f(CW)}mm"><div class="bd" style="margin:0">{t}</div></div>' for n,i,t in(('lines all',5,h+e+a),))+block('07',X[3],U0,CW2,True)+block('08',X[2],U0)+block09()+block('10',X[3],T2,CW2,True)
     pl=''.join(f'<p class="{c}" dir="{d}" lang="{c}">{nb(PLAN[i])}</p>' for i,c,d in((1,'he','rtl'),(0,'en','ltr'),(2,'ar','rtl'))); c0='left:9.1mm;width:60.6mm;top'
     st=lambda n,y,i,l,d,k='':f'<div class="pan" data-f="sentence {l}" style="left:{9.1 if i==0 else 4.7}mm;width:{67 if i==0 else 65}mm;top:{y}mm"><div class="st{k}" style="margin:0" dir="{d}" lang="{l}">{STM[i] if i==0 else STM[i].replace(". ",".<br>")}</div></div>'
     li=lambda L,d,x,w:f'<div class="fx" data-f="facts {d}" dir="{d}" style="left:{f(x)}mm;width:{f(w)}mm;top:273.6mm;display:block"><h4>{"AIR BASE" if d=="ltr" else "בסיס אווירי"}</h4><div class="l">'+''.join(f'<div>{q} | {v}</div>' for q,v in L)+'</div></div>'
