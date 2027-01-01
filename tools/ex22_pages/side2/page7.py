@@ -1,7 +1,7 @@
 """Side 2 of the folded sheet, seventh version (1 Jan 2027): the red column of page4.py on the left without the large red map, 08 in one column beside it, 09 under 07, 10 under 08, and one long section along the foot of the sheet.
 usage: page6.py out.html [names of drawings to draw again | all]      also writes out.json for the InDesign file (idml5.py)"""
 from page5 import *
-import page5,longsec,fence10,series
+import page5,longsec,fence10,series1 as series
 from shapely.geometry import LineString
 from shapely.ops import unary_union,linemerge
 import os; MI=1 if os.environ.get('TODAY')=='left' else 3      # the map of today: columns 4 and 5 under the photo of 1956 (right), or columns 2 and 3 under the trips map (TODAY=left); the text of 10 takes the other pair
@@ -38,10 +38,10 @@ def sheet():
     upper(); D[:]=[d for d in D if not d['name'].startswith(('ten_links','old_map','five_lines','photo','homes'))]
     MT=(8.,100.5,193.)                                      # the three maps, one under the other in columns 4-5: the same frame and scale
     for n,y0,fn in zip(('map_1956','map_trips','map_today'),MT,(series.old,series.trips,series.now)):
-        b=(X[3],y0,CW2,series.H_); add(n,'Maps',part('ser1_'+n,lambda o,fn=fn,y0=y0:clip(n,*b,fn(o,X[3],y0))),b,solid=True)
+        b=(X[3],y0,CW2,series.H_); add(n,'Maps',part('ser2_'+n,lambda o,fn=fn,y0=y0:clip(n,*b,fn(o,X[3],y0))),b,solid=True)
     y=[v+series.H_+3.9 for v in MT]; cw=lambda x,y,t:label(x,y-.1,t,5.4,RED,a='start'); yr=lambda y,t:label(X[3],y,t,7.6,RED,sp=.01,a='start'); key=lambda n,x,y,c:add(n,'Drawings',f'<rect x="{f(x)}" y="{f(y-1.75)}" width="2.8" height="1.75" fill="{c}" stroke="{RED}" stroke-width=".1"/>',(x-.1,y-1.85,3,1.95),native=True)
-    key('key_fields',X[4],y[1],'#F3CCC7'); key('key_old',X[3]+9.6,y[0],RED); key('key_now',X[3]+11.4,y[2],RED); key('key_possible',X[3]+48.4,y[2],fence10.PLANNED); add('bead','Drawings',fence10.bead_path(X[4]+12.4,y[2]-.95),(X[4]+11.2,y[2]-2.15,2.4,2.4),native=True)
-    add('map_words','Captions',yr(y[0],'1956')+cw(X[3]+13.6,y[0],'HOMES OF THE FIVE TOWNS')+yr(y[1],'2020')+cw(X[3]+9.6,y[1],'TRIPS A DAY IN FEBRUARY, BOTH WAYS')+cw(X[4]+4,y[1],'FIELDS PROTECTED BY THE PLAN OF 1999')+yr(y[2],'TODAY')+cw(X[3]+15.4,y[2],'HOMES OF THE FIVE TOWNS')+cw(X[3]+52.4,y[2],'NOT BUILT')+cw(X[4]+14.6,y[2],'13 STREETS AND PATHS STOP AT THE FENCE'),(0,0,1,1))
+    add('key_streets','Drawings',f'<rect x="{f(X[4])}" y="{f(y[0]-1.05)}" width="2.8" height=".3" fill="#B5AFA6"/>',(X[4]-.1,y[0]-1.3,3,.8),native=True); key('key_fields',X[4],y[1],series.PK); key('key_old',X[3]+9.6,y[0],RED); key('key_now',X[3]+11.4,y[2],RED); key('key_possible',X[3]+48.4,y[2],fence10.PLANNED); add('bead','Drawings',fence10.bead_path(X[4]+12.4,y[2]-.95),(X[4]+11.2,y[2]-2.15,2.4,2.4),native=True)
+    add('map_words','Captions',yr(y[0],'1956')+cw(X[3]+13.6,y[0],'HOMES OF THE FIVE TOWNS')+cw(X[4]+4,y[0],'STREETS OF TODAY')+yr(y[1],'2020')+cw(X[3]+9.6,y[1],'TRIPS A DAY IN FEBRUARY, BOTH WAYS')+cw(X[4]+4,y[1],'FIELDS PROTECTED BY THE PLAN OF 1999')+yr(y[2],'TODAY')+cw(X[3]+15.4,y[2],'HOMES OF THE FIVE TOWNS')+cw(X[3]+52.4,y[2],'NOT BUILT')+cw(X[4]+14.6,y[2],'13 STREETS AND PATHS STOP AT THE FENCE'),(0,0,1,1))
     add('homes_by_decade','Drawings',bars(X[1],U0+48.6,CW,9.6).replace('>HOMES BY DECADE<','>TODAY’S HOMES, BY DECADE BUILT<'),(X[1]-.5,U0+32.2,CW+1,21),native=True)
     M=(X[5],8.,CW,MH); add('old_map_1895_1920','Maps',white(*M)+part('m95_7',lambda o:m95(o,*M,img='m95n.png')[0]),M,solid=True); add('old_map_year','Captions',label(M[0],M[1]+M[3]+3.9,'1895–1920',7.6,RED,sp=.01,a='start'),(0,0,1,1))
     add('five_lines_map','Five lines',part('axes_owner_v6',lambda o:axes4.axes_owner(o,X[5],AY,CW)),(X[5],AY,CW,AH),solid=True)
