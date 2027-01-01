@@ -4,7 +4,7 @@ from page5 import *
 import page5,longsec,fence10
 from shapely.geometry import LineString
 from shapely.ops import unary_union,linemerge
-COL_=(-BL,-BL,P_+BL,H+2*BL); K=(X[2],85.5,CW,PH_[1]+PH_[3]-85.5); Y1_=4116830; L10.GAPS=[(a,c+(Y1_-4116350)/140,d,e+(Y1_-4116350)/140) for a,c,d,e in L10.GAPS]; LS=(P_,266.,W+BL-P_,H+BL-266.); YL=305.; L10.LW,L10.DOT=.36,.75
+COL_=(-BL,-BL,P_+BL,H+2*BL); K=(X[1],85.5,CW2,PH_[1]+PH_[3]-85.5); X0_,Y1_,M_=436950,4115560,92; L10.Z=1.2; L10.GAPS=[(82.4,54.6,94.3,62.4),(91.1,82.4,106.2,94)]; L10.COL.update({k:(L10.COL[k][0],L10.COL[k][1]+d,L10.COL[k][2]) for k,d in (('CHURRIANA',-1.1),('ARMILLA',1))}); LS=(P_,266.,W+BL-P_,H+BL-266.); YL=305.; L10.LW,L10.DOT=.5,.95
 MH=61.; B06=MH+8+8.6; AH=CW/415.757*429.7; AY=132.; BS=(5.,60.,68.3,39.5)                                                  # the owner's notes of 1 Jan 2027: old map above the text of 06, the five lines small under it, the shares on the red column
 L10.ONLY=('ARMILLA','LAS GABIAS','CHURRIANA','OGÍJARES')      # the owner's marks on sheet-side2-v4: only the towns of the base
 for l,a,b in (('en','lead to the city. None of the ten on this map joins two towns.','lead to the city, not from town to town.'),('he','לעיר. אף אחד מהעשרה שבמפה לא מחבר בין שתי עיירות.','לעיר, ולא מעיירה לעיירה.'),('ar','إلى المدينة. ولا يربط أي من العشرة على الخريطة بين بلدتين.','إلى المدينة، لا من بلدة إلى بلدة.')):
@@ -32,16 +32,17 @@ def sheet():
     upper(); D[:]=[d for d in D if not d['name'].startswith(('ten_links','old_map','five_lines','photo','homes'))]
     G7=(X[3],*PH_[1:]); fr=Frame(440060,4111740,6120/CW2,*G7); add('photo_1956','Photo 1956',clip('h5',*G7,img(O+'h56s.jpg',*G7)+part('photo7',lambda o:f'<path d="{fr.area(base_of(o))}" fill="none" stroke="{BLK}" stroke-width=".35" stroke-linejoin="round"/>')),G7,photo=(O+'h56s.jpg',*G7))      # 07 in columns 4-5, as the owner drew it
     y=G7[1]+G7[3]+3.9; add('photo_year','Captions',label(X[3],y,'1956',7.6,RED,sp=.01,a='start')+label(X[3]+9.6,y-.1,'HOMES OF THAT TIME IN RED',5.4,RED,a='start'),(0,0,1,1))
-    N=(X[2],193.,CW2,79.); add('fence_map','Maps',part('fence_bw5',lambda o:fence10.fence(o,*N)[0]),N,solid=True); y=N[1]+N[3]+3.9
+    N=(X[2],193.,CW2,79.); add('fence_map','Maps',part('fence_bw6',lambda o:fence10.fence(o,*N)[0]),N,solid=True); y=N[1]+N[3]+3.9
     add('fence_map_key','Drawings',f'<rect x="{f(X[2]+31.4)}" y="{f(y-1.75)}" width="2.8" height="1.75" fill="{fence10.PLANNED}" stroke="{RED}" stroke-width=".1"/>',(X[2]+31.3,y-1.85,3,1.95),native=True)
-    add('fence_map_words','Captions',label(X[2],y,'TODAY',7.6,RED,sp=.01,a='start')+label(X[2]+11.4,y-.1,'HOMES IN RED',5.4,RED,a='start')+label(X[2]+35.4,y-.1,'POSSIBLE HOMES, NOT BUILT',5.4,RED,a='start'),(0,0,1,1))
+    add('fence_map_bead','Drawings',fence10.bead_path(X[3]+1,y-.95),(X[3]-.2,y-2.15,2.4,2.4),native=True)
+    add('fence_map_words','Captions',label(X[3]+3.2,y-.1,'13 STREETS AND PATHS STOP AT THE FENCE',5.4,RED,a='start')+label(X[2],y,'TODAY',7.6,RED,sp=.01,a='start')+label(X[2]+11.4,y-.1,'HOMES IN RED',5.4,RED,a='start')+label(X[2]+35.4,y-.1,'POSSIBLE HOMES, NOT BUILT',5.4,RED,a='start'),(0,0,1,1))
     add('homes_by_decade','Drawings',bars(X[3],U0+48.6,CW,9.6).replace('>HOMES BY DECADE<','>TODAY’S HOMES, BY DECADE BUILT<'),(X[3]-.5,U0+32.2,CW+1,21),native=True)
     M=(X[5],8.,CW,MH); add('old_map_1895_1920','Maps',white(*M)+part('m95_7',lambda o:m95(o,*M,img='m95n.png')[0]),M,solid=True); add('old_map_year','Captions',label(M[0],M[1]+M[3]+3.9,'1895–1920',7.6,RED,sp=.01,a='start'),(0,0,1,1))
     add('five_lines_map','Five lines',part('axes_owner_v6',lambda o:axes4.axes_owner(o,X[5],AY,CW)),(X[5],AY,CW,AH),solid=True)
     D.insert(0,dict(name='streets',layer='Background',svg=part('back4',lambda o:'<!--split-->'.join(back(o,BL))).split('<!--split-->')[0],box=[-BL,-BL,W+2*BL,H+2*BL],hidden=False,dpi=300,solid=True))
     D.insert(1,dict(name='red_column',layer='Background',svg=f'<rect x="{f(COL_[0])}" y="{f(COL_[1])}" width="{f(COL_[2])}" height="{f(COL_[3])}" fill="{RED}"/>',box=[round(v,3) for v in COL_],hidden=False,native=True))
     F_=(COL_[0],COL_[1],COL_[2]-.1,COL_[3]); D.insert(2,dict(name='streets_on_red',layer='Background',svg=f'<rect x="{f(F_[0])}" y="{f(F_[1])}" width="{f(F_[2])}" height="{f(F_[3])}" fill="{RED}"/>'+part('foot7',lambda o:red6.foot(o,*F_,X0=444143,Y1=4115250)),box=[round(v,3) for v in F_],hidden=False,dpi=400,solid=True))
-    add('ten_links_map','Maps',white(*K)+part('links_col3_v6',lambda o:L10.links_col(o,*K,Y1=Y1_)),K,solid=True); y=K[1]+K[3]+3.9; add('ten_links_year','Captions',label(K[0],y,'TRIPS A DAY, BOTH WAYS',5.4,RED,a='start')+label(K[0]+30.2,y,'FEBRUARY 2020',5.4,RED,a='start'),(0,0,1,1))
+    add('ten_links_map','Maps',white(*K)+part('links_two_cols3',lambda o:L10.links_col(o,*K,X0=X0_,Y1=Y1_,m_=M_)),K,solid=True); y=K[1]+K[3]+3.9; add('ten_links_year','Captions',label(K[0],y,'TRIPS A DAY, BOTH WAYS',5.4,RED,a='start')+label(K[0]+30.2,y,'FEBRUARY 2020',5.4,RED,a='start'),(0,0,1,1))
     add('long_section','Drawings',part('long7',lambda o:longsec.draw(o,P_,W+BL,YL,H+BL)[0]),LS); ln,tx=longsec.words(o_(),P_,W+BL,YL,label); add('long_section_lines','Drawings',ln,LS,native=True); add('long_section_words','Captions',tx,(0,0,1,1))
     add('shares','Drawings',part('shares9',lambda o:shares(o,*BS)[0])+label(9.1,BS[1]+BS[3]+3.4,'SHARES OF THE BASE’S LAND',5.4,'#fff',a='start'),BS,native=True)
     q=(1.6,114.6,79.6,44.78); add('plane','Drawings',img(O+'plane.png',*q),q,photo=(O+'plane.png',*q))

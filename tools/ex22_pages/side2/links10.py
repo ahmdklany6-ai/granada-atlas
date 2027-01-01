@@ -57,6 +57,7 @@ COLN=[('MARACENA',44668,-3.0,4.2,'end'),('ALBOLOTE',28461,-3.0,11.0,'end'),('ATA
 GAPS=[(31.9,40.9,42.2,47.4),(36.6,59.8,48.3,66.3)]                                              # mm from the corner of the map: behind ARMILLA and OGÍJARES
 WC={'residential':.05,'unclassified':.05,'living_street':.05,'pedestrian':.05,'tertiary':.11,'secondary':.17,'primary':.22,'trunk':.3,'motorway':.36}
 ONLY=None        # page6.py: the names of the links to draw (None = all ten)
+Z=1         # size of the words
 LW,DOT=.75,1     # the red lines and their end points; page6.py draws them thinner
 def links_col(o,x0,y0,w,h,X0=439990,Y1=4116350,m_=140):
     """section 08 in one column: the ten links in red on the roads themselves, the borders of the five towns in black"""
@@ -67,14 +68,14 @@ def links_col(o,x0,y0,w,h,X0=439990,Y1=4116350,m_=140):
     s+=f'<path d="{tw}" fill="none" stroke="{BLK}" stroke-width=".24" stroke-linejoin="round"/><path d="{fr.area(b)}" fill="#fff"/>'
     RT={k:v for k,v in json.load(open(T+'muni/routes.json')).items() if not ONLY or k in ONLY}; d=''.join(fr.line(LineString(v).intersection(fr.box.buffer(200)).simplify(6)) for v in RT.values()); s+=f'<path d="{d}" fill="none" stroke="{RED}" stroke-width="{LW}" stroke-linejoin="round" stroke-linecap="round"/><path d="{fr.area(b)}" fill="none" stroke="{BLK}" stroke-width=".55" stroke-linejoin="round"/>'; N=''
     def name(x,y,n,v,an,hw=.95):
-        L=n.split(' ') if n=='HUÉTOR VEGA' else [n]; return ''.join(label(x,y+2.2*i,t,5.3,BLK,'#fff',hw,a=an,sp=.05) for i,t in enumerate(L))+label(x,y+2.2*(len(L)-1)+2.75,f'{v:,}',6.6,RED,'#fff',hw,sp=.01,a=an)
+        L=n.split(' ') if n=='HUÉTOR VEGA' else [n]; return ''.join(label(x,y+2.2*Z*i,t,5.3*Z,BLK,'#fff',hw,a=an,sp=.05) for i,t in enumerate(L))+label(x,y+(2.2*(len(L)-1)+2.75)*Z,f'{v:,}',6.6*Z,RED,'#fff',hw,sp=.01,a=an)
     for n,(dx,dy,an) in COL.items():
         if n not in RT: continue
-        a=fr.p(*RT[n][0]); s+=f'<circle cx="{f(a[0])}" cy="{f(a[1])}" r="{DOT}" fill="{RED}"/>'; N+=name(a[0]+dx,a[1]+dy,n,LINKS[n][0],an)
+        a=fr.p(*RT[n][0]); s+=f'<circle cx="{f(a[0])}" cy="{f(a[1])}" r="{DOT}" fill="{RED}"/>'; N+=name(a[0]+dx*Z,a[1]+dy*Z,n,LINKS[n][0],an)
     for n,v,dx,dy,an in COLN:
         if n not in RT: continue
         x={r[0]:r[2] for r in NORTH}[n]; k=1 if an=='start' else -1; X=fr.x(x)+dx; Y=y0+dy; ar=f'M{f(X+k*.5)} {f(Y+.5)}V{f(Y-1.7)}m-.6 .7l.6 -.7l.6 .7'
         N+=f'<path d="{ar}" fill="none" stroke="#fff" stroke-width="1"/><path d="{ar}" fill="none" stroke="{BLK}" stroke-width=".3"/>'+name(X+k*1.7,Y,n,v,an)
-    c=fr.p(*RT['ARMILLA'][-1]); s+=f'<circle cx="{f(c[0])}" cy="{f(c[1])}" r="1.6" fill="{RED}"/>'+N+label(c[0]+2.5,c[1]+.9,'GRANADA',7,BLK,'#fff',1.1,a='start')
-    q=fr.p(442450,4107300); s+=label(q[0],q[1],'ALHENDÍN',5.3,BLK,'#fff',.95,sp=.05); q=b.centroid; s+=label(fr.x(q.x)-.6,fr.y(q.y)-.2,'AIR BASE',5.3,BLK,sp=.05)
+    c=fr.p(*RT['ARMILLA'][-1]); s+=f'<circle cx="{f(c[0])}" cy="{f(c[1])}" r="{f(1.6*Z)}" fill="{RED}"/>'+N+label(c[0]+2.5*Z,c[1]+.9*Z,'GRANADA',7*Z,BLK,'#fff',1.1,a='start')
+    q=fr.p(442450,4107300); s+=label(q[0],q[1],'ALHENDÍN',5.3*Z,BLK,'#fff',.95,sp=.05); q=b.centroid; s+=label(fr.x(q.x)-.6,fr.y(q.y)-.2,'AIR BASE',5.3*Z,BLK,sp=.05)
     return clip('l10',x0,y0,w,h,s)
