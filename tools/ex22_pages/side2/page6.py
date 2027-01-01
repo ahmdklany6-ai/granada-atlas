@@ -1,7 +1,7 @@
 """Side 2 of the folded sheet, seventh version (1 Jan 2027): the red column of page4.py on the left without the large red map, 08 in one column beside it, 09 under 07, 10 under 08, and one long section along the foot of the sheet.
 usage: page6.py out.html [names of drawings to draw again | all]      also writes out.json for the InDesign file (idml5.py)"""
 from page5 import *
-import page5,longsec
+import page5,longsec,fence10
 from shapely.geometry import LineString
 from shapely.ops import unary_union,linemerge
 COL_=(-BL,-BL,P_+BL,H+2*BL); K=(X[2],85.5,CW,PH_[1]+PH_[3]-85.5); Y1_=4116830; L10.GAPS=[(a,c+(Y1_-4116350)/140,d,e+(Y1_-4116350)/140) for a,c,d,e in L10.GAPS]; LS=(P_,266.,W+BL-P_,H+BL-266.); YL=305.; L10.LW,L10.DOT=.36,.75
@@ -32,6 +32,9 @@ def sheet():
     upper(); D[:]=[d for d in D if not d['name'].startswith(('ten_links','old_map','five_lines','photo','homes'))]
     G7=(X[3],*PH_[1:]); fr=Frame(440060,4111740,6120/CW2,*G7); add('photo_1956','Photo 1956',clip('h5',*G7,img(O+'h56s.jpg',*G7)+part('photo7',lambda o:f'<path d="{fr.area(base_of(o))}" fill="none" stroke="{BLK}" stroke-width=".35" stroke-linejoin="round"/>')),G7,photo=(O+'h56s.jpg',*G7))      # 07 in columns 4-5, as the owner drew it
     y=G7[1]+G7[3]+3.9; add('photo_year','Captions',label(X[3],y,'1956',7.6,RED,sp=.01,a='start')+label(X[3]+9.6,y-.1,'HOMES OF THAT TIME IN RED',5.4,RED,a='start'),(0,0,1,1))
+    N=(X[3],193.,CW2,79.); add('fence_map','Maps',part('fence3',lambda o:fence10.fence(o,*N)[0]),N,solid=True); y=N[1]+N[3]+3.9
+    add('fence_map_key','Drawings',f'<rect x="{f(X[4])}" y="{f(y-1.75)}" width="3.4" height="1.9" fill="{FIELD}"/>',(X[4],y-1.75,3.4,1.9),native=True)
+    add('fence_map_words','Captions',label(X[3],y,'TODAY',7.6,RED,sp=.01,a='start')+label(X[3]+11.4,y-.1,'BUILDINGS IN RED',5.4,RED,a='start')+label(X[4]+4.6,y-.1,'FIELDS PROTECTED BY THE PLAN OF 1999',5.4,RED,a='start'),(0,0,1,1))
     add('homes_by_decade','Drawings',bars(X[3],U0+48.6,CW,9.6).replace('>HOMES BY DECADE<','>TODAY’S HOMES, BY DECADE BUILT<'),(X[3]-.5,U0+32.2,CW+1,21),native=True)
     M=(X[5],8.,CW,MH); add('old_map_1895_1920','Maps',white(*M)+part('m95_7',lambda o:m95(o,*M,img='m95n.png')[0]),M,solid=True); add('old_map_year','Captions',label(M[0],M[1]+M[3]+3.9,'1895–1920',7.6,RED,sp=.01,a='start'),(0,0,1,1))
     add('five_lines_map','Five lines',part('axes_owner_v6',lambda o:axes4.axes_owner(o,X[5],AY,CW)),(X[5],AY,CW,AH),solid=True)
@@ -46,7 +49,7 @@ def o_():
     from common import data; return data()
 def words():
     e,h,a=(f'<p class="{c}" dir="{r}" lang="{c}">{nb(LINES[c])}</p>' for c,r in(('en','ltr'),('he','rtl'),('ar','rtl')))
-    s=block('06',X[5],B06)+''.join(f'<div class="sec" data-f="{n}" style="left:{f(X[i])}mm;top:{f(AY+AH+3.4)}mm;width:{f(CW)}mm"><div class="bd" style="margin:0">{t}</div></div>' for n,i,t in(('lines all',5,h+e+a),))+block('07',X[3],U0,CW2,True)+block('08',X[2],U0)+block09()+block('10',X[1],T2)
+    s=block('06',X[5],B06)+''.join(f'<div class="sec" data-f="{n}" style="left:{f(X[i])}mm;top:{f(AY+AH+3.4)}mm;width:{f(CW)}mm"><div class="bd" style="margin:0">{t}</div></div>' for n,i,t in(('lines all',5,h+e+a),))+block('07',X[3],U0,CW2,True)+block('08',X[2],U0)+block09()+block('10',X[2],T2)
     pl=''.join(f'<p class="{c}" dir="{d}" lang="{c}">{nb(PLAN[i])}</p>' for i,c,d in((1,'he','rtl'),(0,'en','ltr'),(2,'ar','rtl'))); c0='left:9.1mm;width:60.6mm;top'
     st=lambda n,y,i,l,d,k='':f'<div class="pan" data-f="sentence {l}" style="left:{9.1 if i==0 else 4.7}mm;width:{67 if i==0 else 65}mm;top:{y}mm"><div class="st{k}" style="margin:0" dir="{d}" lang="{l}">{STM[i] if i==0 else STM[i].replace(". ",".<br>")}</div></div>'
     li=lambda L,d,x,w:f'<div class="fx" data-f="facts {d}" dir="{d}" style="left:{f(x)}mm;width:{f(w)}mm;top:273.6mm;display:block"><h4>{"AIR BASE" if d=="ltr" else "בסיס אווירי"}</h4><div class="l">'+''.join(f'<div>{q} | {v}</div>' for q,v in L)+'</div></div>'
