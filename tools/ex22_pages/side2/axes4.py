@@ -34,3 +34,12 @@ def axes_true(o,x0,y0,w=146.77,show=None,small=0):
         return f'<g transform="translate({f(x0-small*k)},{f(y0)}) scale({k:.6f})"><clipPath id="ax"><rect x="{small}" width="{415.5-small}" height="429.7"/></clipPath><g clip-path="url(#ax)">{s}</g></g>'
     s+=''.join(tx(*v) for v in N.values())+tx(201,180,'VEGA',8,'#77716B','end',FIELD)+tx(201,187,'PROTECTED FIELDS',5.4,'#6B6836','end',FIELD,2.6,.07)+tx(217,352,'THE PART WE ADDED',5.4,BLK,'start','#fff',2.6,.07)+tx(61,422.1,'1 km',6.2,BLK,'start',None,0,.02)+tx(401.6,397.2,'N',6.4,BLK,'middle',None,0,0)
     return f'<g transform="translate({f(x0)},{f(y0)}) scale({k:.6f})"><clipPath id="ax"><rect width="415.5" height="429.7"/></clipPath><g clip-path="url(#ax)">{s}</g></g>'
+def axes_owner(o,x0,y0,w):
+    """the owner's own map as it is (every line, building and contour of the PDF), for one column: hairlines heavier, the words set again in a size that can be read.
+    Its angles are the ones of the turned figure (26 degrees off, see the head of this file): the owner asked for this picture on 1 Jan 2027."""
+    P=json.load(open(T+'axes/paths.json')); k=w/415.757; hv=1.75; fat=lambda q,m=hv:re.sub(r'stroke-width="([\d.]+)"',lambda z:f'stroke-width="{float(z.group(1))*m:.3f}"',q)
+    s=f'<rect width="415.757" height="429.7" fill="#fff"/><image href="file://{T}axes/shade.png" x="-.18" y="-.2" width="416.18" height="432.38" preserveAspectRatio="none"/>'+fat(P[1])+fat(P[2],1.5)+''.join(fat(q) for q in P[3:8])+P[8]+fat(P[25])+fat(P[27])
+    def tx(u,v,t,z=5.4,c=BLK,an='middle',hw=6,sp=.09): z_=z*.35278/k; return f'<text x="{u}" y="{v}" font-size="{z_:.2f}" font-weight="700" letter-spacing="{z_*sp:.2f}" fill="{c}" text-anchor="{an}"'+(f' stroke="#fff" stroke-width="{hw}" paint-order="stroke" stroke-linejoin="round"' if hw else '')+f'>{t}</text>'
+    for q in ((410,44,'ALBAICÍN',5.4,BLK,'end'),(410,114,'SABIKA',5.4,BLK,'end'),(410,165.5,'MAUROR',5.4,BLK,'end'),(410,203,'ALIXARES',5.4,BLK,'end'),(325,229,'SANTO SEPULCRO',5.4,BLK,'middle'),(271,120,'CATHEDRAL',5.4,BLK,'end'),(183,160,'VEGA',6.4,'#77716B'),(9,241,'CHURRIANA',5.4,BLK,'start'),(9,253.5,'DE LA VEGA',5.4,BLK,'start')): s+=tx(*q)
+    s+=tx(61,424.3,'1 km',5.4,BLK,'start',5,.02)+tx(401.6,395.5,'N',5.4,BLK,'middle',5,0)
+    return f'<g transform="translate({f(x0)},{f(y0)}) scale({k:.6f})"><clipPath id="ax"><rect width="415.757" height="429.7"/></clipPath><g clip-path="url(#ax)">{s}</g></g>'

@@ -4,11 +4,13 @@ from page5 import *
 import page5,longsec
 from shapely.geometry import LineString
 from shapely.ops import unary_union,linemerge
-COL_=(-BL,-BL,P_+BL,H+2*BL); K=(X[3],196.,CW,73.); Y1_=4116830; L10.GAPS=[(a,c+(Y1_-4116350)/140,d,e+(Y1_-4116350)/140) for a,c,d,e in L10.GAPS]; LS=(P_,266.,W+BL-P_,H+BL-266.); YL=305.; L10.LW,L10.DOT=.36,.75
-MH=61.; B06=MH+8+8.6; CUT=28; AH=CW/(415.5-CUT)*429.7; AY=132.; BS=(5.,60.,68.3,39.5)                                                  # the owner's notes of 1 Jan 2027: old map above the text of 06, the five lines small under it, the shares on the red column
+COL_=(-BL,-BL,P_+BL,H+2*BL); K=(X[2],85.5,CW,PH_[1]+PH_[3]-85.5); Y1_=4116830; L10.GAPS=[(a,c+(Y1_-4116350)/140,d,e+(Y1_-4116350)/140) for a,c,d,e in L10.GAPS]; LS=(P_,266.,W+BL-P_,H+BL-266.); YL=305.; L10.LW,L10.DOT=.36,.75
+MH=61.; B06=MH+8+8.6; AH=CW/415.757*429.7; AY=132.; BS=(5.,60.,68.3,39.5)                                                  # the owner's notes of 1 Jan 2027: old map above the text of 06, the five lines small under it, the shares on the red column
 L10.ONLY=('ARMILLA','LAS GABIAS','CHURRIANA','OGÍJARES')      # the owner's marks on sheet-side2-v4: only the towns of the base
 for l,a,b in (('en','lead to the city. None of the ten on this map joins two towns.','lead to the city, not from town to town.'),('he','לעיר. אף אחד מהעשרה שבמפה לא מחבר בין שתי עיירות.','לעיר, ולא מעיירה לעיירה.'),('ar','إلى المدينة. ولا يربط أي من العشرة على الخريطة بين بلدتين.','إلى المدينة، لا من بلدة إلى بلدة.')):
     assert TX['08'][l].count(a)==1,(l,TX['08'][l]); TX['08'][l]=TX['08'][l].replace(a,b)
+for l,a,b in (('en','ourselves: it passes beside today’s air base.','ourselves, towards Churriana de la Vega.'),('he','את אחד מהם המשכנו בעצמנו: הוא עובר ליד הבסיס האווירי של היום.','את אחד מהם המשכנו בעצמנו, לכיוון צ׳וריאנה דה לה וגה.'),('ar','بأنفسنا، وهو يمر بجانب القاعدة الجوية الحالية.','بأنفسنا، باتجاه تشوريانا دي لا فيغا.')):
+    assert LINES[l].count(a)==1,(l,LINES[l]); LINES[l]=LINES[l].replace(a,b)
 RX,RW=9.1,60.6                                                                            # the English of 09 on the red column, its Hebrew and Arabic in column 2
 def block09():
     w=X[1]+CW-RX; s=block('09',RX,U0,w,True)
@@ -32,11 +34,11 @@ def sheet():
     y=G7[1]+G7[3]+3.9; add('photo_year','Captions',label(X[3],y,'1956',7.6,RED,sp=.01,a='start')+label(X[3]+9.6,y-.1,'HOMES OF THAT TIME IN RED',5.4,RED,a='start'),(0,0,1,1))
     add('homes_by_decade','Drawings',bars(X[3],U0+48.6,CW,9.6).replace('>HOMES BY DECADE<','>TODAY’S HOMES, BY DECADE BUILT<'),(X[3]-.5,U0+32.2,CW+1,21),native=True)
     M=(X[5],8.,CW,MH); add('old_map_1895_1920','Maps',white(*M)+part('m95_7',lambda o:m95(o,*M,img='m95n.png')[0]),M,solid=True); add('old_map_year','Captions',label(M[0],M[1]+M[3]+3.9,'1895–1920',7.6,RED,sp=.01,a='start'),(0,0,1,1))
-    add('five_lines_map','Five lines',part('axes7',lambda o:axes4.axes_true(o,X[5],AY,CW,small=CUT)),(X[5],AY,CW,AH),solid=True)
+    add('five_lines_map','Five lines',part('axes_owner_v6',lambda o:axes4.axes_owner(o,X[5],AY,CW)),(X[5],AY,CW,AH),solid=True)
     D.insert(0,dict(name='streets',layer='Background',svg=part('back4',lambda o:'<!--split-->'.join(back(o,BL))).split('<!--split-->')[0],box=[-BL,-BL,W+2*BL,H+2*BL],hidden=False,dpi=300,solid=True))
     D.insert(1,dict(name='red_column',layer='Background',svg=f'<rect x="{f(COL_[0])}" y="{f(COL_[1])}" width="{f(COL_[2])}" height="{f(COL_[3])}" fill="{RED}"/>',box=[round(v,3) for v in COL_],hidden=False,native=True))
     F_=(COL_[0],COL_[1],COL_[2]-.1,COL_[3]); D.insert(2,dict(name='streets_on_red',layer='Background',svg=f'<rect x="{f(F_[0])}" y="{f(F_[1])}" width="{f(F_[2])}" height="{f(F_[3])}" fill="{RED}"/>'+part('foot7',lambda o:red6.foot(o,*F_,X0=444143,Y1=4115250)),box=[round(v,3) for v in F_],hidden=False,dpi=400,solid=True))
-    add('ten_links_map','Maps',white(*K)+part('links9',lambda o:L10.links_col(o,*K,Y1=Y1_)),K,solid=True); y=K[1]+K[3]+3.9; add('ten_links_year','Captions',label(K[0],y,'TRIPS A DAY, BOTH WAYS',5.4,RED,a='start')+label(K[0]+30.2,y,'FEBRUARY 2020',5.4,RED,a='start'),(0,0,1,1))
+    add('ten_links_map','Maps',white(*K)+part('links_col3_v6',lambda o:L10.links_col(o,*K,Y1=Y1_)),K,solid=True); y=K[1]+K[3]+3.9; add('ten_links_year','Captions',label(K[0],y,'TRIPS A DAY, BOTH WAYS',5.4,RED,a='start')+label(K[0]+30.2,y,'FEBRUARY 2020',5.4,RED,a='start'),(0,0,1,1))
     add('long_section','Drawings',part('long7',lambda o:longsec.draw(o,P_,W+BL,YL,H+BL)[0]),LS); ln,tx=longsec.words(o_(),P_,W+BL,YL,label); add('long_section_lines','Drawings',ln,LS,native=True); add('long_section_words','Captions',tx,(0,0,1,1))
     add('shares','Drawings',part('shares9',lambda o:shares(o,*BS)[0])+label(9.1,BS[1]+BS[3]+3.4,'SHARES OF THE BASE’S LAND',5.4,'#fff',a='start'),BS,native=True)
     q=(1.6,114.6,79.6,44.78); add('plane','Drawings',img(O+'plane.png',*q),q,photo=(O+'plane.png',*q))
@@ -44,7 +46,7 @@ def o_():
     from common import data; return data()
 def words():
     e,h,a=(f'<p class="{c}" dir="{r}" lang="{c}">{nb(LINES[c])}</p>' for c,r in(('en','ltr'),('he','rtl'),('ar','rtl')))
-    s=block('06',X[5],B06)+''.join(f'<div class="sec" data-f="{n}" style="left:{f(X[i])}mm;top:{f(AY+AH+3.4)}mm;width:{f(CW)}mm"><div class="bd" style="margin:0">{t}</div></div>' for n,i,t in(('lines all',5,h+e+a),))+block('07',X[3],U0,CW2,True)+block('08',X[4],T2)+block09()+block('10',X[1],T2)
+    s=block('06',X[5],B06)+''.join(f'<div class="sec" data-f="{n}" style="left:{f(X[i])}mm;top:{f(AY+AH+3.4)}mm;width:{f(CW)}mm"><div class="bd" style="margin:0">{t}</div></div>' for n,i,t in(('lines all',5,h+e+a),))+block('07',X[3],U0,CW2,True)+block('08',X[2],U0)+block09()+block('10',X[1],T2)
     pl=''.join(f'<p class="{c}" dir="{d}" lang="{c}">{nb(PLAN[i])}</p>' for i,c,d in((1,'he','rtl'),(0,'en','ltr'),(2,'ar','rtl'))); c0='left:9.1mm;width:60.6mm;top'
     st=lambda n,y,i,l,d,k='':f'<div class="pan" data-f="sentence {l}" style="left:{9.1 if i==0 else 4.7}mm;width:{67 if i==0 else 65}mm;top:{y}mm"><div class="st{k}" style="margin:0" dir="{d}" lang="{l}">{STM[i] if i==0 else STM[i].replace(". ",".<br>")}</div></div>'
     li=lambda L,d,x,w:f'<div class="fx" data-f="facts {d}" dir="{d}" style="left:{f(x)}mm;width:{f(w)}mm;top:273.6mm;display:block"><h4>{"AIR BASE" if d=="ltr" else "בסיס אווירי"}</h4><div class="l">'+''.join(f'<div>{q} | {v}</div>' for q,v in L)+'</div></div>'
