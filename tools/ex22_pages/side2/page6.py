@@ -4,7 +4,7 @@ from page5 import *
 import page5,longsec
 from shapely.geometry import LineString
 from shapely.ops import unary_union,linemerge
-COL_=(-BL,-BL,P_+BL,H+2*BL); K=(X[1],85.5,CW,PH_[1]+PH_[3]-85.5); Y1_=4116830; L10.GAPS=[(a,c+(Y1_-4116350)/140,d,e+(Y1_-4116350)/140) for a,c,d,e in L10.GAPS]; LS=(P_,266.,W+BL-P_,H+BL-266.); YL=309.; SX,SY_=X[2],237.5
+COL_=(-BL,-BL,P_+BL,H+2*BL); K=(X[1],85.5,CW,PH_[1]+PH_[3]-85.5); Y1_=4116830; L10.GAPS=[(a,c+(Y1_-4116350)/140,d,e+(Y1_-4116350)/140) for a,c,d,e in L10.GAPS]; LS=(P_,266.,W+BL-P_,H+BL-266.); YL=305.; SX,SY_=X[2],237.5
 def shares(o,x0,y0,w,h,m=86):
     """the land of the base and its five towns"""
     b=base_of(o); c=b.bounds; fr=Frame((c[0]+c[2])/2-w*m/2,c[3]+1.2*m,m,x0,y0,w,h); inl=unary_union([v.boundary for v in MUNI_PIECES().values()]).difference(b.boundary.buffer(3)); inl=linemerge(inl) if inl.geom_type=='MultiLineString' else inl

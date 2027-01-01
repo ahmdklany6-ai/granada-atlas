@@ -1,13 +1,16 @@
-"""The long section of side 2: along the axis of the runway from Alhendin over the base to Churriana, looking west, heights x 4.
+"""The long section of side 2: along the axis of the runway from Alhendin over the base to Churriana, looking west. The ground at its true slope, heights above it x 5.
 Ground: MDT25. Houses: footprints and floors from the atlas tiles (3.2 m a floor). Flight limit: our computation from RD 118/2019 (ceil_wide.npz), an approximation."""
 from sect2 import *
 from scipy.ndimage import gaussian_filter1d
-RA,RB=(443555.3,4110490.8),(443503.3,4109192.3); VE=4.
+RA,RB=(443555.3,4110490.8),(443503.3,4109192.3); VE=5.
+class Flat(Sec):
+    """the ground keeps its true slope; only what stands on it is stretched"""
+    def gz(s,a): return super().gz(a)/s.ve
 A0,A1=-3210.,1540.                                                                       # metres along the axis, 0 = north end of the runway
 def setup(o,x0,x1,ylow):
     """x0..x1 in mm hold A0..A1; ylow = the sheet's y of the lowest ground"""
     k=math.dist(RA,RB); u=((RA[0]-RB[0])/k,(RA[1]-RB[1])/k); v=(-u[1],u[0]); xy=lambda a:(RA[0]+a*u[0]+10*v[0],RA[1]+a*u[1]+10*v[1]); mm=(x1-x0)/(A1-A0); base=[g for g,p in o['base_edge'] if p['k']=='base'][0]
-    s=Sec(xy(A0),xy(A1),mm,depth=330,ve=VE,ox=.5,oy=.13); s.d0=130
+    s=Flat(xy(A0),xy(A1),mm,depth=330,ve=VE,ox=.5,oy=.13); s.d0=130
     F=ceil(); t=np.arange(0,A1-A0+.1,10); g=np.array([s.gz(q) for q in t]); L=np.array([float(F(xy(A0+q)[::-1])) for q in t]); top=gaussian_filter1d(g+np.clip(L,0,None),5); gap=top-g; e0=lambda a:np.interp(a-A0,t,gap); top=top-np.where(t+A0>=62,e0(62.)*np.clip(1-(t+A0-62)/150,0,1),0)-np.where(t+A0<=-1362,e0(-1362.)*np.clip(1-(-1362-t-A0)/150,0,1),0)      # the limit begins on the ground
     X=lambda a:x0+(a-A0)*mm; G=lambda a:ylow-np.interp(a-A0,t,g)*VE*mm; T=lambda a:ylow-np.interp(a-A0,t,top)*VE*mm; H=lambda a:float(F(xy(a)[::-1]))
     ln=LineString([xy(A0),xy(A1)]); pos=lambda p:(p[0]-xy(0)[0])*u[0]+(p[1]-xy(0)[1])*u[1]; fe=sorted(pos(p.coords[0]) for p in ln.intersection(base.exterior).geoms); trk=[q for q,p in o['south_metro'] if p['k']=='track'][0]; me=pos(ln.intersection(trk).centroid.coords[0])
@@ -38,4 +41,4 @@ def words(o,x0,x1,ylow,label,ybase=315.4):
     for a in fe: ln+=f'<path d="M{f(X(a))} {f(G(a)+4.6 if a==fe[0] else G(a)+1.)}V{f(ybase+.3)}" stroke="{INK}" stroke-width=".18" fill="none"/>'
     z+=L(X(fe[0]),G(fe[0])+3.6,'FENCE')+L(X(fe[1])-1,G(fe[1])+5.,'FENCE',a='end')+L(X(me)+.4,G(fe[1])+5.,'NEW METRO',a='start')+L(X(-820),G(-820)+4.6,'RUNWAY, 1,300 m')
     z+=L(x0+5,ybase,'ALHENDÍN',8,RED,a='start')+L((X(fe[0])+X(fe[1]))/2-6,ybase,'AIR BASE',8,sp=.09)+L(X(fe[1])+24.5,ybase,'CHURRIANA DE LA VEGA',8,RED,a='start')
-    b=200*mm; x=128.; ln+=f'<path d="M{f(x)} {f(ybase-.8)}H{f(x+b)}" stroke="{INK}" stroke-width=".35"/>'; z+=L(x+b+1.3,ybase,'200 m',5.8,a='start',sp=.02)+L(160.4,ybase,'HEIGHTS × 4',5.6,a='start',sp=.04); return ln,z
+    b=200*mm; x=128.; ln+=f'<path d="M{f(x)} {f(ybase-.8)}H{f(x+b)}" stroke="{INK}" stroke-width=".35"/>'; z+=L(x+b+1.3,ybase,'200 m',5.8,a='start',sp=.02)+L(188.,ybase,'HEIGHTS ABOVE GROUND × 5',5.6,a='start',sp=.04); return ln,z
