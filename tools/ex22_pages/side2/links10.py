@@ -80,4 +80,5 @@ def links_col(o,x0,y0,w,h,X0=439990,Y1=4116350,m_=140):
         N+=f'<path d="{ar}" fill="none" stroke="#fff" stroke-width="1"/><path d="{ar}" fill="none" stroke="{BLK}" stroke-width=".3"/>'+name(X+k*1.7,Y,n,v,an)
     c=fr.p(*RT['ARMILLA'][-1]); s+=f'<circle cx="{f(c[0])}" cy="{f(c[1])}" r="{f(1.6*Z)}" fill="{RED}"/>'+N+label(c[0]+2.5*Z,c[1]+.9*Z,'GRANADA',7*Z,BLK,'#fff',1.1,a='start')
     q=fr.p(442450,4107300); s+=label(q[0],q[1],'ALHENDÍN',5.3*Z,BLK,'#fff',.95,sp=.05); q=b.centroid; s+=label(fr.x(q.x)-.6,fr.y(q.y)-.2,'AIR BASE',5.3*Z,BLK,sp=.05)
+    if PROT: s+=label(x0+61.4,y0+19,'VEGA',8*Z,'#77716B',PROT,1.1,sp=.16)      # on the large field north of the towns, clear of the fold
     return clip('l10',x0,y0,w,h,s)
