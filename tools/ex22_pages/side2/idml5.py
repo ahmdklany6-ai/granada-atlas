@@ -76,9 +76,9 @@ def blocks():
     for s in ('s06','s07','s08','s09','s10'):
         S=[b for b in B if b['sec']==s and not b['f']]; num=S[0]; en,he=[b for b in S if b['par']=='tt']; ar=[b for b in S if 'ta' in b['cls'].split()][0]; ps=[b for b in S if b['cls'] in('he','en','ar') and b['par']!='tt']; x,w=num['x'],num['w']; wide=w>100; L=LOWT if s in('s09','s10') else 'Text'
         one(L,[num],['Side 2 number'],x+w-20,20,5.4,al='RightAlign'); one(L,[en],['Side 2 title EN'],x,50 if wide else 68.333*.62,6); one(L,[he],['Side 2 title HE'],x+w-68.333*.5,68.333*.5,6); one(L,[ar],['Side 2 title AR'],x+w-68.333,68.333,6.4)
-        room=dict(s06=130 if V7 else 75,s07=62,s08=83 if V7 else 66,s09=258 if V7 else 274,s10=272.5 if V7 else 274)[s]
+        room=dict(s06=130 if V7 else 75,s07=62,s08=274 if V7 else 66,s09=68 if V7 else 274,s10=272.5 if V7 else 274)[s]
         for l in ([[b for b in ps if b['cls']=='en'],[b for b in ps if b['cls']!='en']] if wide else [ps]):
-            one(L,l,['Side 2 text '+b['cls'].upper() for b in l],l[0]['x'] if not wide else (x if l[0]['cls']=='en' else x+w-68.333),68.333,(47.5 if s=='s07' and l[0]['cls']=='en' else 235.5 if s=='s09' and V7 and l[0]['cls']=='en' else room)-(l[0]['b0']-l[0]['lh']))
+            one(L,l,['Side 2 text '+b['cls'].upper() for b in l],l[0]['x'] if not wide else (x if l[0]['cls']=='en' else x+w-68.333),68.333,(47.5 if s=='s07' and l[0]['cls']=='en' else 47.5 if s=='s09' and V7 and l[0]['cls']=='en' else room)-(l[0]['b0']-l[0]['lh']))
     for fr in dict.fromkeys(b['f'] for b in B if b['f']):                                       # the other words: one frame for each group of page5.py
         l=[b for b in B if b['f']==fr]; x,w=l[0]['fx'],l[0]['fw']; top=l[0]['b0']-l[0]['lh']; L='Text' if fr.startswith('lines') else LOWT
         if fr.startswith('sentence'): l[0]['txt']=l[0]['t'].strip() if lang(l[0])!='en' else l[0]['t'].replace('\n',' '); one(L,l,['Side 2 sentence '+lang(l[0]).upper()],x,w,l[0]['h']+2.6)
