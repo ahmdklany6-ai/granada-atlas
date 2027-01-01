@@ -1,6 +1,6 @@
 """The map of section 10: the fence today, under the photo of 1956, the same width and the same scale. The team's own plan from the presentation, black and white with its textures (base_plan.py: RES=2.12 LIGHTER=1 ROADS_BLACK=1
 RIVER_TONE=white ROADS_K=.5 NOSCALE=1, frame 440060 4107818 446180 4111115, its picture as out/bw10.png), drawn again at this scale; fields as lines along the parcel, orchards as rows of dots, as in clean_map.py;
-the thirteen streets and paths that end at the fence (OpenStreetMap) as red beads on it. No protected fields on it: the owner's word, 1 Jan 2027."""
+the homes of today red, as the homes of 1956 above (OpenStreetMap: buildings tagged as homes, and untagged ones on residential land); the thirteen streets and paths that end at the fence (OpenStreetMap) as black beads on it. No protected fields on it: the owner's word, 1 Jan 2027."""
 from parts import *
 from shapely import contains_xy
 FR_=(440060,4107818,446180,4111115)
@@ -22,6 +22,7 @@ def fence(o,x0,y0,w,h,m=6120/146.67):
     pol=lambda ks:[q for g_,p in o['landuse'] if p.get('lu') in ks and g_.intersects(B) for q in getattr(g_.buffer(0).intersection(B),'geoms',[g_.buffer(0).intersection(B)]) if q.geom_type=='Polygon' and q.area>400 and not q.centroid.within(base)]
     fp,tp=pol(('farmland','meadow','allotments','greenhouse_horticulture','plant_nursery')),pol(('orchard',)); edge=lambda gs:f'<path d="{"".join(fr.area(q.simplify(1)) for q in gs)}" fill="none" stroke="{BLK}" stroke-width=".05" stroke-opacity=".5"/>'
     s+=f'<path d="{"".join(fr.line(z) for q in fp for z in lines(q,13+10*t_(q.centroid)))}" stroke="{BLK}" stroke-width=".05" stroke-opacity=".5" fill="none"/>'+edge(fp)+f'<path d="{"".join(dots(fr,q,17) for q in tp)}" stroke="{BLK}" stroke-width=".16" stroke-opacity=".6" stroke-linecap="round" fill="none"/>'+edge(tp); print('fields',len(fp),'orchards',len(tp))
+    s+=f'<path d="{"".join(fr.area(q.simplify(.8)) for q in homes(o,B,base))}" fill="{RED}" fill-rule="evenodd"/>'
     r_=fr.line(LineString([RA,RB])); s+=f'<path d="{r_}" stroke="#fff" stroke-width="1.15" fill="none"/><path d="{r_}" stroke="#2E2B29" stroke-width=".8" fill="none"/><path d="{r_}" stroke="#fff" stroke-width=".09" stroke-dasharray=".8 .55" fill="none"/>'
     ed=base.exterior; T_=sorted(ed.project(v[0]) for v in o['base_edge'] if v[1]['k']=='deadend'); gap=1.95*m                       # thirteen ends: beads on the fence; those that stand closer than a bead are moved apart by about 1 mm at most
     T0=list(T_)
@@ -32,8 +33,18 @@ def fence(o,x0,y0,w,h,m=6120/146.67):
     print('ends',len(T_),'closest',round(min(b-a for a,b in zip(T_,T_[1:]))/m,2),'mm, moved at most',round(max(abs(a-b) for a,b in zip(T_,T0))/m,2),'mm')
     s+=f'<path d="{fr.area(base)}" fill="none" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/><path d="{fr.area(base)}" fill="none" stroke="{BLK}" stroke-width=".62" stroke-linejoin="round"/>'+''.join(bead(*fr.p(*ed.interpolate(t).coords[0])) for t in T_)
     return clip('fn',x0,y0,w,h,s)+words(fr),fr
-def bead(x,y): return f'<circle cx="{f(x)}" cy="{f(y)}" r=".78" fill="#fff" stroke="{RED}" stroke-width=".5"/>'
+HOME=('house','residential','apartments','semidetached_house','detached','terrace','bungalow','cabin')
+def homes(o,B,base):
+    from shapely import STRtree
+    lu=[(g_.buffer(0),p.get('lu')) for g_,p in o['landuse'] if g_.intersects(B)]; t=STRtree([v[0] for v in lu]); r=[]; n=[0,0]
+    for q,p in o['buildings']:
+        if q.area<=25 or not q.intersects(B) or q.centroid.within(base): continue
+        k=p.get('b')
+        if k in HOME: r.append(q); n[0]+=1
+        elif k=='yes' and {lu[int(i)][1] for i in t.query(q.centroid,predicate='within')}&{'residential'}: r.append(q); n[1]+=1
+    print('homes tagged',n[0],'untagged on residential land',n[1]); return [q.intersection(B) for q in r]
+def bead(x,y): return f'<circle cx="{f(x)}" cy="{f(y)}" r=".78" fill="#fff" stroke="{BLK}" stroke-width=".5"/>'
 def words(fr):
     s=''
     for e,n,t,z in((442520,4110190,'AIR BASE',7.6),(442130,4110930,'CHURRIANA',5.6),(444560,4110420,'ARMILLA',5.6),(440760,4109930,'LAS GABIAS',5.6),(442560,4107960,'ALHENDÍN',5.6),(445280,4108560,'OGÍJARES',5.6)): s+=label(*fr.p(e,n),t,z,BLK,'#fff',1.3)
-    x,y=fr.p(442330,4109930); return s+f'<circle cx="{f(x-2.2)}" cy="{f(y-.68)}" r="1.25" fill="#fff"/>'+bead(x-2.2,y-.68)+''.join(label(x,y+i*2.5,t,5.4,RED,'#fff',1.3,a='start',sp=.06) for i,t in enumerate(('13 STREETS','AND PATHS STOP','AT THE FENCE')))
+    x,y=fr.p(442330,4109930); return s+f'<circle cx="{f(x-2.2)}" cy="{f(y-.68)}" r="1.25" fill="#fff"/>'+bead(x-2.2,y-.68)+''.join(label(x,y+i*2.5,t,5.4,BLK,'#fff',1.3,a='start',sp=.06) for i,t in enumerate(('13 STREETS','AND PATHS STOP','AT THE FENCE')))
