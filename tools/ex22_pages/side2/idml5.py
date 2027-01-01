@@ -7,13 +7,15 @@ from PIL import Image
 Image.MAX_IMAGE_PIXELS=None
 T=os.environ['SIDE2_WORK'].rstrip('/')+'/'; OUT=sys.argv[1]; TEST='test' in sys.argv[2:]; NAME='Granada_side_2'
 W,H,BL=470.,320.,3.; P=W/6; RED,INK='#992B2A','#1E1B1A'; pt=lambda mm:mm*72/25.4; n3=lambda v:('%.3f'%v).rstrip('0').rstrip('.') if '.' in '%.3f'%v else '%.3f'%v
-D=json.load(open(T+'fin6/p6.json')); TXT=json.load(open(T+'fin6/p6_text.json')); os.makedirs(OUT+'/Links',exist_ok=True)
+V7=os.environ.get('SHEET','6')=='7'; PG='fin7/p7' if V7 else 'fin6/p6'; D=json.load(open(T+PG+'.json')); TXT=json.load(open(T+PG+'_text.json'))      # SHEET=7: the page of page6.py, with the red column and without the layers of the lower half
+LOWT='Text' if V7 else 'Lower half text'; os.makedirs(OUT+'/Links',exist_ok=True)
 LAT,ARA=('Figtree','Almarai') if TEST else ('Liebling Pro TRIAL','Almarai'); HEB='Rubik' if TEST else LAT
 def hexc(c):
     if c.startswith('#'): c=c.upper(); return c if len(c)==7 else '#'+''.join(v*2 for v in c[1:4])
     return '#%02X%02X%02X'%tuple(int(float(v)) for v in re.findall(r'[\d.]+',c)[:3])
 # ------------------------------------------------------------------ layers, from below to above
 LAYERS=[('Background','Side 2 background','Gray',True),('Maps','Side 2 maps','LightBlue',True),('Five lines','Side 2 five lines','Cyan',True),('Photo 1956','Side 2 photo 1956','Blue',True),('Drawings','Side 2 drawings','Green',True),('Labels','Side 2 labels','Magenta',True),('Text','Side 2 text','Red',True),('Lower half','Side 2 lower half, pictures','Gold',True),('Lower half labels','Side 2 lower half, labels','Orange',True),('Lower half text','Side 2 lower half, text','Teal',True)]
+if V7: LAYERS=LAYERS[:-3]
 LID={k:'uL%d'%i for i,(k,*_) in enumerate(LAYERS)}
 ITEMS=[]                                                                                   # (layer, xml), written in this order, the topmost last
 STORIES={}; COLORS={}; STY={}; uid=[0x200]
@@ -72,17 +74,17 @@ def blocks():
     def one(layer,l,names,x,w,h,c=None,al=None):
         ps=[(sty(n,round(b['size'],1),lead(b),int(b['w8'])>=600,c or hexc(b['color']),al or J[lang(b)],lang(b)),b['txt'] if 'txt' in b else b['t'],g,None) for b,n,g in zip(l,names,gaps(l))]; frame(layer,x,l[0]['b0']-l[0]['lh'],w,h,ps)
     for s in ('s06','s07','s08','s09','s10'):
-        S=[b for b in B if b['sec']==s and not b['f']]; num=S[0]; en,he=[b for b in S if b['par']=='tt']; ar=[b for b in S if 'ta' in b['cls'].split()][0]; ps=[b for b in S if b['cls'] in('he','en','ar') and b['par']!='tt']; x,w=num['x'],num['w']; wide=w>100; L='Lower half text' if s in('s09','s10') else 'Text'
+        S=[b for b in B if b['sec']==s and not b['f']]; num=S[0]; en,he=[b for b in S if b['par']=='tt']; ar=[b for b in S if 'ta' in b['cls'].split()][0]; ps=[b for b in S if b['cls'] in('he','en','ar') and b['par']!='tt']; x,w=num['x'],num['w']; wide=w>100; L=LOWT if s in('s09','s10') else 'Text'
         one(L,[num],['Side 2 number'],x+w-20,20,5.4,al='RightAlign'); one(L,[en],['Side 2 title EN'],x,50 if wide else 68.333*.62,6); one(L,[he],['Side 2 title HE'],x+w-68.333*.5,68.333*.5,6); one(L,[ar],['Side 2 title AR'],x+w-68.333,68.333,6.4)
-        room=dict(s06=75,s07=62,s08=66,s09=274,s10=274)[s]
+        room=dict(s06=75,s07=62,s08=83 if V7 else 66,s09=271 if V7 else 274,s10=276 if V7 else 274)[s]
         for l in ([[b for b in ps if b['cls']=='en'],[b for b in ps if b['cls']!='en']] if wide else [ps]):
             one(L,l,['Side 2 text '+b['cls'].upper() for b in l],l[0]['x'] if not wide else (x if l[0]['cls']=='en' else x+w-68.333),68.333,(47.5 if s=='s07' and l[0]['cls']=='en' else room)-(l[0]['b0']-l[0]['lh']))
     for fr in dict.fromkeys(b['f'] for b in B if b['f']):                                       # the other words: one frame for each group of page5.py
-        l=[b for b in B if b['f']==fr]; x,w=l[0]['fx'],l[0]['fw']; top=l[0]['b0']-l[0]['lh']; L='Text' if fr.startswith('lines') else 'Lower half text'
+        l=[b for b in B if b['f']==fr]; x,w=l[0]['fx'],l[0]['fw']; top=l[0]['b0']-l[0]['lh']; L='Text' if fr.startswith('lines') else LOWT
         if fr.startswith('sentence'): l[0]['txt']=l[0]['t'].strip() if lang(l[0])!='en' else l[0]['t'].replace('\n',' '); one(L,l,['Side 2 sentence '+lang(l[0]).upper()],x,w,l[0]['h']+2.6)
         elif fr.startswith('facts'): one(L,l,['Side 2 facts '+('head ' if b['cls']=='h4' else '')+lang(b).upper() for b in l],x if 'ltr' in fr else x-4,w+4,25.4)
         elif fr.startswith('sources'): one(L,l,['Side 2 sources'],x,w,H-2-top,'#FFFFFF')
-        else: one(L,l,['Side 2 text '+('' if fr.startswith('lines') else 'on red ')+b['cls'].upper() for b in l],x,w,(H-2 if 'lines' not in fr else 262.5)-top if fr!='plan en' else 22)
+        else: one(L,l,['Side 2 text '+('' if fr.startswith('lines') else 'on red ')+b['cls'].upper() for b in l],x,w,(272.5 if fr=='plan all' else H-2 if 'lines' not in fr else 262.5)-top if fr!='plan en' else 22)
 # ------------------------------------------------------------------ simple drawings as InDesign shapes
 def native(layer,svg,clip=None):
     for m in re.finditer(r'<(rect|path)\b([^>]*?)/?>',svg):
@@ -104,7 +106,7 @@ def drawings():
         elif d.get('photo'):
             f,*im=d['photo']; picture(L,f,'side2_'+d['name']+('.png' if f.endswith('png') else '.jpg'),b,im); rest=re.sub(r'<text.*?</text>','',d['svg'].split('<image',1)[1]); native(L,rest[rest.index('>')+1:])
         elif d['layer']=='Captions': pass
-        else: picture(L,f'{T}pack/links6/side2_{d["name"]}.png','side2_'+d['name']+'.png',b,dpi_=d.get('dpi') or 600)
+        else: picture(L,f'{T}pack/links{7 if V7 else 6}/side2_{d["name"]}.png','side2_'+d['name']+'.png',b,dpi_=d.get('dpi') or 600)
 # ------------------------------------------------------------------ the package
 NS='xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="7.5"'; HD='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 def write():
