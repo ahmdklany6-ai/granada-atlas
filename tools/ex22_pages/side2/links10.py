@@ -33,6 +33,24 @@ def links10(o,x0,y0,w,h,X0=439350,Y1=4116350,m_=77):
     c=fr.p(*RT['ARMILLA'][-1]); s+=f'<circle cx="{f(c[0])}" cy="{f(c[1])}" r="2.1" fill="{RED}"/>'+N+label(c[0]+3.2,c[1]+1.,'GRANADA',8.4,BLK,'#fff',1.3,a='start')
     q=fr.p(442350,4107750); s+=label(q[0],q[1],'ALHENDÍN',6.4,BLK,'#fff',1.1); q=b.centroid; s+=label(fr.x(q.x)-1.2,fr.y(q.y)-1,'AIR BASE',7.6,BLK)
     return clip('l10',x0,y0,w,h,s)
+# the same map over two columns (146.7 mm), for the sheet of the sixth version: moved 6 mm so that no name stands on the fold; a name never lies on a red line, and the borders stop behind it
+BIG={'ARMILLA':(-.3,7.9,'start'),'LA ZUBIA':(2.4,-.6,'start'),'HUÉTOR VEGA':(.2,-5.4,'middle'),'LAS GABIAS':(.6,4.2,'middle'),'CHURRIANA':(0,4.2,'middle'),'OGÍJARES':(-4.9,5.,'middle')}
+BEHIND=dict(ARMILLA=(-.9,12.3),OGÍJARES=(-7.2,7.2))                                        # how far the border stops to the left and to the right of the name, mm
+def links_big(o,x0,y0,w,h,X0=439350-6*77,Y1=4116350,m_=77):
+    fr=Frame(X0,Y1,m_,x0,y0,w,h); m={k:shape(v) for k,v in json.load(open(T+'muni/muni.json')).items()}; b=base_of(o); s=ground(fr); RT=json.load(open(T+'muni/routes.json')); at={n:(fr.p(*RT[n][0])[0]+v[0],fr.p(*RT[n][0])[1]+v[1]) for n,v in BIG.items()}
+    pg=shapely.transform(shapely.unary_union([m[k].intersection(fr.box.buffer(300)).simplify(4).boundary for k in TOWNS]),lambda a:np.column_stack([x0+(a[:,0]-X0)/m_,y0+(Y1-a[:,1])/m_]))
+    pg=pg.difference(shapely.unary_union([box(at[n][0]+a,at[n][1]-2.5,at[n][0]+c,at[n][1]+3.9) for n,(a,c) in BEHIND.items()]))
+    tw=''.join('M'+'L'.join(f'{f(u)} {f(v)}' for u,v in q.coords) for q in getattr(shapely.line_merge(pg),'geoms',[pg]) if q.length>.02)
+    d=''.join(fr.line(LineString(v).intersection(fr.box.buffer(200)).simplify(3)) for v in RT.values())
+    s+=f'<path d="{tw}" fill="none" stroke="{BLK}" stroke-width=".32" stroke-linejoin="round"/><path d="{fr.area(b)}" fill="#fff"/><path d="{d}" fill="none" stroke="{RED}" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><path d="{fr.area(b)}" fill="none" stroke="{BLK}" stroke-width=".7" stroke-linejoin="round"/>'; N=''
+    def name(x,y,n,v,an,hw=1.1): return label(x,y,n,6.4,BLK,'#fff',hw,a=an)+label(x,y+3.2,f'{v:,}',7.6,RED,'#fff',hw,sp=.02,a=an)
+    for n,(dx,dy,an) in BIG.items():
+        a=fr.p(*RT[n][0]); s+=f'<circle cx="{f(a[0])}" cy="{f(a[1])}" r="1.35" fill="{RED}"/>'; N+=name(*at[n],n,LINKS[n][0],an)
+    for n,v,x,dx,dy,an in NORTH:
+        k=1 if an=='start' else -1; X=fr.x(x)+dx; Y=y0+dy; N+=f'<path d="M{f(X+k*.6)} {f(Y+.6)}V{f(Y-2.)}m-.75 .8l.75 -.8l.75 .8" fill="none" stroke="#fff" stroke-width="1.1"/><path d="M{f(X+k*.6)} {f(Y+.6)}V{f(Y-2.)}m-.75 .8l.75 -.8l.75 .8" fill="none" stroke="{BLK}" stroke-width=".35"/>'+name(X+k*2.1,Y,n,v,an)
+    c=fr.p(*RT['ARMILLA'][-1]); s+=f'<circle cx="{f(c[0])}" cy="{f(c[1])}" r="2.1" fill="{RED}"/>'+N+label(c[0]+3.2,c[1]+1.,'GRANADA',8.4,BLK,'#fff',1.3,a='start')
+    q=fr.p(442350,4107750); s+=label(q[0],q[1],'ALHENDÍN',6.4,BLK,'#fff',1.1); q=b.centroid; s+=label(fr.x(q.x)-1.2,fr.y(q.y)-1,'AIR BASE',7.6,BLK)
+    return clip('l11',x0,y0,w,h,s)
 # the same map for one column (68.3 mm): fewer streets, every name inside the map. town: dx, dy, anchor
 COL={'ARMILLA':(3.3,4.9,'middle'),'LA ZUBIA':(0,3.5,'middle'),'HUÉTOR VEGA':(1.95,4.0,'end'),'LAS GABIAS':(-1.9,3.5,'start'),'CHURRIANA':(-.6,-6.4,'middle'),'OGÍJARES':(0,3.5,'middle')}
 COLN=[('MARACENA',44668,-3.0,4.2,'end'),('ALBOLOTE',28461,-3.0,11.0,'end'),('ATARFE',18279,-3.0,17.8,'end'),('PULIANAS',18236,2.6,4.2,'start')]
