@@ -52,9 +52,9 @@ def section(o,x0,yg,w=146.7):
     s+=f'<path d="M{f(X(fe))} {f(g(fe))}V{f(g(fe)-2.6*mm)}" stroke="{BLK}" stroke-width=".5"/>'                                                     # the fence itself, 2.6 m
     x=X(fe)-3.2; s+=f'<path d="M{f(x)} {f(g(fe)-.15)}V{f(g(fe)-z+.2)}M{f(x-.7)} {f(g(fe)-.15)}h1.4M{f(x-.7)} {f(g(fe)-z+.2)}h1.4" stroke="{BLK}" stroke-width=".22" fill="none"/>'+label(x-1.2,g(fe)-z/2+.8,'20 m',6.2,BLK,sp=.02,a='end')
     for q in (me-1.9,me+1.9): s+=f'<rect x="{f(X(q-1.33))}" y="{f(g(me)-3.6*mm)}" width="{f(2.65*mm)}" height="{f(3.4*mm)}" fill="{BLK}"/>'
-    yb=g(me)+5.6; s+=label(X(fe)+1.2,yb,'FENCE',5.6,BLK,a='end',sp=.06)+label(X(me)-1.7,yb,'METRO',5.6,BLK,a='start',sp=.06)+label(0,yb,'RUNWAY',5.6,BLK,a='start',sp=.06)+f'<path d="M{f(X(7))} {f(g(22)-.05)}H{f(X(37))}" stroke="{BLK}" stroke-width=".7"/>'
+    yb=g(me)+5.6; s+=label(X(fe)+1.2,yb,'FENCE',5.6,BLK,a='end',sp=.06)+label(X(me)-1.7,yb,'NEW METRO',5.6,BLK,a='start',sp=.06)+label(0,yb,'RUNWAY',5.6,BLK,a='start',sp=.06)+f'<path d="M0 {f(g(11)-.05)}H{f(X(22))}" stroke="{BLK}" stroke-width=".7"/>'
     a=150; s+=label(X(a),-(i['limit'][22]+6)*mm-6.0,'FLIGHT LIMIT',5.6,BLK,sp=.06)
-    top=-15.2; s+=label(0,top,'C',8.5,BLK,a='start')+label(w,top,'D',8.5,BLK,a='end')+label(X(180),top,'AIR BASE',7,GREY)+label(X(436),top,'CHURRIANA DE LA VEGA',7,RED)
+    top=-15.2; s+=label(0,top,'C',8.5,BLK,a='start')+label(w,top,'D',8.5,BLK,a='end')+label(X(180),top,'AIR BASE',7,'#77716B')+label(X(436),top,'CHURRIANA DE LA VEGA',7,RED)
     s+=f'<path d="M0 {f(12.2)}h{f(50*mm)}" stroke="{BLK}" stroke-width=".3"/>'+label(50*mm+1.4,13,'50 m',5.8,BLK,sp=.02,a='start',w=500)
     return f'<g transform="translate({f(x0)},{f(yg)})">{s}</g>'
 def herolab():

@@ -8,15 +8,15 @@ def g(st,cols,wd): return '<g fill="none" stroke-linejoin="round" stroke-linecap
 def hal(l,c,w,hc,hw,extra=''): return f'<path d="{l}" fill="none" stroke="{hc}" stroke-width="{hw}" stroke-linejoin="round" {extra}/><path d="{l}" fill="none" stroke="{c}" stroke-width="{w}" stroke-linejoin="round" {extra}/>'
 def base_of(o): return [q for q,p in o['base_edge'] if p['k']=='base'][0]
 # ------------------------------------------------------------------ the pale street map behind the page, and the same on the red panel
-def back(o):
-    fr=Frame(437000,4113750,26,0,0,W,H); wd={'residential':.11,'unclassified':.11,'living_street':.11,'pedestrian':.11,'tertiary':.18,'secondary':.24,'primary':.3,'trunk':.36,'motorway':.42}
+def back(o,bl=0):
+    t=.1 if bl else 0; fr=Frame(437000-26*bl,4113750+26*bl,26,-bl,-bl,W+2*bl,H+2*bl); wd={'residential':.11,'unclassified':.11,'living_street':.11,'pedestrian':.11,'tertiary':.18,'secondary':.24,'primary':.3,'trunk':.36,'motorway':.42}
     s=g(streets(fr,o,wd,tol=5),lambda k:'#F1EFEC' if wd[k]<.15 else '#EDEBE7',wd)
-    fr=Frame(444200,4115200,19,0,155,78.37,165.3); wd={k:v*1.15 for k,v in wd.items()}; r=g(streets(fr,o,wd,tol=4),lambda k:mix(RED,.10) if wd[k]<.15 else mix(RED,.16),wd)
-    return s,clip('pn',0,155,78.37,165.3,r)
+    fr=Frame(444200-19*bl,4115200+19*t,19,-bl,155-t,78.37+bl,165.3+t+bl); wd={k:v*1.15 for k,v in wd.items()}; r=g(streets(fr,o,wd,tol=4),lambda k:mix(RED,.10) if wd[k]<.15 else mix(RED,.16),wd)
+    return s,clip('pn',-bl,155-t,78.37+bl,165.3+t+bl,r)
 # ------------------------------------------------------------------ the big map
 RA,RB=(443555.3,4110490.8),(443503.3,4109192.3)
-def hero(o):
-    fr=Frame(438680,4111950,36,0,0,230.12,155); base=base_of(o); B=fr.box; s=f'<rect width="230.12" height="155" fill="{RED}"/>'
+def hero(o,bld=0):
+    fr=Frame(438680-36*bld,4111950+36*bld,36,-bld,-bld,230.12+bld,155+bld); base=base_of(o); B=fr.box; s=f'<rect x="{-bld}" y="{-bld}" width="{230.12+bld}" height="{155+bld}" fill="{RED}"/>'
     pub=lambda q,p:not(p.get('hw')=='service' and q.intersects(base.buffer(-15)))
     wd={'track':.06,'path':.05,'service':.05,'residential':.12,'unclassified':.12,'living_street':.12,'pedestrian':.12,'tertiary':.2,'secondary':.27,'primary':.32,'trunk':.36,'motorway':.42}
     s+=g(streets(fr,o,wd,keep=pub),lambda k:mix(RED,.26) if wd[k]<.1 else mix(RED,.62) if wd[k]<.15 else mix(RED,.85),wd)
@@ -61,7 +61,7 @@ def hero(o):
     s+=''.join(f'<circle cx="{f(q[0])}" cy="{f(q[1])}" r="1.25" fill="#fff" stroke="{BLK}" stroke-width=".6"/>' for q in (w0,w1))
     s+=f'<g fill="none" stroke="#fff" stroke-linejoin="round">{und}</g><path d="{fr.area(base)}" fill="none" stroke="{BLK}" stroke-width=".85" stroke-linejoin="round"/><g fill="none" stroke="{BLK}" stroke-linejoin="round">{ov}</g>'
     L=lambda x,y,t,z=9,fill='#fff',halo=RED,hw=1.7,**k:label(x,y,t,z,fill,halo,hw,**k)
-    s+=L(108,10.2,'CHURRIANA DE LA VEGA')+L(161,25,'ARMILLA')+L(50.5,56,'LAS GABIAS')+L(116.5,130,'ALHENDÍN')+L(199,88,'OGÍJARES')
+    s+=L(108,10.2,'CHURRIANA DE LA VEGA')+L(169.5,25,'ARMILLA')+L(50.5,56,'LAS GABIAS')+L(116.5,130,'ALHENDÍN')+L(199,88,'OGÍJARES')
     I=lambda x,y,t,z,fill=BLK:label(x,y,t,z,fill)
     s+=label(107.6,60.6,'AIR BASE',12,BLK,'#fff',2.4)
     s+=label(95.4,74.2,'5.8 km',9,'#fff',RED,1.5,sp=.02)+label(95.4,77.2,'ON FOOT',5.2,'#fff',RED,1.2)+label(115.4,108.6,'3.9 km',7.4,'#fff',RED,1.5,sp=.02,a='start')+label(115.4,111.4,'STRAIGHT',5.2,'#fff',RED,1.2,a='start')
@@ -72,16 +72,26 @@ def hero(o):
     s+='<!--L-->'
     P=lambda x,y:fr.p(x,y); c,d_=(443544.4,4110469.2),(443565.4,4110993.8); a,b=P(*c),P(*d_); h_=LineString([c,d_]).difference(base.buffer(24)); s+=f'<path d="{fr.line(h_)}" stroke="#fff" stroke-width="1.5" fill="none"/><path d="M{f(a[0])} {f(a[1])}L{f(b[0])} {f(b[1])}" stroke="{BLK}" stroke-width=".5" stroke-dasharray="2.2 .8 .5 .8"/>'
     s+=label(a[0]-2.6,a[1]+1.2,'C',8,BLK,'#fff',1)+label(b[0]-2.8,b[1]+1.2,'D',8,BLK,'#fff',1.2)
-    km=1000/36; s+=f'<path d="M{f(224-km)} 149.6H224" stroke="#fff" stroke-width=".55"/>'+label(224-km-1.4,150.5,'1 km',6.4,'#fff',sp=.02,a='end',w=600)
-    return clip('he',0,0,230.12,155,s),fr
+    km=1000/36; s+=f'<path d="M{f(224-km-.2)} 149.6H224.2" stroke="{RED}" stroke-width="2.2"/><path d="M{f(224-km)} 149.6H224" stroke="#fff" stroke-width=".55"/>'+label(224-km-1.4,150.5,'1 km',6.4,'#fff',sp=.02,a='end',w=600)
+    return clip('he',-bld,-bld,230.12+bld,155+bld,s),fr
 # ------------------------------------------------------------------ the axes map of the user, with today's base on it
-def axes(o,x0=CX[4],y0=8.):
-    P=json.load(open(T+'axes/paths.json')); F=json.load(open(T+'axes/fit.json')); A=np.linalg.inv(np.array(F['A'])); b=np.array(F['b']); base=base_of(o); k=146.77/415.757
+def fields_(A,b):
+    """fields protected for their farming value by the regional plan of 1999 (POTAUG, map ORD-3, articles 3.35 to 3.37 and the farmed free space), read by prot.py, in the units of the axes map"""
+    g=unary_union([shape(v).buffer(0) for v in json.load(open(T+'prot/prot.json')).values()]).intersection(box(440400,4107900,449300,4117000)).simplify(4); d=''
+    for p in getattr(g,'geoms',[g]):
+        if p.area>3e3:
+            for r in [p.exterior,*p.interiors]: d+='M'+'L'.join(f'{v[0]:.1f} {v[1]:.1f}' for v in (np.array(r.coords)-b)@A.T)+'Z'
+    return d
+FIELD='#E7E4C4'
+def axes(o,x0=CX[4],y0=8.,w=146.77,fields=False):
+    P=json.load(open(T+'axes/paths.json')); F=json.load(open(T+'axes/fit.json')); A=np.linalg.inv(np.array(F['A'])); b=np.array(F['b']); base=base_of(o); k=w/415.757
     q=(np.array(base.exterior.coords)-b)@A.T; d='M'+'L'.join(f'{v[0]:.2f} {v[1]:.2f}' for v in q)+'Z'; r=(np.array([RA,RB])-b)@A.T; col=lambda p,c:re.sub(r'stroke="rgb\([^"]*"',f'stroke="{c}"',p)
-    s=f'<rect width="415.5" height="429.7" fill="#fff"/><image href="file://{T}axes/shade.png" x="-.18" y="-.2" width="416.18" height="432.38" preserveAspectRatio="none"/>'+P[1]+P[2]
+    s=f'<rect width="415.5" height="429.7" fill="#fff"/><image href="file://{T}axes/shade.png" x="-.18" y="-.2" width="416.18" height="432.38" preserveAspectRatio="none"/>'+(f'<path d="{fields_(A,b)}" fill="{FIELD}" style="mix-blend-mode:multiply"/>' if fields else '')+P[1]+P[2]
     s+=f'<path d="{d}" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M{r[0][0]:.1f} {r[0][1]:.1f}L{r[1][0]:.1f} {r[1][1]:.1f}" stroke="#D9D5CE" stroke-width="1.6"/><path d="{d}" fill="none" stroke="{BLK}" stroke-width="1.7" stroke-linejoin="round"/>'
     s+=''.join(P[3:29])
     c=(np.array([[442600,4109900]])-b)@A.T; s+=f'<text x="{c[0][0]:.1f}" y="{c[0][1]:.1f}" font-size="9" font-weight="700" letter-spacing=".8" fill="{BLK}" text-anchor="middle">AIR BASE</text>'
+    if fields:                                                                          # two short names, clear of the fold
+        N=lambda u,v,t,c:f'<text x="{u}" y="{v}" font-size="{5.4*.35278/k:.2f}" font-weight="700" letter-spacing="{5.4*.35278*.07/k:.2f}" fill="{c}" stroke="{FIELD}" stroke-width="{.9/k:.2f}" paint-order="stroke" stroke-linejoin="round" text-anchor="end">{t}</text>'; s+=N(201,186.9,'PROTECTED FIELDS','#6B6836')+N(146,233,'THE PART WE ADDED',BLK)
     return f'<g transform="translate({f(x0)},{f(y0)}) scale({k:.6f})"><clipPath id="ax"><rect width="415.5" height="429.7"/></clipPath><g clip-path="url(#ax)">{s}</g></g>'
 # ------------------------------------------------------------------ 1956, and what was built since
 def p56(o,x0,y0,w,h,m=41.2,X0=440110,Y1=4111260):
@@ -98,10 +108,10 @@ def m31(o,x0,y0,w,h,m=50,X0=441080,Y1=4111100):
     s+=f'<path d="{fr.area(base)}" fill="none" stroke="{mix(BLK,.35)}" stroke-width=".32" stroke-linejoin="round"/>'
     d=''.join(fr.line(LS(v)) for v in [*roads31.ROADS.values(),*roads31.OUT.values()]); s+=f'<path d="{d}" fill="none" stroke="{RED}" stroke-width=".28" stroke-linejoin="round" stroke-linecap="round"/>'
     return clip('mm',x0,y0,w,h,s),fr
-def m95(o,x0,y0,w,h,m=50,X0=441080,Y1=4111100):
+def m95(o,x0,y0,w,h,m=50,X0=441080,Y1=4111100,img='m95.png'):
     """the survey sheets of 1895 to 1897 and the land register plans of 1910 and 1920 in greys (map95.py); the roads of the base in thin red to the edge of the map; today's base a black line"""
     import roads95; from shapely.geometry import LineString as LS; fr=Frame(X0,Y1,m,x0,y0,w,h); base=base_of(o)
-    s=f'<g opacity=".5"><image href="file://{O}m95.png" x="{f(fr.x(440800))}" y="{f(fr.y(4111500))}" width="{f(4200/m)}" height="{f(3800/m)}" preserveAspectRatio="none"/></g>'
+    s=f'<g opacity=".5"><image href="file://{O}{img}" x="{f(fr.x(440800))}" y="{f(fr.y(4111500))}" width="{f(4200/m)}" height="{f(3800/m)}" preserveAspectRatio="none"/></g>'
     s+=f'<path d="{fr.area(base)}" fill="none" stroke="{mix(BLK,.35)}" stroke-width=".32" stroke-linejoin="round"/>'
     d=''.join(fr.line(LS(v)) for v in [*roads95.ROADS.values(),*roads95.OUT.values()]); s+=f'<path d="{d}" fill="none" stroke="{RED}" stroke-width=".28" stroke-linejoin="round" stroke-linecap="round"/>'
     return clip('mm',x0,y0,w,h,s),fr
@@ -127,7 +137,7 @@ def triplabels(fr):
     L=lambda e,n,t,v=None,fill=BLK:label(fr.x(e),fr.y(n),t,6.2,fill,'#fff',1.2)+(label(fr.x(e),fr.y(n)+3.1,v,7.4,RED,'#fff',1.3,sp=.02) if v else '')
     return L(442420,4112380,'CHURRIANA','23,233')+L(446250,4110470,'ARMILLA','63,317')+L(440980,4109080,'LAS GABIAS','27,048')+L(446650,4107750,'OGÍJARES','21,867')+L(442950,4106620,'ALHENDÍN',None,GREY)+label(fr.x(442950),fr.y(4106620)+2.7,'NO DATA',5,GREY,'#fff',1)+L(446700,4114350,'GRANADA')+label(fr.ox+.9,113.0,'NEW METRO,',5,BLK,'#fff',1,a='start',sp=.05)+label(fr.ox+.9,115.4,'NOT OPEN YET',5,BLK,'#fff',1,a='start',sp=.06)
 # ------------------------------------------------------------------ the fence laid out straight
-def strip(o,x0,y0,w,h):
+def strip(o,x0,y0,w,h,note=False):
     r=draw2.strip(o,w,h); K=w/r['L']; run=[]; col={'housing':RED,'open':'#E3E0DA','road':MIDG,'green':'#D0CBC3','industry':mix(RED,.55)}; s=''
     for a,c,m in r['pieces']:
         if run and run[-1][0]==c: run[-1][2]=a+12.6
@@ -147,7 +157,7 @@ def strip(o,x0,y0,w,h):
             if g_>0: e[i]-=g_/2; e[i+1]+=g_/2
     print('signs moved by up to %.0f m'%max(abs(a/K-b) for a,b in zip(e,r['ends'])))
     s+=''.join(f'<path d="M{f(x0+a)} {f(y0-6.4)}V{f(y0-1.25)}" stroke="{BLK}" stroke-width=".42"/><path d="M{f(x0+a-w_)} {f(y0-1.0)}H{f(x0+a+w_)}" stroke="{BLK}" stroke-width=".8"/>' for i,a in enumerate(e) for w_ in [min(1.25,.36*min(abs(a-b) for b in e if b!=a))])
-    s+=label(x0+9.4,y0+h/2+.72,'HOMES',5.4,'#fff',sp=.1)+label(x0+(3216+3942)/2*K,y0+h/2+.72,'ROAD',5.4,BLK,sp=.1)+label(x0+7000*K,y0+h/2+.72,'OPEN LAND',5.4,BLK,sp=.1)+label(x0+8500*K,y0+h/2+.66,'GREEN',5,BLK,sp=.03)+label(x0+w,y0-2.2,'THE FENCE, 8.73 km',5.6,BLK,a='end',sp=.06)
+    s+=label(x0+9.4,y0+h/2+.72,'HOMES',5.4,'#fff',sp=.1)+label(x0+(3216+3942)/2*K,y0+h/2+.72,'ROAD',5.4,BLK,sp=.1)+label(x0+7000*K,y0+h/2+.72,'OPEN LAND',5.4,BLK,sp=.1)+label(x0+8500*K,y0+h/2+.66,'GREEN',5,BLK,sp=.03)+(label(x0+w,y0-2.2,'THE FENCE, 8.73 km',5.6,BLK,a='end',sp=.06) if not note else '<!--N-->')
     twn=[('LAS GABIAS',0,1140),('CHURRIANA',1140,2415),('ARMILLA',2415,3190),('ALHENDÍN',3190,4517),('OGÍJARES',4517,5366),('ALHENDÍN',5366,6293),('LAS GABIAS',6293,r['L'])]
     for i,(n,a,b) in enumerate(twn): s+=(f'<path d="M{f(x0+a*K)} {f(y0-.6)}V{f(y0+h+3.9)}" stroke="{BLK}" stroke-width=".22"/>' if i else '')+label(x0+(a+b)/2*K,y0+h+3.4,n,5.2,BLK,sp=.05)
     return s,run,K
