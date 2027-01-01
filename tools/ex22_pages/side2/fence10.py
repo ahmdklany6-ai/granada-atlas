@@ -1,25 +1,39 @@
-"""The map of section 10: the fence today, under the photo of 1956, the same width and the same scale. White ground, buildings of today red, the fields the regional plan of 1999 protects in a light colour,
-the fence black, and the thirteen streets and paths that end at it (OpenStreetMap)."""
+"""The map of section 10: the fence today, under the photo of 1956, the same width and the same scale. The team's own plan from the presentation, black and white with its textures (base_plan.py: RES=2.12 LIGHTER=1 ROADS_BLACK=1
+RIVER_TONE=white ROADS_K=.5 NOSCALE=1, frame 440060 4107818 446180 4111115, its picture as out/bw10.png), drawn again at this scale; fields as lines along the parcel, orchards as rows of dots, as in clean_map.py;
+the thirteen streets and paths that end at the fence (OpenStreetMap) as red beads on it. No protected fields on it: the owner's word, 1 Jan 2027."""
 from parts import *
-def fence(o,x0,y0,w,h,X0=440060,Y1=4111115,m=6120/146.67):
-    fr=Frame(X0,Y1,m,x0,y0,w,h); base=base_of(o); B=fr.box; s=white_(x0,y0,w,h)
-    fl=unary_union([shape(v).buffer(0) for v in json.load(open(T+'prot/prot.json')).values()]).intersection(B).difference(base).simplify(4); s+=f'<path d="{fr.area(unary_union([p for p in getattr(fl,"geoms",[fl]) if p.geom_type=="Polygon" and p.area>3e3]))}" fill="{FIELD}" fill-rule="evenodd"/>'
-    pub=lambda q,p:not(p.get('hw') in('service','track','path') and q.intersects(base.buffer(-15)))
-    wd={'track':.06,'path':.05,'service':.05,'residential':.1,'unclassified':.1,'living_street':.1,'pedestrian':.1,'tertiary':.24,'secondary':.3,'primary':.34,'trunk':.45,'motorway':.6}
-    s+=g(streets(fr,o,wd,keep=pub),lambda k:'#CFCAC2' if wd[k]<.08 else '#C6C0B7',wd)
-    bl=[q for q,p in o['buildings'] if q.area>25 and q.intersects(B)]; out=[q for q in bl if not q.centroid.within(base)]; ins=[q for q in bl if q.centroid.within(base)]
-    s+=f'<path d="{"".join(fr.area(q.simplify(1).intersection(B)) for q in out)}" fill="{RED}" fill-rule="evenodd"/><path d="{fr.area(base)}" fill="#fff"/><path d="{fr.line(LineString([RA,RB]))}" stroke="#D9D5CE" stroke-width="{f(40/m)}" fill="none"/><path d="{"".join(fr.area(q.simplify(.8)) for q in ins)}" fill="{MIDG}"/>'
-    ed=base.exterior; T_=sorted(ed.project(v[0]) for v in o['base_edge'] if v[1]['k']=='deadend'); gap=1.75*m                       # thirteen ends: beads on the fence; two that stand closer than a bead are moved apart by less than 1 mm
-    for _ in range(60):
+from shapely import contains_xy
+FR_=(440060,4107818,446180,4111115)
+def axis(q):
+    c=list(q.minimum_rotated_rectangle.exterior.coords); u=max(((c[i+1][0]-c[i][0],c[i+1][1]-c[i][1]) for i in(0,1)),key=lambda v:math.hypot(*v)); n=math.hypot(*u); return u[0]/n,u[1]/n
+def lines(q,gap):
+    ux,uy=axis(q); c=q.centroid; R_=math.hypot(q.bounds[2]-q.bounds[0],q.bounds[3]-q.bounds[1])/2+2; inn=q.buffer(-3)
+    for s_ in np.arange(-R_,R_,gap):
+        z_=LineString([(c.x-uy*s_-ux*R_,c.y+ux*s_-uy*R_),(c.x-uy*s_+ux*R_,c.y+ux*s_+uy*R_)]).intersection(inn)
+        for z in getattr(z_,'geoms',[z_]):
+            if z.geom_type=='LineString' and z.length>8: yield z
+def dots(fr,q,gap):
+    ux,uy=axis(q); c=q.centroid; R_=math.hypot(q.bounds[2]-q.bounds[0],q.bounds[3]-q.bounds[1])/2+2; a,b=np.meshgrid(np.arange(-R_,R_,gap),np.arange(-R_,R_,gap)); x,y=c.x+ux*a-uy*b,c.y+uy*a+ux*b; m=contains_xy(q.buffer(-4),x,y)
+    return ''.join(f'M{f(fr.x(u))} {f(fr.y(v))}h0' for u,v in zip(x[m],y[m]))
+def fence(o,x0,y0,w,h,m=6120/146.67):
+    from PIL import Image
+    fr=Frame(FR_[0],FR_[3],m,x0,y0,w,h); base=base_of(o); B=fr.box; s=f'<image href="file://{O}bw10.png" x="{f(x0)}" y="{f(y0)}" width="{f((FR_[2]-FR_[0])/m)}" height="{f((FR_[3]-FR_[1])/m)}" preserveAspectRatio="none"/>'
+    im=np.asarray(Image.open(O+'bw10.png').convert('L').resize((306,165),Image.BOX),float); t_=lambda c:np.clip((im[min(max(int((FR_[3]-c.y)/20),0),164),min(max(int((c.x-FR_[0])/20),0),305)]-225)/28,0,1)
+    pol=lambda ks:[q for g_,p in o['landuse'] if p.get('lu') in ks and g_.intersects(B) for q in getattr(g_.buffer(0).intersection(B),'geoms',[g_.buffer(0).intersection(B)]) if q.geom_type=='Polygon' and q.area>400 and not q.centroid.within(base)]
+    fp,tp=pol(('farmland','meadow','allotments','greenhouse_horticulture','plant_nursery')),pol(('orchard',)); edge=lambda gs:f'<path d="{"".join(fr.area(q.simplify(1)) for q in gs)}" fill="none" stroke="{BLK}" stroke-width=".05" stroke-opacity=".5"/>'
+    s+=f'<path d="{"".join(fr.line(z) for q in fp for z in lines(q,13+10*t_(q.centroid)))}" stroke="{BLK}" stroke-width=".05" stroke-opacity=".5" fill="none"/>'+edge(fp)+f'<path d="{"".join(dots(fr,q,17) for q in tp)}" stroke="{BLK}" stroke-width=".16" stroke-opacity=".6" stroke-linecap="round" fill="none"/>'+edge(tp); print('fields',len(fp),'orchards',len(tp))
+    r_=fr.line(LineString([RA,RB])); s+=f'<path d="{r_}" stroke="#fff" stroke-width="1.15" fill="none"/><path d="{r_}" stroke="#2E2B29" stroke-width=".8" fill="none"/><path d="{r_}" stroke="#fff" stroke-width=".09" stroke-dasharray=".8 .55" fill="none"/>'
+    ed=base.exterior; T_=sorted(ed.project(v[0]) for v in o['base_edge'] if v[1]['k']=='deadend'); gap=1.95*m                       # thirteen ends: beads on the fence; those that stand closer than a bead are moved apart by about 1 mm at most
+    T0=list(T_)
+    for _ in range(80):
         for i in range(len(T_)-1):
             d=gap-(T_[i+1]-T_[i])
             if d>0: T_[i]-=d/2; T_[i+1]+=d/2
-    print('ends',len(T_),'closest',round(min(b-a for a,b in zip(T_,T_[1:]))/m,2),'mm')
-    s+=f'<path d="{fr.area(base)}" fill="none" stroke="{BLK}" stroke-width=".6" stroke-linejoin="round"/>'+''.join(bead(*fr.p(*ed.interpolate(t).coords[0])) for t in T_)
+    print('ends',len(T_),'closest',round(min(b-a for a,b in zip(T_,T_[1:]))/m,2),'mm, moved at most',round(max(abs(a-b) for a,b in zip(T_,T0))/m,2),'mm')
+    s+=f'<path d="{fr.area(base)}" fill="none" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/><path d="{fr.area(base)}" fill="none" stroke="{BLK}" stroke-width=".62" stroke-linejoin="round"/>'+''.join(bead(*fr.p(*ed.interpolate(t).coords[0])) for t in T_)
     return clip('fn',x0,y0,w,h,s)+words(fr),fr
-def bead(x,y): return f'<circle cx="{f(x)}" cy="{f(y)}" r=".72" fill="#fff" stroke="{BLK}" stroke-width=".42"/>'
+def bead(x,y): return f'<circle cx="{f(x)}" cy="{f(y)}" r=".78" fill="#fff" stroke="{RED}" stroke-width=".5"/>'
 def words(fr):
     s=''
-    for e,n,t,z,c,hc,a in((442520,4110190,'AIR BASE',7.6,BLK,None,'middle'),(442130,4110930,'CHURRIANA',5.6,BLK,'#fff','middle'),(444560,4110420,'ARMILLA',5.6,BLK,'#fff','middle'),(440760,4109930,'LAS GABIAS',5.6,BLK,'#fff','middle'),(442560,4107960,'ALHENDÍN',5.6,BLK,'#fff','middle'),(445280,4108560,'OGÍJARES',5.6,BLK,'#fff','middle')): s+=label(*fr.p(e,n),t,z,c,hc,1.1,a=a)
-    x,y=fr.p(442330,4109930); return s+bead(x-2.2,y-.68)+''.join(label(x,y+i*2.5,t,5.4,BLK,a='start',sp=.06) for i,t in enumerate(('13 STREETS','AND PATHS STOP','AT THE FENCE')))
-def white_(x,y,w,h): return f'<rect x="{f(x)}" y="{f(y)}" width="{f(w)}" height="{f(h)}" fill="#fff"/>'
+    for e,n,t,z in((442520,4110190,'AIR BASE',7.6),(442130,4110930,'CHURRIANA',5.6),(444560,4110420,'ARMILLA',5.6),(440760,4109930,'LAS GABIAS',5.6),(442560,4107960,'ALHENDÍN',5.6),(445280,4108560,'OGÍJARES',5.6)): s+=label(*fr.p(e,n),t,z,BLK,'#fff',1.3)
+    x,y=fr.p(442330,4109930); return s+f'<circle cx="{f(x-2.2)}" cy="{f(y-.68)}" r="1.25" fill="#fff"/>'+bead(x-2.2,y-.68)+''.join(label(x,y+i*2.5,t,5.4,RED,'#fff',1.3,a='start',sp=.06) for i,t in enumerate(('13 STREETS','AND PATHS STOP','AT THE FENCE')))

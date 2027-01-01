@@ -32,9 +32,8 @@ def sheet():
     upper(); D[:]=[d for d in D if not d['name'].startswith(('ten_links','old_map','five_lines','photo','homes'))]
     G7=(X[3],*PH_[1:]); fr=Frame(440060,4111740,6120/CW2,*G7); add('photo_1956','Photo 1956',clip('h5',*G7,img(O+'h56s.jpg',*G7)+part('photo7',lambda o:f'<path d="{fr.area(base_of(o))}" fill="none" stroke="{BLK}" stroke-width=".35" stroke-linejoin="round"/>')),G7,photo=(O+'h56s.jpg',*G7))      # 07 in columns 4-5, as the owner drew it
     y=G7[1]+G7[3]+3.9; add('photo_year','Captions',label(X[3],y,'1956',7.6,RED,sp=.01,a='start')+label(X[3]+9.6,y-.1,'HOMES OF THAT TIME IN RED',5.4,RED,a='start'),(0,0,1,1))
-    N=(X[3],193.,CW2,79.); add('fence_map','Maps',part('fence3',lambda o:fence10.fence(o,*N)[0]),N,solid=True); y=N[1]+N[3]+3.9
-    add('fence_map_key','Drawings',f'<rect x="{f(X[4])}" y="{f(y-1.75)}" width="3.4" height="1.9" fill="{FIELD}"/>',(X[4],y-1.75,3.4,1.9),native=True)
-    add('fence_map_words','Captions',label(X[3],y,'TODAY',7.6,RED,sp=.01,a='start')+label(X[3]+11.4,y-.1,'BUILDINGS IN RED',5.4,RED,a='start')+label(X[4]+4.6,y-.1,'FIELDS PROTECTED BY THE PLAN OF 1999',5.4,RED,a='start'),(0,0,1,1))
+    N=(X[3],193.,CW2,79.); add('fence_map','Maps',part('fence_bw1',lambda o:fence10.fence(o,*N)[0]),N,solid=True); y=N[1]+N[3]+3.9
+    add('fence_map_words','Captions',label(X[3],y,'TODAY',7.6,RED,sp=.01,a='start'),(0,0,1,1))
     add('homes_by_decade','Drawings',bars(X[3],U0+48.6,CW,9.6).replace('>HOMES BY DECADE<','>TODAY’S HOMES, BY DECADE BUILT<'),(X[3]-.5,U0+32.2,CW+1,21),native=True)
     M=(X[5],8.,CW,MH); add('old_map_1895_1920','Maps',white(*M)+part('m95_7',lambda o:m95(o,*M,img='m95n.png')[0]),M,solid=True); add('old_map_year','Captions',label(M[0],M[1]+M[3]+3.9,'1895–1920',7.6,RED,sp=.01,a='start'),(0,0,1,1))
     add('five_lines_map','Five lines',part('axes_owner_v6',lambda o:axes4.axes_owner(o,X[5],AY,CW)),(X[5],AY,CW,AH),solid=True)
