@@ -10,7 +10,8 @@ A0,A1=-3210.,1540.                                                              
 def setup(o,x0,x1,ylow):
     """x0..x1 in mm hold A0..A1; ylow = the sheet's y of the lowest ground"""
     k=math.dist(RA,RB); u=((RA[0]-RB[0])/k,(RA[1]-RB[1])/k); v=(-u[1],u[0]); xy=lambda a:(RA[0]+a*u[0]+10*v[0],RA[1]+a*u[1]+10*v[1]); mm=(x1-x0)/(A1-A0); base=[g for g,p in o['base_edge'] if p['k']=='base'][0]
-    s=Flat(xy(A0),xy(A1),mm,depth=330,ve=VE,ox=.5,oy=.13); s.d0=130
+    s=Flat(xy(A0),xy(A1),mm,depth=330,ve=VE,ox=.4,oy=0.)       # oy=0: every house stands on the ground line, also those far behind the cut
+    s.d0=130
     F=ceil(); t=np.arange(0,A1-A0+.1,10); g=np.array([s.gz(q) for q in t]); L=np.array([float(F(xy(A0+q)[::-1])) for q in t]); top=gaussian_filter1d(g+np.clip(L,0,None),5); gap=top-g; e0=lambda a:np.interp(a-A0,t,gap); top=top-np.where(t+A0>=62,e0(62.)*np.clip(1-(t+A0-62)/150,0,1),0)-np.where(t+A0<=-1362,e0(-1362.)*np.clip(1-(-1362-t-A0)/150,0,1),0)      # the limit begins on the ground
     X=lambda a:x0+(a-A0)*mm; G=lambda a:ylow-np.interp(a-A0,t,g)*VE*mm; T=lambda a:ylow-np.interp(a-A0,t,top)*VE*mm; H=lambda a:float(F(xy(a)[::-1]))
     ln=LineString([xy(A0),xy(A1)]); pos=lambda p:(p[0]-xy(0)[0])*u[0]+(p[1]-xy(0)[1])*u[1]; fe=sorted(pos(p.coords[0]) for p in ln.intersection(base.exterior).geoms); trk=[q for q,p in o['south_metro'] if p['k']=='track'][0]; me=pos(ln.intersection(trk).centroid.coords[0])
@@ -24,7 +25,7 @@ def draw(o,x0,x1,ylow,bottom,soil='#EFECE7'):
     a_,n=s.behind(B,sw=.07); c_,n2=s.cut(B); z+=f'<g transform="translate({f(x0)},{f(ylow)})">{a_}{c_}</g>'
     xs=np.linspace(A0,A1,300); z+=f'<path d="{s.path([(X(t),G(t)) for t in xs]+[(x1,bottom),(x0,bottom)])}" fill="{soil}"/>'
     def line(a,b,c,w,dy=0,cap='butt'): return f'<path d="M'+'L'.join(f'{f(X(t))} {f(G(t)+dy)}' for t in np.linspace(a,b,max(2,int((b-a)/20))))+f'" fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="{cap}"/>'
-    z+=line(A0,fe[0],RED,1.,.5)+line(fe[1],A1,RED,1.,.5)+line(fe[0],fe[1],INK,.35,.17)+line(-1299.5,0,INK,1.5,.75)
+    z+=line(A0,fe[0],RED,1.1,.43)+line(fe[1],A1,RED,1.1,.43)+line(fe[0],fe[1],INK,.35,.17)+line(-1299.5,0,INK,1.5,.75)
     for a in fe: z+=f'<path d="M{f(X(a))} {f(G(a)+.3)}V{f(G(a)-2.6*VE*mm-.6)}" stroke="{INK}" stroke-width=".55"/>'
     z+=f'<rect x="{f(X(me)-.35)}" y="{f(G(me)-3.6*VE*mm)}" width=".7" height="{f(3.4*VE*mm)}" fill="{INK}"/><rect x="{f(X(me)+.6)}" y="{f(G(me)-3.6*VE*mm)}" width=".7" height="{f(3.4*VE*mm)}" fill="{INK}"/>'
     for a,b in (S_,N): z+='<path d="M'+'L'.join(f'{f(X(t))} {f(T(t))}' for t in np.linspace(a,b,160))+f'" fill="none" stroke="{INK}" stroke-width=".55" stroke-dasharray="2.6 1.3"/>'
