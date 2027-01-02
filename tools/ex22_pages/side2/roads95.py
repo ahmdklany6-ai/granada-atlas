@@ -56,3 +56,6 @@ LATER={
  'round_the_airfield_1920':[(443683,4109976),(443696,4110016),(443729,4110105),(443813,4110351),(443835,4110367),(443927,4110380),(444062,4110403)],
  'ladrilleros_north':[(443827,4110365),(443859,4110460)],
 }
+# the roads from town to town (Granada, Armilla, Churriana, the two Gabias, Ogijares, Alhendin, Motril); farm tracks, field paths and second branches are left out
+MAIN=('carretera_de_alhama','camino_de_la_ermita','gabia_a_ogijares','gabia_chica_a_granada','c_de_gabia_chica_to_armilla','camino_de_motril','churriana_a_ogijares','gabia_a_gabia','gabia_chica_a_alhendin','gabia_a_churriana','armilla_to_granada','old_road_piece')
+PIECES={'old_road_piece':[(441958, 4110508), (441939, 4110499), (441919, 4110474), (441903, 4110456)]}   # the bit of the old road to Granada that joins the road from Churriana to the main road

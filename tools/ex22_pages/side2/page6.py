@@ -50,7 +50,7 @@ def sheet():
     add('fence_map_bead','Drawings',fence10.bead_path(X[MI+1]+1,y-.95),(X[MI+1]-.2,y-2.15,2.4,2.4),native=True)
     add('fence_map_words','Captions',label(X[MI+1]+3.2,y-.1,'13 STREETS AND PATHS STOP AT THE FENCE',5.4,RED,a='start')+label(X[MI],y,'TODAY',7.6,RED,sp=.01,a='start')+label(X[MI]+11.4,y-.1,'HOMES IN RED',5.4,RED,a='start')+label(X[MI]+35.4,y-.1,'POSSIBLE HOMES, NOT BUILT',5.4,RED,a='start'),(0,0,1,1))
     add('homes_by_decade','Drawings',bars(X[3],U0+48.6,CW,9.6).replace('>HOMES BY DECADE<','>TODAY’S HOMES, BY DECADE BUILT<'),(X[3]-.5,U0+32.2,CW+1,21),native=True)
-    M=(X[5],8.,CW,MH); add('old_map_1895_1920','Maps',white(*M)+part('m95_7',lambda o:m95(o,*M,img='m95n.png')[0]),M,solid=True); add('old_map_year','Captions',label(M[0],M[1]+M[3]+3.9,'1895–1920',7.6,RED,sp=.01,a='start'),(0,0,1,1))
+    M=(X[5],8.,CW,MH); add('old_map_1895_1920','Maps',white(*M)+part('m95_main',lambda o:m95(o,*M,img='m95n.png',only=__import__('roads95').MAIN)[0]),M,solid=True); add('old_map_year','Captions',label(M[0],M[1]+M[3]+3.9,'1895–1920',7.6,RED,sp=.01,a='start')+label(M[0]+16.4,M[1]+M[3]+3.8,'MAIN ROADS IN RED',5.4,RED,a='start'),(0,0,1,1))
     add('five_lines_map','Five lines',part('axes_owner_v6',lambda o:axes4.axes_owner(o,X[5],AY,CW)),(X[5],AY,CW,AH),solid=True)
     D.insert(0,dict(name='streets',layer='Background',svg=part('back4',lambda o:'<!--split-->'.join(back(o,BL))).split('<!--split-->')[0],box=[-BL,-BL,W+2*BL,H+2*BL],hidden=False,dpi=300,solid=True))
     D.insert(1,dict(name='red_column',layer='Background',svg=f'<rect x="{f(COL_[0])}" y="{f(COL_[1])}" width="{f(COL_[2])}" height="{f(COL_[3])}" fill="{RED}"/>',box=[round(v,3) for v in COL_],hidden=False,native=True))
