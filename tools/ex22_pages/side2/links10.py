@@ -57,6 +57,7 @@ COLN=[('MARACENA',44668,-3.0,4.2,'end'),('ALBOLOTE',28461,-3.0,11.0,'end'),('ATA
 GAPS=[(31.9,40.9,42.2,47.4),(36.6,59.8,48.3,66.3)]                                              # mm from the corner of the map: behind ARMILLA and OGÍJARES
 WC={'residential':.05,'unclassified':.05,'living_street':.05,'pedestrian':.05,'tertiary':.11,'secondary':.17,'primary':.22,'trunk':.3,'motorway':.36}
 ONLY=None        # page6.py: the names of the links to draw (None = all ten)
+SIDE1=False  # the language of the maps on side 1: no borders, the base light grey
 PROT=None   # colour of the protected fields (POTAUG 1999, map ORD-3, read by prot.py); None = not drawn
 Z=1         # size of the words
 LW,DOT=.75,1     # the red lines and their end points; page6.py draws them thinner
@@ -64,10 +65,11 @@ def links_col(o,x0,y0,w,h,X0=439990,Y1=4116350,m_=140):
     """section 08 in one column: the ten links in red on the roads themselves, the borders of the five towns in black"""
     global WD; keep,WD=WD,WC
     fr=Frame(X0,Y1,m_,x0,y0,w,h); m={k:shape(v) for k,v in json.load(open(T+'muni/muni.json')).items()}; b=base_of(o); s=ground(fr); WD=keep
+    if SIDE1: s=s.replace('#D5D1CA','#BFBAB1').replace('#C6C1B9','#B5AFA6')
     if PROT: g=shapely.unary_union([shape(v).buffer(0) for v in json.load(open(T+'prot/prot.json')).values()]).intersection(fr.box).difference(b); print('protected km2 on the map',round(g.area/1e6,1)); s=f'<path d="{"".join(fr.area(q.simplify(5)) for q in getattr(g,"geoms",[g]) if q.area>3e3)}" fill="{PROT}" fill-rule="evenodd"/>'+s
     pg=shapely.transform(shapely.unary_union([m[k].intersection(fr.box.buffer(300)).simplify(8).boundary for k in TOWNS]),lambda a:np.column_stack([x0+(a[:,0]-X0)/m_,y0+(Y1-a[:,1])/m_]))
     pg=pg.difference(shapely.unary_union([box(x0+a,y0+c,x0+d,y0+e) for a,c,d,e in GAPS])); tw=''.join('M'+'L'.join(f'{f(u)} {f(v)}' for u,v in q.coords) for q in getattr(shapely.line_merge(pg),'geoms',[pg]) if q.length>.02)      # the borders stop behind the two names that stand on them
-    s+=f'<path d="{tw}" fill="none" stroke="{BLK}" stroke-width=".24" stroke-linejoin="round"/><path d="{fr.area(b)}" fill="#fff"/>'
+    s+=('' if SIDE1 else f'<path d="{tw}" fill="none" stroke="{BLK}" stroke-width=".24" stroke-linejoin="round"/>')+f'<path d="{fr.area(b)}" fill="{"#E9E7E2" if SIDE1 else "#fff"}"/>'
     RT={k:v for k,v in json.load(open(T+'muni/routes.json')).items() if not ONLY or k in ONLY}; d=''.join(fr.line(LineString(v).intersection(fr.box.buffer(200)).simplify(6)) for v in RT.values()); s+=f'<path d="{d}" fill="none" stroke="{RED}" stroke-width="{LW}" stroke-linejoin="round" stroke-linecap="round"/><path d="{fr.area(b)}" fill="none" stroke="{BLK}" stroke-width=".55" stroke-linejoin="round"/>'; N=''
     def name(x,y,n,v,an,hw=.95):
         L=n.split(' ') if n=='HUÉTOR VEGA' else [n]; return ''.join(label(x,y+2.2*Z*i,t,5.3*Z,BLK,'#fff',hw,a=an,sp=.05) for i,t in enumerate(L))+label(x,y+(2.2*(len(L)-1)+2.75)*Z,f'{v:,}',6.6*Z,RED,'#fff',hw,sp=.01,a=an)
@@ -80,5 +82,5 @@ def links_col(o,x0,y0,w,h,X0=439990,Y1=4116350,m_=140):
         N+=f'<path d="{ar}" fill="none" stroke="#fff" stroke-width="1"/><path d="{ar}" fill="none" stroke="{BLK}" stroke-width=".3"/>'+name(X+k*1.7,Y,n,v,an)
     c=fr.p(*RT['ARMILLA'][-1]); s+=f'<circle cx="{f(c[0])}" cy="{f(c[1])}" r="{f(1.6*Z)}" fill="{RED}"/>'+N+label(c[0]+2.5*Z,c[1]+.9*Z,'GRANADA',7*Z,BLK,'#fff',1.1,a='start')
     q=fr.p(442450,4107300); s+=label(q[0],q[1],'ALHENDÍN',5.3*Z,BLK,'#fff',.95,sp=.05); q=b.centroid; s+=label(fr.x(q.x)-.6,fr.y(q.y)-.2,'AIR BASE',5.3*Z,BLK,sp=.05)
-    if PROT: s+=label(x0+61.4,y0+19,'VEGA',8*Z,'#77716B',PROT,1.1,sp=.16)      # on the large field north of the towns, clear of the fold
+    if PROT: s+=label(x0+61.4,y0+19,'VEGA',8*Z,'#8D877F',PROT,1.1,sp=.16)      # on the large field north of the towns, clear of the fold
     return clip('l10',x0,y0,w,h,s)
